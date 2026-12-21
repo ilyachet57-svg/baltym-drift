@@ -1,8 +1,8 @@
 // Built by scripts/release.mjs. Only cache files that ship with this game,
 // and keep other GitHub Pages projects on the same origin untouched.
 const prefix = 'baltym-drift:' + self.registration.scope + ':';
-const version = prefix + "03d2f2e8dff461";
-const files = ["assets/bundler-BgeIjRUe.js","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-4E1TFsf1.css","assets/index-Dx90VB7l.js","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/three-W1P4upob.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
+const version = prefix + "74966acd05c455";
+const files = ["assets/bundler-BgeIjRUe.js","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-Cc3LkP8j.js","assets/index-tEEzd3z0.css","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/three-FL4QdsYn.js","assets/world-O0kDSv3a.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
 const urls = new Set(files.map((path) => new URL(path, self.registration.scope).href));
 const index = new URL('index.html', self.registration.scope).href;
 
@@ -36,17 +36,32 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate' && (path.href === self.registration.scope || path.href === index)) {
     event.respondWith(
       (async () => {
-        const cache = await caches.open(version);
+        const cached = await caches
+          .open(version)
+          .then((c) => c.match(index))
+          .catch(() => null);
+        // Embedded browsers can remain "online" while a navigation hangs.
+        // Fall back only when a complete local entry is available.
+        const control = new AbortController();
+        const deadline = cached && setTimeout(() => control.abort(), 3300);
         try {
-          const response = await fetch(request, { cache: 'no-cache' });
+          const response = await fetch(request, { cache: 'no-cache', signal: control.signal });
           if (response.ok) return response;
-        } catch {}
-        return (await cache.match(index)) || Response.error();
+        } catch {
+          // An offline invitation retains its query string in location.
+        } finally {
+          clearTimeout(deadline);
+        }
+        return cached || Response.error();
       })()
     );
   } else if (urls.has(path.href)) {
     event.respondWith(
-      caches.open(version).then(async (cache) => (await cache.match(path.href)) || fetch(request))
+      caches
+        .open(version)
+        .then((cache) => cache.match(path.href))
+        .catch(() => null)
+        .then((asset) => asset || fetch(request))
     );
   }
 });
