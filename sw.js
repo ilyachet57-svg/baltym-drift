@@ -1,7 +1,7 @@
 // Built by scripts/release.mjs. Only cache files that ship with this game,
 // and keep other GitHub Pages projects on the same origin untouched.
 const prefix = 'baltym-drift:' + self.registration.scope + ':';
-const version = prefix + "c0f90958365663";
+const version = prefix + "7e0bbf117d5785";
 const files = ["assets/bundler-BgeIjRUe.js","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-2XWeWuXR.css","assets/index-DreSZyF3.js","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/three-FL4QdsYn.js","assets/world-BEWmdFnL.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
 const urls = new Set(files.map((path) => new URL(path, self.registration.scope).href));
 const index = new URL('index.html', self.registration.scope).href;
@@ -10,7 +10,24 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(version);
-      await cache.addAll([...urls].map((url) => new Request(url, { cache: 'reload' })));
+      // One transient response (even a secondary font) used to cancel the
+      // entire install. Retry only that file and keep the old version active
+      // until the new copy is complete.
+      const store = async (url) => {
+        const download = () => cache.add(new Request(url, { cache: 'reload' }));
+        try {
+          await download();
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          await download();
+        }
+      };
+      try {
+        await Promise.all([...urls].map(store));
+      } catch (error) {
+        await caches.delete(version);
+        throw error;
+      }
       await self.skipWaiting();
     })()
   );
