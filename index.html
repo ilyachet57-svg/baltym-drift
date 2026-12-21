@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101823" />
+    <meta
+      name="description"
+      content="Зимний дрифт на Балтыме. Выбери Жигули, настрой подвеску и пройди четыре ледовых трассы в одиночку, в паре или с друзьями."
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Балтым Дрифт — Жигули на льду</title>
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <link rel="manifest" href="./game.webmanifest" />
+    <style>html,body{color:#fff;background:#101823;height:100%;margin:0;overflow:hidden}#loading{z-index:30;background:#101823;place-content:center;justify-items:center;gap:16px;font:600 15px system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue;display:grid;position:fixed;top:0;bottom:0;left:0;right:0}#loading[hidden]{display:none}#loading img{border-radius:18px;width:78px}#loading p{text-align:center;max-width:320px;margin:0}</style>
+    <script type="module" crossorigin src="./assets/index-CZExTCN0.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-OuuqlbHO.css">
+  </head>
+  <body>
+    <canvas id="lake" aria-label="Трёхмерная трасса на озере Балтым"></canvas>
+    <div id="vignette"></div>
+    <main id="ui"></main>
+    <section id="hud" hidden aria-label="Заезд"></section>
+    <div id="controls" hidden></div>
+    <div id="overlay"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <section id="loading">
+      <img alt="" src="./mark.svg" />
+      <p>Готовим лёд…</p>
+      <noscript>Включите JavaScript, чтобы начать заезд.</noscript>
+    </section>
+  </body>
+</html>
