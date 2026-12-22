@@ -11,6 +11,7 @@ import './tilt.css';
 import './driver.css';
 import './connection-status.css';
 import { linkReadout } from './connection-status.js';
+import { IceChat } from './ice-chat.js';
 import { DriverOptions } from './driver-options.js';
 import { QUALITIES, SIZES, DETAIL, usePreset } from './graphics.js';
 import { recordBody, repair } from './damage.js';
@@ -74,6 +75,7 @@ const recorder = new Recorder(canvas, sound, toast),
   gallery = new Gallery(recorder, openDialog, toast, replays);
 let poses = new PoseSmoother();
 const controls = new Controls(pad, p.settings, dispatch, () => sound.unlock());
+const iceChat = new IceChat(hud.root, controls);
 let screen = 'boot',
   popup = '',
   world,
@@ -170,6 +172,7 @@ function vibrate(ms) {
   }
 }
 function changeScreen(next) {
+  iceChat.close();
   if (screen === 'replay' && next !== 'replay') replays.stop();
   if (next !== 'garage' && world) world.repairSpot = null;
   if (screen === 'inspect' && next !== 'inspect') world.inspection?.close();
@@ -189,6 +192,7 @@ function changeScreen(next) {
 }
 let stopReadout;
 function openDialog(kind, html) {
+  if (kind) iceChat.close();
   if (kind !== 'clips' && gallery.shown) gallery.close();
   if (popup === 'directory' && kind !== 'directory') network.directory.stop();
   const reflow = kind && popup === kind;
@@ -374,7 +378,7 @@ function startLinkedSession() {
   if (galleryHash(location.hash)) return inspect(location.hash);
   if (screen !== 'home' && screen !== 'garage') return;
   if (location.hash === '#66') return preview66();
-  if (['#setup', '#pedals', '#layout'].includes(location.hash))
+  if (['#setup', '#pedals', '#layout', '#handbrake'].includes(location.hash))
     return driverOptions.action(location.hash.slice(1));
   if (location.hash === '#graphics') return dialog('graphics');
   if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
@@ -597,7 +601,16 @@ function dispatch(id, value) {
     recover();
     return;
   }
+  if (iceChat.box) {
+    if (['continue-online', 'meet-chat', 'escape'].includes(id)) return iceChat.close();
+    if (id === 'ice-fold') return iceChat.toggleRead();
+    if (id === 'music') iceChat.close();
+  }
   if (id === 'meet-chat' && popup === 'meetChat') return network.resume();
+  if (id === 'meet-chat' && network.ready && network.meet && screen === 'drive' && run?.track.arena) {
+    if (popup) network.resume();
+    return iceChat.open(network.meeting);
+  }
   if (music.handle(id) || gallery.handle(id, n)) return;
   if (id === 'replay' && replays.latest && ['home', 'result'].includes(screen)) {
     const origin = screen;
@@ -865,7 +878,10 @@ document.addEventListener('submit', (e) => {
       save();
       closeDialog();
     }
-  } else if (e.target.id === 'roomForm' || e.target.id === 'chatForm') network.submit(e.target.id);
+  } else if (e.target.id === 'roomForm' || e.target.id === 'chatForm') {
+    network.submit(e.target.id);
+    if (iceChat.input && !iceChat.input.value) iceChat.input.blur();
+  }
 });
 // Read the complete invite before a six-character input can truncate it.
 document.addEventListener('paste', (e) => {
@@ -1076,6 +1092,7 @@ function tick(dt, now) {
       if (reward(p, run)) save();
     }
     if (online) {
+      iceChat.sync(network.meeting);
       run.visitors = network.roster.length;
       run.unread = network.meeting.unread;
       run.focusId = network.meeting.focus != null ? 'player' + network.meeting.focus : null;

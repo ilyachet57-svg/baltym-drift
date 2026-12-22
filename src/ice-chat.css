@@ -1,0 +1,225 @@
+/* A single large target stays in the same top-left position in every view. */
+#hud.venueLive .raceInfo {
+  min-height: 43px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px #7ce9e850;
+  background: linear-gradient(105deg, #17697647, #0b324412);
+}
+#hud.venueLive .meetHit:active {
+  background: #98faf629;
+}
+#hud.venueLive .trackTop b {
+  color: #cefffb;
+}
+#hud.readingChat :is(.readout, .mapBox) {
+  visibility: hidden;
+}
+#iceChat {
+  position: absolute;
+  z-index: 3;
+  left: var(--hl);
+  top: var(--ht);
+  width: clamp(211px, 30vw, 322px);
+  max-width: calc(100vw - var(--hl) - var(--hr));
+  display: flex;
+  flex-direction: column;
+  padding: 5px 8px 8px;
+  gap: 6px;
+  border-radius: 14px;
+  border: 1px solid #d5faff40;
+  color: #f5fbff;
+  background: linear-gradient(140deg, #0c2032ed, #061421db);
+  box-shadow: 0 3px 14px #020e1a20;
+  pointer-events: auto;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+#iceChat .iceChatBar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+}
+#iceChat .iceChatBar button {
+  width: 36px;
+  height: 35px;
+  border-radius: 9px;
+  background: #cfe7ff13;
+  color: #e4f0ff;
+  border: 1px solid #cfe7ff1a;
+}
+#iceChat .iceChatBar button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 7px;
+  background: transparent;
+  border-color: transparent;
+  font-size: 15px;
+  font-weight: 700;
+}
+#iceChat .iceChatBar .icon {
+  width: 19px;
+  height: 19px;
+}
+#iceChat .iceChatBar button:first-child .icon,
+#iceChat .iceChatBar small,
+#iceChat.onlyMessages .iceChatBar button[aria-pressed] {
+  color: #91eee6;
+}
+#iceChat .iceChatBar small {
+  font-size: 13px;
+}
+#iceChat #chatLog {
+  min-height: 0;
+  border-top: 1px solid #d6efff22;
+  background: none;
+  border-radius: 0;
+  padding: 6px 3px 0;
+  overflow-anchor: auto;
+  scrollbar-color: #91deed63 transparent;
+}
+#iceChat #chatLog p {
+  margin: 0 0 5px;
+  font-size: 14px;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+#iceChat #chatLog p:last-child {
+  margin: 0;
+}
+#iceChat #chatLog .helpText {
+  color: #c6d6e5;
+  text-align: left;
+  font-size: 13px;
+}
+#iceChat #chatLog b {
+  font-size: 0.94em;
+  margin-right: 6px;
+  color: #83f0e2;
+}
+#iceChat #chatLog .mine b {
+  color: #ffb484;
+}
+#iceChat #chatLog span {
+  display: inline;
+  font: inherit;
+  white-space: pre-wrap;
+}
+#iceChat .quickTalk {
+  flex: none;
+  gap: 5px;
+  padding: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#iceChat .quickTalk::-webkit-scrollbar {
+  display: none;
+}
+#iceChat .quickTalk button {
+  min-height: 32px;
+  flex: none;
+  border-radius: 9px;
+  padding: 3px 9px;
+  background: #355267b5;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+}
+#iceChat .quickTalk button:active,
+#iceChat .iceChatBar button:active {
+  background: #427078;
+}
+#iceChat #chatForm {
+  flex: none;
+  gap: 5px;
+}
+#iceChat #chatText {
+  width: 0;
+  min-width: 0;
+  padding: 0 10px;
+  height: 38px;
+  font-size: 16px;
+  color: white;
+  background: #06121ece;
+}
+#iceChat #chatText::placeholder {
+  font-size: 14px;
+}
+#iceChat #chatText:focus {
+  outline: 1px solid #9deedf;
+}
+#iceChat #chatForm button {
+  width: 41px;
+  padding: 0;
+  background: #ff551b;
+}
+#iceChat.shortChat {
+  gap: 4px;
+  padding: 4px 6px 6px;
+}
+#iceChat.shortChat .iceChatBar button {
+  height: 31px;
+}
+#iceChat.shortChat #chatLog p {
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+#iceChat.shortChat #chatText {
+  height: 34px;
+}
+#iceChat.shortChat .quickTalk button {
+  min-height: 29px;
+  font-size: 12px;
+}
+#iceChat.onlyMessages {
+  background: #081b2dc9;
+}
+#iceChat.onlyMessages #chatForm,
+#iceChat.onlyMessages .quickTalk,
+#iceChat.typingChat .quickTalk {
+  display: none;
+}
+@media (orientation: portrait) {
+  #iceChat {
+    width: min(64vw, 309px, calc(100vw - var(--hl) - var(--hr) - 93px));
+  }
+}
+@media (max-width: 365px) and (orientation: portrait) {
+  #iceChat {
+    width: calc(100vw - var(--hl) - var(--hr) - 91px);
+  }
+  #iceChat .iceChatBar button:first-child {
+    gap: 4px;
+  }
+}
+/* Some WebViews shrink the layout viewport all the way to the keyboard.
+   Keep the send row above the steering pad in those short landscape views. */
+#iceChat.miniChat {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 3px 5px;
+  gap: 2px 4px;
+}
+#iceChat.miniChat .iceChatBar {
+  grid-column: 2;
+  grid-row: 1;
+}
+#iceChat.miniChat .iceChatBar button:not(:last-child) {
+  display: none;
+}
+#iceChat.miniChat #chatLog {
+  grid-column: 1;
+  grid-row: 1;
+  padding: 1px;
+  border: none;
+}
+#iceChat.miniChat #chatForm {
+  grid-column: 1/-1;
+  grid-row: 2;
+}
+@media (max-height: 215px) {
+  #iceChat .iceChatBar button {
+    height: 30px;
+  }
+}

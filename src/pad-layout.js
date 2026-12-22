@@ -16,6 +16,13 @@ export const PIECES = {
 export const smoothPedal = (settings) =>
   settings.gasMode === 'smooth' || (settings.gasMode == null && settings.assist === 0);
 export const pedalAt = (y, top, height) => clamp((0.92 - (y - top) / Math.max(1, height)) / 0.84);
+export const DEFAULT_HAND = 70;
+export const autoBlip = (settings) => settings.handBlip ?? settings.assist === 2;
+export const handLimit = (settings) => (settings.handStrength ?? DEFAULT_HAND) / 100;
+// Pull immediately on touch. A thumb can then feed in throttle horizontally
+// and ease the lever down to zero without lifting or finding another button.
+export const leverAt = (dy, height) => clamp(1 - (dy - 7) / Math.max(30, height * 0.94));
+export const leverGas = (dx, width) => clamp((Math.abs(dx) - 13) / Math.max(42, width * 0.81));
 export const padSide = (w, h) => (w > h ? 'wide' : 'tall');
 const initialSide = () => ({ preset: 0, buttons: {} });
 export function padLayouts(raw) {
@@ -36,6 +43,11 @@ export function padLayouts(raw) {
 export function drivingSettings(raw = {}) {
   return {
     gasMode: ['button', 'smooth'].includes(raw.gasMode) ? raw.gasMode : null,
+    handStrength: Number.isFinite(raw.handStrength)
+      ? clamp(Math.round(raw.handStrength), 0, 100)
+      : DEFAULT_HAND,
+    handClutch: raw.handClutch !== false,
+    handBlip: typeof raw.handBlip === 'boolean' ? raw.handBlip : null,
     clutch: raw.clutch === true,
     manual: raw.manual === true,
     strictClutch: raw.strictClutch === true,

@@ -45,7 +45,7 @@ export class Hud {
         <div class="readout">
           <div class="raceInfo">
             <div class="trackTop"><b>${meet ? icon('chat') + ' Чат' : run.convoy ? 'Колонна' : t.name}</b><span id="driveFps" hidden></span><span id="progress">0%</span></div>
-            ${meet ? '<button class="meetHit" data-action="meet-chat" aria-label="Общий чат · T"><i id="meetAlert" hidden></i></button>' : ''}
+            ${meet ? '<button class="meetHit" data-action="meet-chat" aria-expanded="false" aria-label="Общий чат · T" title="Открыть чат · T"><i id="meetAlert" hidden></i></button>' : ''}
             <div class="lapBar"><i id="lapFill"></i></div>
             <div class="lapInfo">${icon('timer')} <span id="timer">0:00.00</span><span id="gate"></span></div>
           </div>

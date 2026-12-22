@@ -75,6 +75,13 @@ export class Car {
       wheel: speed,
       split: 0,
       clutch: 0,
+      clutchPedal: 0,
+      autoClutch: false,
+      handRecovery: 0,
+      lockedSlip: 0,
+      freeGas: 0,
+      driveLoad: 0,
+      lift: 0,
       couplingTime: 0,
       throttle: 0,
       brake: 0,
@@ -112,7 +119,7 @@ export class Car {
     if (next < -1 || next > 5) return 'limit';
     if ((next < 0 && this.u > 1.1) || (next > 0 && this.u < -1.1)) return 'stop';
     if (next > 0 && shaftRpm(Math.abs(this.u), this.ratios[next - 1]) > 7580) return 'rpm';
-    if (requireClutch && Math.max(this.clutch, pedal) < 0.55) return 'clutch';
+    if (requireClutch && Math.max(this.clutchPedal, pedal) < 0.55) return 'clutch';
     this.gear = next;
     this.shift = next === 0 ? 0 : requireClutch ? 0.052 : 0.118;
     this.reverseDelay = 0;
@@ -135,7 +142,8 @@ export class Car {
     const turn = clamp(input.steer || 0, -1, 1),
       pedal = pedalPower(clamp(input.gas || 0), tune.pedal),
       stop = clamp(input.brake || 0);
-    this.hand = move(this.hand, clamp(input.hand || 0), dt * 10);
+    const lever = clamp(input.hand || 0);
+    this.hand = move(this.hand, lever, dt * (lever > this.hand ? 12 : 22));
     // Analogue controls have already gone through a small dead zone.
     // Avoid a second long delay. The preference only affects input rate,
     // never available lock, tyre grip, bot driving or the time step.
@@ -174,10 +182,24 @@ export class Car {
     this.brake = move(this.brake, swap ? pedal : stop, dt * 7.8);
     this.throttle = damp(this.throttle, swap ? stop : pedal, (assist === 0 ? 14 : 10) + c.hp / 55, dt);
     const pressed = clamp(input.clutch || 0);
-    this.clutch = move(this.clutch, pressed, dt * (pressed > this.clutch ? 21 : 10));
+    this.clutchPedal = move(this.clutchPedal, pressed, dt * (pressed > this.clutchPedal ? 21 : 10));
+    // The hydraulic handbrake can pull the clutch independently of the pedal.
+    // Keep driver pressure when the lever comes back, including a partial pedal.
+    this.autoClutch = input.handClutch !== false && (lever > 0 || hand > 0.08);
+    const release = this.autoClutch ? 1 : pressed;
+    this.clutch = move(this.clutch, release, dt * (release > this.clutch ? 23 : 10));
+    this.handRecovery = hand > 0 ? 0.34 : Math.max(0, this.handRecovery - dt);
     this.couplingTime = this.clutch > 0.6 ? 0.19 : Math.max(0, this.couplingTime - dt);
     const t = this.throttle,
       brake = this.brake;
+    this.driveLoad = damp(this.driveLoad, t, t >= this.driveLoad ? 14 : 2.25, dt);
+    this.lift =
+      !rev && !this.handRecovery && !pressed && !stop && !brake
+        ? smooth(0.05, 0.36, this.driveLoad - pedal) *
+          smooth(0.74, 0.18, pedal) *
+          smooth(8, 24, abs(beta) / DEG) *
+          smooth(3.2, 8, speed)
+        : 0;
     const steerInput = this.turn;
     const mu = c.mu * mix(1, 0.68, off);
     const weight = mass * g;
@@ -203,6 +225,13 @@ export class Car {
     // integrated separately, against the locking torque of the differential.
     const rv = v - this.b * r;
     this.slipRear += settleR * (rv - this.slipRear);
+    // Once a braked rear wheel stops rolling, the studs slide on the ice.
+    // Recover grip as the tread speeds back up. The front axle always keeps
+    // its own contact forces and still responds to steering and foot brake.
+    const underSpeed = (abs(u) - abs(this.wheel)) / Math.max(2, abs(u));
+    const lockSlip = this.handRecovery ? smooth(0.09, 0.91, underSpeed) * smooth(2, 6, speed) : 0;
+    this.lockedSlip = damp(this.lockedSlip, lockSlip, lockSlip > this.lockedSlip ? 28 : 10, dt);
+    const slidingMu = mu * (1 - 0.51 * this.lockedSlip * (1 - 0.6 * off));
     for (let side = -1; side < 2; side += 2) {
       const arm = side * TRACK * 0.5,
         ru = u - arm * r;
@@ -212,7 +241,8 @@ export class Car {
         sy = -this.slipRear * scale;
       const slip = sqrt(sx * sx + sy * sy) + 1e-7;
       const f =
-        ((normal * mu * (1 + tune.rearGrip * 0.01) * tire(slip)) / slip) * (1 + 0.055 * side * cross * 2);
+        ((normal * slidingMu * (1 + tune.rearGrip * 0.01) * tire(slip)) / slip) *
+        (1 + 0.055 * side * cross * 2);
       const x = f * sx,
         y = f * sy;
       fx += x;
@@ -224,7 +254,7 @@ export class Car {
     const driveSpeed = abs(this.wheel),
       shift = (this.shift = Math.max(0, this.shift - dt));
     const rpmAt = (gear) => shaftRpm(driveSpeed, ratios[gear - 1]);
-    if (!manual && !rev && !shift && hand < 0.2 && this.clutch < 0.1) {
+    if (!manual && !rev && !shift && !this.handRecovery && this.clutch < 0.1) {
       // A spinning driven wheel alone is not a request for the next gear.
       const ratio = assist === 0 && this.gear === 2 ? this.upshiftSlip : 1.55;
       const limit = assist === 0 && abs(beta) > 0.18 ? 1.2 : ratio;
@@ -240,8 +270,15 @@ export class Car {
     const rpm = rpmAt(gearIndex);
     const neutral = this.gear === 0;
     const coupled = neutral ? 0 : 1 - smooth(0.06, 0.9, this.clutch);
-    const shaft = clamp(Math.max(940 + 1550 * t, rpm, hand * t * 5200), 900, 7440);
-    const free = 940 + Math.pow(t, 0.8) * 6500;
+    const shaft = clamp(Math.max(940 + 1550 * t, rpm), 900, 7440);
+    // Optional blip only turns a disconnected engine. The throttle pedal
+    // always overrides it. No positive wheel torque is inserted on release.
+    const blip =
+      input.blip && this.autoClutch && coupled === 0 && !rev && !neutral && !stop && !pedal
+        ? 0.6 * smooth(3, 7, speed)
+        : 0;
+    this.freeGas = Math.max(t, blip);
+    const free = 940 + Math.pow(this.freeGas, 0.8) * 6500;
     // Spin the flywheel independently with the pedal in. On engagement only
     // the excess rotational energy can reach the rear tyres, in either sign.
     const extra =
@@ -275,9 +312,15 @@ export class Car {
     drive *= 1 - smooth(6950, 7530, rpm);
     if (rev) drive *= -0.69 * (1 - smooth(6, 10, -u));
     const dragTorque = coupled * (1 - t) * mix(110, 270, driveSpeed / 38);
-    const inertiaEq = 44;
-    this.wheel += (dt * (drive * (1 - hand) - wheelForce)) / inertiaEq;
-    const stopRear = brake * rearN * 0.73 * ((100 - tune.brakes) / 40) + hand * 8500;
+    // A spinning axle also has to slow the coupled engine on overrun.
+    // Reflect the flywheel through the selected ratio while there is excess
+    // wheel speed. No throttle, target attitude or force on the body is added.
+    const overrun =
+      this.lift * smooth(0.45, 2.3, driveSpeed - abs(u)) * coupled * 0.53 * clamp(1 - pedal / 0.4);
+    const inertiaEq = 44 + overrun * Math.min(125, 0.145 * (ratios[gearIndex - 1] / wheelRadius) ** 2);
+    this.wheel += (dt * (drive - wheelForce)) / inertiaEq;
+    const linePressure = hand * (1400 + 5300 * hand);
+    const stopRear = brake * rearN * 0.73 * ((100 - tune.brakes) / 40) + linePressure;
     this.wheel = move(this.wheel, 0, ((dragTorque + stopRear) * dt) / inertiaEq);
     if (tune.diff < 100 && hand < 0.85) {
       const lock = tune.diff / 100;

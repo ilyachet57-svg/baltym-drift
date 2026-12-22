@@ -169,13 +169,16 @@ try {
   await host.waitForFunction(() => +document.querySelector('#kmh').textContent >= 36);
   const third = await join(2, code);
   await audio(third, 1);
-  await drive(host, false);
   await action(host, 'meet-chat');
-  await host.waitForFunction(() => document.querySelector('#gear')?.textContent === 'P', null, {
-    timeout: 14500,
-  });
+  await host.locator('#iceChat').waitFor();
+  assert.ok(await host.locator('#controls .gas.pressed').count());
+  await action(host, 'ice-fold');
+  assert.equal(await host.locator('#chatText').isVisible(), false);
+  assert.ok(await host.locator('#chatLog').isVisible());
+  await drive(host, false);
   await action(host, 'continue-online');
   await action(host, 'recover');
+  await host.waitForFunction(() => document.querySelector('#gear')?.textContent === 'P');
   await size(guest, 3);
   await shot(host, 'trio');
   await host.setViewportSize({ width: 320, height: 568 });
@@ -190,7 +193,7 @@ try {
   await host.setViewportSize({ width: 844, height: 390 });
   await action(guest, 'mic');
   await audio(third, 2);
-  console.log('Late join during a drive, audio, chat brake, park OK');
+  console.log('Late join, audio, non-blocking chat while driving and manual parking OK');
   thin = await icePage(b, url, errors);
   if (relayVoice)
     await thin.evaluate(() => {

@@ -47,12 +47,15 @@ function storedSlip(car, beta, speed, turn, dt, mode) {
     dt
   );
   const hold = mode === 2 ? 1 : 0.94;
-  const opposed = car.anchor * turn < -0.02;
-  if (car.hand > 0.15 && loaded > 0.25 && direction * turn > -0.15 && !opposed) {
-    if (!car.hang) car.anchor = beta;
-    else car.anchor = damp(car.anchor, beta, 3.8, dt);
-    car.hang = 0.44 * hold;
-  } else car.hang = Math.max(0, car.hang - dt);
+  // Remember only the side for a short release. Vary relief continuously
+  // with line pressure. Countersteering cancels it, even with the lever held.
+  const opposed = car.anchor * turn < -0.18;
+  car.hang = Math.max(0, car.hang - dt);
+  if (car.hand && loaded > 0.1 && direction * turn > -0.18 && !opposed) {
+    if (!car.hang) car.anchor = direction;
+    const relief = smooth(0, 0.67, car.hand) * smooth(0.1, 0.45, loaded);
+    car.hang = Math.max(car.hang, 0.44 * hold * relief);
+  }
   if (opposed || car.anchor * beta < 0 || speed < 4.2 || car.brake > 0.6) car.hang = 0;
   if (!car.hang) car.anchor = 0;
   return mix(power, Math.max(power, car.charge), sustaining * hold * (0.91 + 0.064 * wide));
@@ -78,7 +81,10 @@ function freeRack(car, u, speed, beta, frontVelocity, raw) {
     smooth(3, 13, speed) * (1 - counter)
   );
   const pressure = steer * (0.69 + 0.31 * steer * steer);
-  const self = trail * (road - (car.r - path) * 0.078) * (1 - Math.abs(pressure));
+  // With the rears sliding, less torque is needed at the front wheels
+  // to follow the road. Keep positive trail and leave full lock to the driver.
+  const caster = mix(trail, 1, car.lockedSlip * 0.24);
+  const self = caster * (road - (car.r - path) * (0.078 + 0.038 * car.lockedSlip)) * (1 - Math.abs(pressure));
   return mix(raw, pressure * limit + self, rolling);
 }
 
@@ -120,21 +126,35 @@ export function steeringTarget(
   // At walking speed a high-lock build needs a smaller target angle to retain
   // enough forward tyre speed for counter-steer to catch it.
   const power = storedSlip(car, beta, speed, turn, dt, mode);
-  const peak = 6 + (power + power * (1 - power) * 0.59) * (spec.lock - 10) + car.hand * 20 + 4 * car.brake;
+  const peak = 6 + (power + power * (1 - power) * 0.59) * (spec.lock - 10) + 4 * car.brake;
   const safeSlip = 31 + 32 * smooth(4.4, 11.8, speed);
-  let desired = (steer + steer * (1 - steer * steer) * 0.16) * Math.min(peak, safeSlip) * DEG * response;
-  if (car.hang) {
-    const hanging = smooth(0, 0.27, car.hang) * smooth(0, 8, Math.abs(car.anchor) / DEG);
-    const sign = Math.sign(car.anchor);
-    const aim = clamp(Math.abs(car.anchor) + 1.6 * DEG, 0, Math.min(53, safeSlip) * DEG);
-    desired = mix(desired, sign * Math.max(aim, sign * desired), hanging);
-  }
+  const desired = (steer + steer * (1 - steer * steer) * 0.16) * Math.min(peak, safeSlip) * DEG * response;
   const pathRate = ((steer * mu * 9.81) / Math.max(5, speed)) * (0.92 - 0.16 * t);
   // In Sport, include the turn of the actual velocity vector. Ease off
   // steering effort before the body outruns the countersteer. A collision
   // can still turn the car faster: no hard clamp on yaw or sideslip.
   const rate = mode === 1 ? mix(pathRate, course, 0.48 * (1 - swing)) : pathRate;
   let angularAcceleration = (desired - beta) * stiffness + (rate - car.r) * damping;
+  // With the rear tyres sliding under the lever, let the driver change yaw
+  // with the front axle instead of trying to hold an entry angle.
+  const side = Math.sign(beta);
+  if (car.hang) {
+    const free =
+      smooth(0, 0.3, car.hang) * smooth(0, 8, Math.abs(beta) / DEG) * smooth(-0.18, 0, side * turn);
+    const roll = course + steer * (0.22 + 0.22 * car.hand) - beta * (0.34 - 0.24 * car.hand);
+    angularAcceleration = mix(angularAcceleration, (roll - car.r) * 3.65, free);
+  } else if (side * turn >= -0.08 && side * angularAcceleration < 0 && !car.brake) {
+    // Cutting the throttle with neutral steering is not a request for
+    // opposite lock. Ease the return until the driven wheels regain grip.
+    const coast = (course - car.r) * 3.8 - beta * 1.6;
+    const relaxed =
+      smooth(0.55, 0.03, Math.abs(steer)) *
+      smooth(0.6, 0.05, t) *
+      smooth(3, 17, Math.abs(beta) / DEG) *
+      smooth(3, 8, speed) *
+      smooth(0.05, 0.65, Math.abs(car.swingLoad));
+    angularAcceleration = mix(angularAcceleration, coast, Math.max(car.lift * 0.91, relaxed * 0.71));
+  }
   if (mode === 1) {
     const shift = car.r - course;
     const sign = Math.sign(shift);

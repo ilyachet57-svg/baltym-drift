@@ -1,4 +1,14 @@
-import { freePosition, padSide, pedalAt, pedalRects, smoothPedal } from './pad-layout.js';
+import {
+  autoBlip,
+  handLimit,
+  leverAt,
+  leverGas,
+  freePosition,
+  padSide,
+  pedalAt,
+  pedalRects,
+  smoothPedal,
+} from './pad-layout.js';
 import { clamp } from './math.js';
 import { icon } from './icons.js';
 import { TiltSteering, tiltMessages } from './tilt.js';
@@ -14,7 +24,7 @@ export const driveControlMarkup = (editor = false) => {
    </div>
    <button type="button" ${id('tiltZero')} data-piece="zero" ${editor ? '' : 'data-action="tilt-center"'} hidden>${icon('steer')}<span>Центр</span></button>
    <div class="pedals">
-    <button class="handbrake" ${key('hand')} aria-label="Ручник">${icon('hand')}<span>РУЧНИК</span></button>
+    <button class="handbrake" ${key('hand')} aria-label="Ручник">${icon('hand')}<b class="handPercent">0%</b><span>РУЧНИК</span></button>
     <button class="pedal stop" ${key('brake')} aria-label="Тормоз и задний ход"><i></i><span>ТОРМОЗ</span></button>
     <button class="pedal gas" ${key('gas')} aria-label="Газ"><i></i><b class="gasPercent">0%</b><span>ГАЗ</span></button>
     <button class="clutch" ${key('clutch')} aria-label="Сцепление"><i></i><span>СЦЕПЛ.</span></button>
@@ -145,6 +155,7 @@ export class Controls {
     this.left = el.querySelector('#steer-pad');
     this.zero = el.querySelector('#tiltZero');
     this.percent = el.querySelector('.gasPercent');
+    this.handPercent = el.querySelector('.handPercent');
     for (const node of el.querySelectorAll('[data-pad]')) this.nodes[node.dataset.pad] = node;
     this.render();
     el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -162,6 +173,7 @@ export class Controls {
         x: e.clientX,
         y: e.clientY,
         origin: e.clientY,
+        originX: e.clientX,
         time: e.timeStamp,
         // Resizing or changing orientation releases touches. Until then,
         // avoid recalculating layout inside every throttle / steering event.
@@ -240,6 +252,9 @@ export class Controls {
   }
   render() {
     document.body.classList.toggle('hasTouch', this.touchMode);
+    const off = handLimit(this.settings) === 0;
+    this.nodes.hand.setAttribute('aria-disabled', String(off));
+    this.nodes.hand.querySelector('span').textContent = off ? 'ВЫКЛ' : 'РУЧНИК';
     this.syncTilt();
   }
   relayout() {
@@ -345,7 +360,9 @@ export class Controls {
       down = 0,
       brake = key('ArrowDown', 'KeyS') || this.pad.brake,
       hand = key('Space', 'ShiftLeft', 'ShiftRight') || this.pad.hand;
-    for (const { start, x, y, origin, travel, area, cross } of this.touches.values()) {
+    const maximum = handLimit(this.settings);
+    const handClutch = this.settings.handClutch !== false;
+    for (const { start, x, y, origin, originX, travel, area, cross } of this.touches.values()) {
       if (['left', 'right', 'turn'].includes(start)) {
         // In the gap between the two arrow buttons the rack is released,
         // even while another finger keeps the pedal pressed.
@@ -367,14 +384,23 @@ export class Controls {
       else if (start === 'clutch') clutch = 1;
       else if (start === 'up') up = 1;
       else if (start === 'down') down = 1;
-      else if (start === 'hand') hand = 1;
+      else if (start === 'hand' && maximum > 0) {
+        hand = Math.max(hand, leverAt(y - origin, area.height));
+        if (handClutch) gas = Math.max(gas, leverGas(x - originX, area.width));
+      }
     }
+    hand = clamp(hand) * maximum;
     if (!this.settings.clutch) clutch = 0;
     const was = this.value;
     if (was.steer !== steer || !this.styled) this.left.style.setProperty('--turn', steer);
     if (was.gas !== gas || !this.styled) {
       this.nodes.gas.style.setProperty('--pedal', (100 * gas).toFixed(1) + '%');
       this.percent.textContent = Math.round(100 * gas) + '%';
+    }
+    if (was.hand !== hand || !this.styled) {
+      const percent = Math.round(100 * hand) + '%';
+      this.nodes.hand.style.setProperty('--pressure', percent);
+      this.handPercent.textContent = percent;
     }
     const lights =
       this.styled &&
@@ -391,6 +417,8 @@ export class Controls {
       gas,
       brake,
       hand,
+      handClutch,
+      blip: handClutch && autoBlip(this.settings),
       clutch,
       up,
       down,
@@ -403,6 +431,7 @@ export class Controls {
     for (const [key, node] of Object.entries(this.nodes)) {
       const pressed = key === 'left' ? steer < 0 : key === 'right' ? steer > 0 : this.value[key];
       node.classList.toggle('pressed', !!pressed);
+      if (key === 'clutch') node.classList.toggle('linked', !clutch && handClutch && hand > 0);
     }
   }
 }

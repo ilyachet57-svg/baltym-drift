@@ -169,7 +169,8 @@ export function moderate(car, controls, rivals, dt, online = false, corner = 0) 
     if (!other.stale && !other.finished)
       requested = Math.max(requested, approachPressure(car, other, online));
   const pressure = (car.paceBrake = damp(car.paceBrake, requested, requested > car.paceBrake ? 16 : 8, dt));
-  if (pressure < 0.015 || car.speed < 2.4 || car.u < 2 || controls.hand > 0.06) return controls;
+  if (pressure < 0.015 || car.speed < 2.4 || car.u < 2 || controls.hand > 0 || car.handRecovery > 0)
+    return controls;
   return {
     gas: (controls.gas || 0) * (1 - smooth(0.23, 0.74, pressure) * (requested === corner ? 0.52 : 1)),
     brake: Math.max(controls.brake || 0, pressure),

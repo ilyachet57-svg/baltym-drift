@@ -242,8 +242,9 @@ export class Multiplayer {
     return this.meet && this.roster.filter((x) => x.talk).length >= VOICES;
   }
   chatSend(text) {
-    if (this.isHost) this.relayChat(this.slot, text);
-    else send(this.hostConn, { op: 'talk', text });
+    if (!this.isHost) return send(this.hostConn, { op: 'talk', text });
+    this.relayChat(this.slot, text);
+    return true;
   }
   relayChat(slot, value) {
     const text = sanitizeTalk(value);

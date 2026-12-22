@@ -224,6 +224,13 @@ export class Meeting {
       )
     );
   }
+  chatFields() {
+    const n = this.net;
+    return `
+    <div id="chatLog" aria-live="polite" aria-relevant="additions" role="log" aria-label="Сообщения комнаты"></div>
+    <div class="quickTalk" aria-label="Быстрые фразы">${(n.meet ? phrases : racePhrases).map((s, i) => `<button data-action="meet-fast" data-value="${i}">${s}</button>`).join('')}</div>
+    <form id="chatForm"><input id="chatText" maxlength="${CHAT_LIMIT}" autocomplete="off" spellcheck="true" placeholder="Сообщение" aria-label="Сообщение" enterkeyhint="send"><button type="submit" aria-label="Отправить">${icon('go')}</button></form>`;
+  }
   chat() {
     const n = this.net;
     this.unread = 0;
@@ -232,9 +239,7 @@ export class Meeting {
       panel(
         'Общий чат',
         `
-    <div id="chatLog" aria-live="polite" role="log"></div>
-    <div class="quickTalk">${(n.meet ? phrases : racePhrases).map((s, i) => `<button data-action="meet-fast" data-value="${i}">${s}</button>`).join('')}</div>
-    <form id="chatForm"><input id="chatText" maxlength="${CHAT_LIMIT}" autocomplete="off" placeholder="Напиши в комнату" aria-label="Сообщение" enterkeyhint="send"><button type="submit" aria-label="Отправить">${icon('go')}</button></form>
+    ${this.chatFields()}
     <div class="chatTools">${btn('users', 'meet-list', 'Участники комнаты')}${btn('share', 'invite', 'Пригласить')}${n.voice.markup(true)}${btn('sound', 'listen', 'Звук чата')}${action('continue-online', n.h.isRacing() ? 'За руль' : 'В комнату', 'play', 'secondary')}</div>
    `,
         'chatWindow',
@@ -258,8 +263,11 @@ export class Meeting {
       n.h.toast('Подожди секунду');
       return false;
     }
+    if (n.chatSend(msg) === false) {
+      n.h.toast('Нет связи. Отправь сообщение ещё раз');
+      return false;
+    }
     this.lastSent = now;
-    n.chatSend(msg);
     return true;
   }
   deliver(slot, value) {
@@ -270,6 +278,7 @@ export class Meeting {
     this.log.push({ mine: p.slot === n.slot, name: p.name, tag: p.slot + 1, msg });
     if (this.log.length > 60) this.log.shift();
     if (!$('chatLog')) {
+      if (p.slot === n.slot) return;
       this.unread = Math.min(99, this.unread + 1);
       text($('roomUnread'), this.unread);
     } else this.paintLog(p.slot === n.slot);
@@ -277,24 +286,27 @@ export class Meeting {
   paintLog(force = false) {
     const el = $('chatLog');
     if (!el) return;
-    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 45;
-    if (!this.log.length)
-      el.innerHTML =
-        '<p class="helpText">Поприветствуй пилотов. Чат виден участникам комнаты и исчезнет после выхода.</p>';
-    else
-      el.replaceChildren(
-        ...this.log.map((item) => {
-          const p = document.createElement('p'),
-            name = document.createElement('b'),
-            body = document.createElement('span');
-          name.textContent = String(item.tag).padStart(2, '0') + ' · ' + item.name;
-          body.textContent = item.msg;
-          p.append(name, body);
-          p.classList.toggle('mine', item.mine);
-          return p;
-        })
-      );
-    if (force || bottom) el.scrollTop = el.scrollHeight;
+    const bottom = force || el.scrollHeight - el.scrollTop - el.clientHeight < 20;
+    if (!this.log.length) {
+      el.innerHTML = '<p class="helpText">Здесь общаются участники комнаты. Поздоровайся первым!</p>';
+      return;
+    }
+    // Keep existing nodes and the reader's scroll position when the oldest
+    // entry expires. Only newly received messages enter the live region.
+    while (el.firstChild && el.firstChild.entry !== this.log[0]) el.firstChild.remove();
+    for (let i = el.childElementCount; i < this.log.length; i++) {
+      const item = this.log[i];
+      const p = document.createElement('p'),
+        name = document.createElement('b'),
+        body = document.createElement('span');
+      p.entry = item;
+      name.textContent = String(item.tag).padStart(2, '0') + ' · ' + item.name;
+      body.textContent = item.msg;
+      p.append(name, body);
+      p.classList.toggle('mine', item.mine);
+      el.appendChild(p);
+    }
+    if (bottom) el.scrollTop = el.scrollHeight;
   }
   people() {
     const n = this.net;

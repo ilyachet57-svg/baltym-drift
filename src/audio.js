@@ -149,7 +149,7 @@ export class MotorAudio {
     }
     const now = this.ctx.currentTime;
     const tune = (param, to, lag = 0.042) => param.setTargetAtTime(to, now, lag);
-    const gas = c.throttle;
+    const gas = Math.max(c.throttle, c.freeGas || 0);
     tune(this.master.gain, (this.options.volume * (radio ? 0.49 : 1)) / 100, 0.08);
     if (others.length) this.nearby ??= this.mixNearby();
     this.nearby?.update(c, others, camera, !!wiper);

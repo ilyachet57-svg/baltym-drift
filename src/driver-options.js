@@ -12,6 +12,11 @@ import {
   tuneLabel,
 } from './tuning.js';
 import {
+  autoBlip,
+  DEFAULT_HAND,
+  handLimit,
+  leverAt,
+  leverGas,
   padLayouts,
   padSide,
   smoothPedal,
@@ -53,12 +58,103 @@ function pedals(s) {
    </div>
  </div>
  <div class="driveFoot">
+   <button class="minorTool leverLink" data-action="handbrake">${icon('hand')}Ручник <span>${s.handStrength}%</span></button>
    <button class="minorTool" data-action="layout">${icon('edit')}Раскладка</button>
    <small class="keyNote">W · газ &nbsp; 1–9 · 10–90%${s.manual ? ' &nbsp; Q / E · КПП' : ''}${s.clutch ? ' &nbsp; X · сцепление' : ''}</small>
    ${done()}
  </div>`,
     'pedalPage'
   );
+}
+
+function handbrake(s) {
+  const linked = s.handClutch,
+    auto = autoBlip(s);
+  const tip = !linked
+    ? 'Для перегазовки выжми сцепление и нажми газ. Педаль сцепления можно включить в «Педали и КПП».'
+    : auto
+      ? 'На ходу мотор сам поднимет обороты с выжатым сцеплением. Газом можно задать свои.'
+      : 'Подними обороты газом и отпусти ручник. Сцепление включится само. Если держишь педаль сцепления, отпусти и её.';
+  return panel(
+    'Ручник',
+    `
+    <div class="pedalGrid">
+      <div class="driverChoices">
+        <label class="setupParam">
+          <span>Усилие ручника</span><output for="handStrength"></output>
+          <input type="range" id="handStrength" min="0" max="100" step="1" value="${s.handStrength}" aria-label="Усилие ручника">
+        </label>
+        ${group('hand-link', 'Выжим сцепления', ['Отдельно', 'С ручником'], +linked)}
+        ${linked ? group('hand-blip', 'Перегазовка', ['Газом', 'Авто'], +auto) : '<div class="manualLever">Ручник тормозит только задние колёса. Мотор остаётся связан с ними.</div>'}
+      </div>
+      <div class="pedalAdvice">
+        <div class="tryGas tryLever">
+          <button type="button" class="testLever" aria-label="Проверить ручник">${icon('hand')}<b>0%</b><span>Газ 0%</span></button>
+          <div><b>Попробуй здесь</b><p>Зажми ручник. Веди вниз, чтобы ослабить.${linked ? ' Вбок добавь газ, затем вниз для выхода на тяге.' : ''}</p></div>
+        </div>
+        <p>${tip}</p>
+      </div>
+    </div>
+    <div class="driveFoot">
+      <button class="minorTool" data-action="hand-reset">${icon('hand')}По умолчанию</button>
+      <small class="keyNote">Пробел · ручник &nbsp; W или 1–9 · газ</small>
+      ${done()}
+    </div>`,
+    'pedalPage handPage'
+  );
+}
+
+function tryLever(s, onChange) {
+  const input = find('#handStrength'),
+    value = input.previousElementSibling;
+  const b = find('.testLever'),
+    pct = b.querySelector('b'),
+    gas = b.querySelector('span');
+  let touch, x, y, area;
+  function show(pressure, throttle) {
+    pct.textContent = Math.round(100 * pressure) + '%';
+    gas.textContent = 'Газ ' + Math.round(100 * throttle) + '%';
+    b.style.setProperty('--pressure', pct.textContent);
+    b.classList.toggle('trying', touch != null);
+  }
+  function update() {
+    value.textContent = s.handStrength ? s.handStrength + '%' : 'Выкл · 0%';
+    input.setAttribute('aria-valuetext', value.textContent);
+    b.disabled = !s.handStrength;
+    if (touch == null) show(0, 0);
+  }
+  update();
+  input.oninput = () => {
+    s.handStrength = +input.value;
+    update();
+    onChange();
+  };
+  function point(e) {
+    if (touch !== e.pointerId) return;
+    show(
+      leverAt(e.clientY - y, area.height) * handLimit(s),
+      s.handClutch ? leverGas(e.clientX - x, area.width) : 0
+    );
+  }
+  b.onpointerdown = (e) => {
+    if (touch != null || e.button !== 0) return;
+    e.preventDefault();
+    touch = e.pointerId;
+    b.setPointerCapture(touch);
+    area = b.getBoundingClientRect();
+    x = e.clientX;
+    y = e.clientY;
+    point(e);
+  };
+  b.onpointermove = point;
+  b.onpointerup =
+    b.onpointercancel =
+    b.onlostpointercapture =
+      (e) => {
+        if (touch !== e.pointerId) return;
+        touch = null;
+        show(0, 0);
+      };
 }
 
 function tryPedal(settings) {
@@ -315,6 +411,12 @@ export class DriverOptions {
       this.editor = new Editor(p.settings);
       open('layout', layoutView(this.editor.settings));
       this.editor.attach();
+    } else if (id === 'handbrake') {
+      open(id, handbrake(p.settings));
+      tryLever(p.settings, () => {
+        this.h.controls.render();
+        this.h.save();
+      });
     } else if (id === 'pedals') {
       open('pedals', pedals(p.settings));
       tryPedal(p.settings);
@@ -345,7 +447,7 @@ export class DriverOptions {
   close(id) {
     if (location.hash === '#' + id) history.replaceState(null, '', location.pathname + location.search);
     if (id === 'setup') this.h.retune();
-    if (id === 'layout') {
+    if (id === 'layout' || id === 'handbrake') {
       this.editor = null;
       if (this.fromPedals) return this.show('pedals');
     }
@@ -355,14 +457,14 @@ export class DriverOptions {
     const { p, save, popup, controls } = this.h,
       current = popup(),
       s = p.settings;
-    if (['pedals', 'setup', 'layout'].includes(id)) {
+    if (['pedals', 'setup', 'layout', 'handbrake'].includes(id)) {
       if (current !== 'pedals') this.fromSettings = current === 'settings';
       this.fromPedals = current === 'pedals';
       this.parts = false;
       this.show(id);
       return true;
     }
-    if (!['pedals', 'setup', 'layout'].includes(current)) return false;
+    if (!['pedals', 'setup', 'layout', 'handbrake'].includes(current)) return false;
     if (id === 'close' || id === 'escape' || id === 'cancel-layout' || id === 'save-layout') {
       if (current === 'layout' && id === 'save-layout') {
         s.layouts = padLayouts(this.editor.settings.layouts);
@@ -376,7 +478,16 @@ export class DriverOptions {
       this.editor.action(id, n);
       return true;
     }
-    if (current === 'pedals') {
+    if (current === 'handbrake') {
+      if (id === 'hand-link') s.handClutch = !!n;
+      else if (id === 'hand-blip') s.handBlip = !!n;
+      else if (id === 'hand-reset') {
+        s.handStrength = DEFAULT_HAND;
+        s.handClutch = true;
+        s.handBlip = null;
+      } else return true;
+      controls.render();
+    } else if (current === 'pedals') {
       if (id === 'gas-mode') s.gasMode = n ? 'smooth' : 'button';
       else if (id === 'clutch-mode') s.clutch = !!n;
       else if (id === 'gear-mode') s.manual = !!n;

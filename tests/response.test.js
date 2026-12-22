@@ -51,7 +51,10 @@ test('A handbrake tap suspends the slide even with the steering released, then e
     hold(tapped, 0.14, { hand: 1 });
     hold(tapped, 0.46, {});
     assert.ok(Math.abs(tapped.beta) / DEG > 28);
-    assert.ok(Math.abs(normal.beta) / DEG < 17);
+    // A lift should let the slide unwind gradually. Pulling the lever
+    // should still carry more angle than simply letting the pedal go.
+    assert.ok((normal.beta * steer) / DEG > 22 && (normal.beta * steer) / DEG < 31);
+    assert.ok(((tapped.beta - normal.beta) * steer) / DEG > 5);
     assert.ok(tapped.hand === 0 && tapped.speed < speed);
     hold(tapped, 1.8, {});
     assert.equal(tapped.hang, 0);

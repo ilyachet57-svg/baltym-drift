@@ -619,6 +619,111 @@
   }
 }
 
+/* Pressure is the actual input sent to the rear brakes. */
+.handPercent,
+#controls .handbrake.pressed .icon,
+.testLever.trying .icon,
+.testLever:not(.trying) b {
+  display: none;
+}
+#controls .handbrake[aria-disabled='true'],
+.testLever:disabled {
+  opacity: 0.42;
+}
+#controls .handbrake.pressed,
+.testLever.trying {
+  background: linear-gradient(0deg, #cf4717 0 var(--pressure), #3b251fdf var(--pressure) 100%);
+  border-color: #ff9369;
+  scale: 1;
+}
+#controls .handbrake.pressed .handPercent {
+  display: block;
+  font: calc(var(--unit) * 0.245) var(--display);
+  text-shadow: 0 1px 3px #371000;
+}
+#controls .clutch.linked {
+  box-shadow: inset 0 0 0 2px #70dfde;
+  color: #a7ffff;
+}
+.testLever {
+  flex: none;
+  flex-direction: column;
+  gap: 5px;
+  width: 84px;
+  height: 74px;
+  background: #394457;
+  color: white;
+  border: 1px solid #ffffff42;
+  border-radius: 14px;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.testLever .icon {
+  width: 34px;
+  height: 32px;
+}
+.testLever b {
+  font: 22px var(--display);
+}
+.testLever span {
+  font-size: 12px;
+}
+.leverLink span,
+.testLever span {
+  font-variant-numeric: tabular-nums;
+  color: #99eee9;
+}
+.manualLever {
+  font-size: 13px;
+  color: #c4d9e7;
+  line-height: 1.4;
+}
+@media (max-width: 755px) {
+  .pedalPage .keyNote {
+    display: none;
+  }
+}
+@media (max-width: 451px) {
+  .pedalPage .driveFoot button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .pedalPage .driveFoot button .icon {
+    display: none;
+  }
+  .tryLever {
+    padding: 10px;
+    gap: 12px;
+  }
+  .tryLever .testLever {
+    width: 76px;
+    height: 68px;
+  }
+}
+@media (max-width: 350px) {
+  .pedalPage .driveFoot button {
+    padding: 0 6px;
+  }
+  .leverLink span {
+    display: none;
+  }
+}
+@media (max-height: 380px) and (orientation: landscape) {
+  .tryLever {
+    padding: 8px 10px;
+    gap: 10px;
+  }
+  .tryLever .testLever {
+    width: 74px;
+    height: 65px;
+  }
+  .manualLever {
+    font-size: 11px;
+  }
+}
+
 @media (max-width: 720px) and (orientation: landscape) {
   .layoutBar h2 {
     display: none;
