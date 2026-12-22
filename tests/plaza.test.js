@@ -92,7 +92,7 @@ test('all twenty bays have a straight exit, even when the entire parking lot lau
   }
   assert.ok(convoy.every((r) => r.car.z < -85 && r.touches === 0));
 });
-test('both directions earn drift points past a full perimeter without laps or repeated payouts', () => {
+test('both directions earn for the first arc, but holding lock cannot farm the plaza or repeat payouts', () => {
   for (const steer of [-1, 1]) {
     const r = venue(),
       p = newProfile(),
@@ -100,7 +100,7 @@ test('both directions earn drift points past a full perimeter without laps or re
     move(r, 460, { gas: 1 });
     move(r, 21300, { gas: 1, steer });
     assert.ok(r.metres > PLAZA.length);
-    assert.ok(r.total > 8000 && r.driftTime > 20);
+    assert.ok(r.total > 100 && r.total < 3500 && r.driftTime > 20);
     assert.ok(r.maxAngle > 28);
     assert.equal(r.completed, 0);
     assert.equal(r.done, false);

@@ -1,0 +1,938 @@
+/* A second destination on the last row, without moving the start controls. */
+.homeEvents {
+  display: grid;
+  grid-template-columns: 1.16fr 1fr;
+  gap: clamp(7px, 1.25vh, 15px);
+}
+.home .homeEvents button {
+  justify-content: center;
+  font:
+    730 clamp(11px, calc(var(--side) * 0.044), 18px)/1.1 'Golos Text Variable',
+    sans-serif;
+  gap: 0.44em;
+  padding: 0 0.2em;
+  white-space: nowrap;
+}
+.home .cupEntry {
+  color: #ffe4a3;
+}
+.cupEntry .icon {
+  width: 1.28em;
+  height: 1.28em;
+  color: #ffce63;
+}
+.cupEntry:before {
+  background: linear-gradient(112deg, #553326fa, #2c2630f5);
+  border: 1px solid #ffc37990;
+}
+@media (max-width: 760px), (max-height: 610px) {
+  .home .meetLong {
+    display: none;
+  }
+}
+
+.window.cupSheet {
+  --mint: #68efe0;
+  --cupGap: clamp(10px, 1.9vh, 18px);
+  width: min(846px, 100%);
+  padding: clamp(17px, 3.8vh, 29px);
+  gap: var(--cupGap);
+  color: var(--ice);
+  font-size: clamp(13px, 1.7vh, 16px);
+  background:
+    radial-gradient(ellipse at 85% -25%, #2144597d, transparent 58%),
+    linear-gradient(133deg, #14293d, #0c1929 80%);
+}
+.cupSheet h2 {
+  font-size: clamp(24px, 3.7vh, 34px);
+}
+.cupSheet h3,
+.cupHeading strong {
+  font: 400 1.27em/1.1 var(--display);
+}
+.cupSheet p {
+  margin: 0;
+  color: #c6d6e5;
+  line-height: 1.45;
+}
+.cupSheet b {
+  font-weight: 740;
+}
+.cupSheet small {
+  font-size: 0.84em;
+  color: var(--gray);
+}
+.cupTracks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid #ffffff24;
+  gap: 4px;
+}
+.cupTracks button {
+  min-height: 40px;
+  position: relative;
+  font-weight: 660;
+  font-size: 1.03em;
+  color: #bed1e2;
+  gap: 0.52em;
+}
+.cupTracks small {
+  font: 550 0.98em/1 var(--numbers);
+  color: #6588a4;
+}
+.cupTracks [aria-pressed='true'] {
+  background: linear-gradient(180deg, transparent, #3b65777a);
+  box-shadow: inset 0 -3px var(--mint);
+  color: white;
+}
+.cupTracks [aria-pressed='true'] small,
+.cupTracks button:hover {
+  color: var(--mint);
+}
+.cupSplit {
+  display: grid;
+  grid-template-columns: 1.06fr 1fr;
+  gap: clamp(14px, 3.3vw, 34px);
+}
+.cupRoute,
+.cupIntro,
+.cupSummary,
+.cupRead,
+.cupGo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cupGap);
+  min-width: 0;
+}
+.cupIntro,
+.cupSummary {
+  justify-content: center;
+}
+.cupRoute {
+  gap: 10px;
+}
+.cupChart {
+  padding: 13px;
+  background-color: #091a29;
+  background-image:
+    linear-gradient(90deg, #5683a115 1px, transparent 1px), linear-gradient(#5683a115 1px, transparent 1px);
+  background-size: 18px 18px;
+  border: 1px solid #6297bc44;
+  border-radius: 12px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cupPlan {
+  display: block;
+  width: 100%;
+  height: clamp(144px, 23vh, 211px);
+}
+.cupLegend,
+.cupRecord,
+.cupHeading,
+.cupPairRow,
+.cupFoot,
+.cupLinks,
+.cupChallenge,
+.cupVersus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cupLegend,
+.cupRecord {
+  color: #b7cde0;
+  font-size: 0.89em;
+}
+.cupLegend b {
+  color: #f4fdff;
+  font-size: 1.19em;
+}
+.cupMarks {
+  display: flex;
+  gap: 5px;
+}
+.cupMarks > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid #54759377;
+  border-radius: 7px;
+  color: var(--tone);
+  background: #061526a6;
+  font-size: 0.9em;
+  font-weight: 760;
+  text-align: center;
+}
+.cupMarks button[aria-pressed='true'] {
+  background: var(--tone);
+  color: #102337;
+}
+.cupHint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.3;
+  min-height: 2.6em;
+  font-size: 0.92em;
+}
+.cupHint b {
+  color: var(--tone);
+  padding-right: 0.68em;
+  border-right: 1px solid var(--tone);
+}
+.cupMinor {
+  color: #b7d5e8;
+  font-size: 0.93em;
+  font-weight: 680;
+  min-height: 36px;
+  gap: 0.4em;
+}
+.cupMinor:hover {
+  color: white;
+}
+.cupMinor .icon {
+  width: 1.16em;
+  height: 1.16em;
+}
+.cupHeading .cupMinor,
+.cupRecord b,
+.cupLinks .cupMinor {
+  color: var(--mint);
+}
+.cupScales {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cupScales span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #bfd5e6;
+  font-size: 0.93em;
+}
+.cupScales b {
+  font: 590 2.45em/1 var(--numbers);
+  color: white;
+}
+.cupRecord {
+  border-top: 1px solid var(--hair);
+  padding-top: 10px;
+}
+.cupGo {
+  margin-top: auto;
+  gap: 10px;
+}
+.cupGo .actions {
+  display: grid;
+  grid-template-columns: 0.84fr 1.16fr;
+  gap: 10px;
+}
+.cupSheet .primary,
+.cupSheet .secondary {
+  padding: 0.62em 1em;
+  font-size: 1.08em;
+  gap: 6px;
+  min-height: 47px;
+  width: 100%;
+}
+.cupSheet .secondary {
+  font-size: 0.86em;
+  min-height: 44px;
+  padding: 0.46em;
+  justify-content: center;
+}
+.cupSheet .skew .icon {
+  width: 1.2em;
+  height: 1.2em;
+}
+.cupSheet .cupChallenge,
+.cupSheet p.duel {
+  color: var(--amber);
+  font-weight: 650;
+}
+.cupChallenge {
+  justify-content: flex-start;
+}
+.cupChallenge .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+.cupScore {
+  display: flex;
+  align-items: baseline;
+  gap: 0.68em;
+}
+.cupScore strong {
+  color: var(--mint);
+  font: 620 clamp(45px, 8vh, 78px)/1.05 var(--numbers);
+}
+.cupScore .bad {
+  color: #ff865d;
+  font: 400 2.05em/1 var(--display);
+}
+.cupScore span {
+  font: 480 1.42em var(--numbers);
+  color: var(--gray);
+}
+.cupScore .pb {
+  color: var(--amber);
+  margin-left: auto;
+}
+.cupBurn {
+  font-size: 0.95em;
+  color: var(--gray);
+}
+.cupRead {
+  justify-content: center;
+  gap: 14px;
+}
+.cupRows {
+  display: grid;
+  gap: 9px;
+}
+.cupRows > div {
+  display: grid;
+  grid-template-columns: 7.8em 1fr 5.2em;
+  align-items: center;
+  gap: 8px;
+}
+.cupRows b {
+  text-align: right;
+}
+.cupRows i,
+.cupRows em {
+  display: block;
+  height: 6px;
+  border-radius: 4px;
+}
+.cupRows i {
+  background: #48647b88;
+}
+.cupRows em {
+  background: var(--mint);
+}
+.cupRows div:nth-child(2) em {
+  background: #86bdff;
+}
+.cupRows div:nth-child(3) em {
+  background: #ffbb5c;
+}
+.cupRead .cupMarks span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0.47em 0;
+  font-size: 0.83em;
+}
+.cupMarks span b {
+  color: white;
+}
+.cupRead p.cupAdvice {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  color: #eff6fc;
+  font-size: 0.94em;
+}
+.cupFoot {
+  border-top: 1px solid var(--hair);
+  padding-top: 8px;
+}
+.cupGridLine {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(2, 1fr) 1.3fr;
+  padding: 0.42em 0.4em;
+  border-bottom: 1px solid #9cadbd2b;
+  text-align: right;
+  font-size: 0.94em;
+}
+.cupGridLine span:first-child {
+  text-align: left;
+}
+.cupGridLine:first-child {
+  color: #abc3d8;
+  font-size: 0.88em;
+}
+.cupGridLine.mine {
+  color: var(--mint);
+  background: #38ddcd14;
+  font-weight: 720;
+}
+.cupNext,
+.cupLinks,
+.cupChallenge {
+  font-size: 0.95em;
+}
+.cupVersus {
+  background: #091728b0;
+  padding: 12px;
+  border-radius: 9px;
+}
+.cupVersus b,
+.cupHeat b {
+  font: 570 1.47em/1.25 var(--numbers);
+  color: #fff;
+}
+.cupVersus i {
+  font-size: 0.77em;
+  opacity: 0.5;
+  padding: 0 4px;
+}
+.cupPairRow {
+  padding: 0 5px;
+}
+.cupHeat {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 3px;
+  border-top: 1px solid var(--hair);
+  padding-top: 12px;
+}
+.cupHeat small {
+  grid-column: 1/-1;
+}
+.cupHeat span:last-child {
+  text-align: right;
+}
+.cupSheet.cupRules {
+  width: min(580px, 100%);
+}
+.cupRules .cupRuleText {
+  display: grid;
+  gap: 10px;
+}
+.cupRules h3 {
+  font-size: 1.1em;
+  margin-top: 0.4em;
+}
+.cupRules .oz {
+  color: #41ece3;
+}
+.cupRules .ic {
+  color: #ff915d;
+}
+.cupRules .tg {
+  color: #ffda70;
+}
+.cupSheet.cupRules > .secondary {
+  flex: none;
+}
+.cupResult .cupGo .secondary {
+  min-height: 42px;
+}
+.cupResult .cupLinks .cupMinor {
+  min-height: 31px;
+}
+
+#hud.isCup .lapInfo .icon {
+  display: none;
+}
+#hud.isCup .lapInfo {
+  font-size: clamp(12px, 1.11vw, 15px);
+  gap: 3px;
+}
+#hud.isCup .lapInfo #timer {
+  font-weight: 680;
+}
+#hud.isCup #combo {
+  font-size: 0.94em;
+}
+#hud.isCup .demoBar {
+  position: absolute;
+  right: var(--hr);
+  bottom: var(--hb);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  pointer-events: auto;
+}
+#demoInput {
+  color: #bcd3de;
+  background: #0b1c2de6;
+  padding: 4px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 680;
+  text-align: center;
+}
+.demoBar > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#demoInput b {
+  --lit: #168b91;
+  min-width: 32px;
+  line-height: 32px;
+  border-radius: 6px;
+  padding: 0 6px;
+}
+#demoInput b:nth-child(3) {
+  --lit: #cc421a;
+}
+#demoInput b:nth-child(-n + 2) {
+  font-size: 17px;
+}
+#demoInput b.on {
+  background: linear-gradient(to top, var(--lit) var(--level), #245364 var(--level));
+  color: white;
+}
+.demoBar button.demoToggle {
+  font:
+    670 13px 'Golos Text Variable',
+    sans-serif;
+  background: #0b1c2dde;
+  padding: 6px 9px;
+}
+.demoBar #demoSpeed {
+  width: 48px;
+  padding: 4px;
+}
+.demoBar #demoSpeed[aria-pressed='true'] {
+  background: #0b6973;
+}
+@media (max-width: 680px) {
+  .demoBar > div {
+    gap: 3px;
+  }
+  #demoInput b {
+    padding: 0 5px;
+  }
+  #hud.isCup .demoBar button {
+    font-size: 12px;
+    min-height: 36px;
+    padding: 7px;
+  }
+  #hud.isCup .demoBar .icon {
+    display: none;
+  }
+}
+.demoBar button {
+  background: var(--accent);
+  color: #fff;
+  font: 400 14px var(--display);
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 8px 14px;
+}
+.demoBar .icon {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 740px) {
+  .cupSheet .cupGo .secondary {
+    font-size: 11px;
+  }
+  .cupSplit {
+    gap: 14px;
+  }
+  .cupSheet .primary {
+    font-size: 14px;
+  }
+  .cupMarks {
+    gap: 3px;
+  }
+  .cupHeading strong {
+    font-size: 1.14em;
+  }
+}
+@media (max-width: 655px) and (min-height: 495px), (max-width: 545px) {
+  .window.cupSheet {
+    --cupGap: 11px;
+    padding: 14px;
+    max-width: 470px;
+    font-size: 13px;
+  }
+  .cupSheet .cupSplit {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+  .cupTracks button {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .cupTracks small {
+    display: none;
+  }
+  .cupSheet h2 {
+    font-size: 21px;
+  }
+  .cupChart {
+    padding: 10px;
+  }
+  .cupPlan {
+    height: clamp(112px, 17vh, 164px);
+  }
+  .cupScales span {
+    flex-direction: row;
+    align-items: center;
+  }
+  .cupScales b {
+    font-size: 1.68em;
+  }
+  .cupHeading .cupMinor {
+    min-height: 30px;
+  }
+  .cupIntro {
+    gap: 9px;
+  }
+  .cupIntro p {
+    line-height: 1.32;
+  }
+  .cupRoute {
+    gap: 7px;
+  }
+  .cupRuleText p {
+    font-size: 14px;
+  }
+  .cupResult .cupRead {
+    gap: 10px;
+  }
+  .cupFoot .cupMinor {
+    font-size: 12px;
+  }
+  .cupScore strong {
+    font-size: 45px;
+  }
+  #hud.isCup .lapInfo {
+    font-size: clamp(11px, 3vw, 13px);
+  }
+  #hud.isCup .demoBar {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  #hud.isCup #demoInput {
+    justify-content: space-between;
+    width: 100%;
+  }
+}
+@media (min-width: 546px) and (max-height: 520px) {
+  .shade:has(.cupSheet) {
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .window.cupSheet {
+    --cupGap: clamp(6px, 2vh, 11px);
+    font-size: clamp(11px, 3.45vh, 14px);
+    padding: clamp(9px, 2.4vh, 14px) 15px;
+    border-radius: 13px;
+  }
+  .cupSheet h2 {
+    font-size: clamp(18px, 5.6vh, 24px);
+  }
+  .cupSheet header .iconBtn {
+    min-width: 31px;
+    min-height: 30px;
+  }
+  .cupSheet .cupTracks button {
+    min-height: clamp(28px, 8.5vh, 37px);
+  }
+  .cupSheet .cupRoute {
+    gap: 6px;
+  }
+  .cupPlan {
+    height: clamp(90px, 31vh, 161px);
+  }
+  .cupChart {
+    padding: 7px 10px;
+  }
+  .cupMarks > * {
+    min-height: 30px;
+  }
+  .cupHint {
+    min-height: 2.35em;
+  }
+  .cupHeading .cupMinor {
+    min-height: 25px;
+  }
+  .cupScales span {
+    flex-direction: row;
+    align-items: center;
+    gap: 3px;
+  }
+  .cupScales b {
+    font-size: 1.75em;
+  }
+  .cupIntro p,
+  .cupSummary p {
+    line-height: 1.28;
+  }
+  .cupRecord {
+    padding-top: 6px;
+  }
+  .cupGo {
+    gap: 7px;
+  }
+  .cupSheet .primary,
+  .cupSheet .secondary {
+    min-height: clamp(32px, 9.8vh, 44px);
+    padding: 0.3em 0.74em;
+  }
+  .cupSheet .cupGo .secondary {
+    font-size: clamp(10.5px, 3vh, 14px);
+    padding: 0.2em 0.3em;
+  }
+  .cupResult .cupRead {
+    gap: 10px;
+  }
+  .cupFoot {
+    padding-top: 3px;
+  }
+  .cupMinor {
+    min-height: 29px;
+  }
+  .cupRows {
+    gap: 6px;
+  }
+  .cupGridLine {
+    padding: 0.33em 0.35em;
+  }
+  .cupScore strong {
+    font-size: clamp(37px, 11vh, 54px);
+  }
+  .cupResult .cupLinks .cupMinor {
+    min-height: 24px;
+  }
+  #hud.isCup .lapInfo {
+    font-size: 11.5px;
+  }
+  .cupSheet.cupRules {
+    font-size: 14px;
+  }
+}
+@media (min-width: 546px) and (max-width: 655px) {
+  .cupSheet .cupGo .secondary .icon {
+    display: none;
+  }
+  .cupSheet .cupIntro .cupScales {
+    font-size: 11px;
+  }
+}
+@media (min-width: 546px) and (max-height: 355px) {
+  .cupSheet .cupLegend {
+    font-size: 10px;
+  }
+  .cupChart {
+    padding: 5px 8px;
+  }
+  .cupPlan {
+    height: 27vh;
+  }
+  .cupSheet .cupMarks > * {
+    min-height: 27px;
+  }
+  .cupSheet .cupRecord {
+    padding-top: 4px;
+  }
+  .cupSheet .cupHeading .cupMinor {
+    min-height: 20px;
+  }
+  .cupSheet .cupHint {
+    min-height: 2em;
+  }
+  .cupSheet .cupTracks button {
+    min-height: 26px;
+  }
+  .cupSheet .cupIntro:has(.cupChallenge) {
+    gap: 4px;
+  }
+  .cupSheet .cupIntro:has(.cupChallenge) .cupRecord {
+    display: none;
+  }
+}
+.cupBracketHeats {
+  display: grid;
+  gap: 12px;
+}
+.cupBracket p.cupGridNote {
+  margin-top: 12px;
+  font-size: 0.94em;
+}
+.cupBracket > .secondary {
+  flex: none;
+}
+.cupBracket .cupHeat:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+@media (min-width: 546px) and (max-height: 520px) {
+  .cupBracketHeats {
+    gap: 5px;
+  }
+  .cupBracket .cupHeat {
+    padding-top: 5px;
+    gap: 2px;
+  }
+  .cupHeat b {
+    font-size: 1.28em;
+  }
+  .cupSheet .cupMarks button {
+    font-size: max(0.9em, 11px);
+  }
+  .cupResult .cupGo {
+    gap: 5px;
+  }
+  .cupSheet .cupSplit {
+    gap: clamp(12px, 3vw, 30px);
+  }
+}
+@media (min-width: 685px) and (max-height: 355px) {
+  .window.cupSheet {
+    font-size: clamp(12px, 3.8vh, 13.3px);
+  }
+  .cupSheet .cupPlan {
+    height: 31vh;
+  }
+  .cupSheet .cupTracks button {
+    min-height: 30px;
+  }
+  .cupSheet .cupGo button {
+    min-height: 35px;
+    font-size: 12px;
+  }
+  .cupSheet .cupGo .primary {
+    font-size: 14px;
+  }
+  .cupSheet .cupLinks button {
+    min-height: 24px;
+  }
+  .cupSheet .cupMarks button {
+    min-height: 32px;
+  }
+}
+@media (max-width: 545px) and (max-height: 715px) {
+  .window.cupSheet {
+    --cupGap: 7px;
+    padding: 11px 12px;
+    font-size: 12.5px;
+  }
+  .cupSheet .cupSplit {
+    gap: 7px;
+  }
+  .cupSheet .cupRoute,
+  .cupSheet .cupIntro {
+    gap: 6px;
+  }
+  .cupSheet h2 {
+    font-size: clamp(16px, 5.5vw, 20px);
+  }
+  .cupSheet header {
+    gap: 4px;
+  }
+  .cupSheet header .iconBtn {
+    min-height: 31px;
+    min-width: 31px;
+  }
+  .cupSheet .cupChart {
+    padding: 6px 8px;
+  }
+  .cupPlan {
+    height: clamp(94px, 17vh, 121px);
+  }
+  .cupSheet .cupMarks button,
+  .cupTracks button {
+    min-height: 31px;
+  }
+  .cupHint {
+    min-height: 2em;
+  }
+  .cupRecord {
+    padding-top: 5px;
+  }
+  .cupSheet .cupGo {
+    gap: 7px;
+  }
+  .cupIntro p {
+    line-height: 1.22;
+  }
+  .cupSheet .cupGo .primary {
+    min-height: 38px;
+  }
+  .cupSheet .cupGo .secondary {
+    min-height: 35px;
+    font-size: 11px;
+  }
+  .cupHeading .cupMinor {
+    min-height: 26px;
+  }
+  .cupScales span {
+    gap: 2px;
+  }
+  .cupScales b {
+    font-size: 1.43em;
+  }
+}
+@media (max-width: 545px) and (max-height: 602px) {
+  .shade:has(.cupSheet) {
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .cupSheet .cupTracks button {
+    font-size: 11px;
+    min-height: 29px;
+  }
+  .cupSheet .cupMarks > * {
+    font-size: 10px;
+  }
+  .cupIntro .cupGo .actions {
+    grid-template-columns: 0.82fr 1.18fr;
+  }
+  .cupIntro .cupGo .actions .icon {
+    display: none;
+  }
+  .cupSheet .cupIntro:has(.cupChallenge) .cupRecord {
+    display: none;
+  }
+  .cupSheet .cupIntro {
+    gap: 5px;
+  }
+  .cupSheet .cupIntro p {
+    line-height: 1.23;
+  }
+  .cupSheet .cupPlan {
+    height: 95px;
+  }
+  .cupSheet .cupLegend {
+    font-size: 10.5px;
+  }
+}
+#hud.isCup #prompt {
+  text-shadow:
+    0 1px 5px #06141f,
+    0 1px 2px #091a2c;
+}
+@media (min-width: 546px) and (max-width: 909px) and (orientation: landscape) {
+  #hud.isCup .demoBar {
+    left: var(--hl);
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #hud.isCup .demoBar button {
+    pointer-events: auto;
+    font-size: 12px;
+    min-height: 37px;
+    padding: 6px 9px;
+  }
+  #hud.isCup .demoBar .icon {
+    display: none;
+  }
+}
+@media (max-width: 545px), (max-aspect-ratio: 19/20) {
+  #hud.isCup .demoBar {
+    flex-direction: column;
+    align-items: flex-end;
+    bottom: calc(var(--hb) + 52px);
+  }
+  #hud.isCup #demoInput {
+    justify-content: space-between;
+    width: 100%;
+  }
+}

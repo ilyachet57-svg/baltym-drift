@@ -1,3 +1,4 @@
+import { sampleCourse, sectorProjection } from './cup-guide.js';
 import { BAYS, RINGS, SLALOM } from './plaza.js';
 import { number } from './math.js';
 
@@ -38,12 +39,16 @@ export function distance(track) {
 export class MiniMap {
   constructor(canvas, t) {
     this.track = t;
-    this.pos = projection(t, 240, 194, 18);
+    const path = t.cup ? sampleCourse(t) : t.path;
+    const sector = t.cup && sectorProjection(t, path, 240, 194, 16);
+    this.pos = sector ? sector.pos : projection(t, 240, 194, 18);
+    this.rotation = sector?.angle || 0;
+    this.marks = t.cup?.zones.map((z) => this.pos(t.at(z.centre, z.side * z.edge)));
     this.g = canvas.getContext('2d');
     this.path = new Path2D();
-    this.points = t.path.map((p) => this.pos(p));
+    this.points = path.map((p) => this.pos(p));
     for (const p of this.points) this.path.lineTo(...p);
-    this.path.closePath();
+    if (!t.cup) this.path.closePath();
   }
   draw(run, others) {
     const g = this.g;
@@ -61,7 +66,11 @@ export class MiniMap {
     g.strokeStyle = '#f6fcffcf';
     g.stroke(this.path);
     g.beginPath();
-    const count = Math.round(run.fraction * this.points.length);
+    const cup = this.track.cup;
+    const fraction = cup
+      ? Math.max(0, Math.min(1, (run.approach - cup.spawn) / (cup.finish - cup.spawn)))
+      : run.fraction;
+    const count = Math.round(fraction * this.points.length);
     for (let i = 0; i < count; i++) g.lineTo(...this.points[i]);
     g.lineWidth = 6;
     g.strokeStyle = '#ff5424';
@@ -92,6 +101,15 @@ export class MiniMap {
         g.fillStyle = '#88d8fc';
         g.fillRect(x - 1.5, z - 3, 2.7, 5);
       }
+    } else if (cup) {
+      const j = run.lineJudge;
+      dot(this.points.at(-1), '#fff', 6);
+      for (const z of cup.zones) {
+        const i = z.index;
+        const ink = i < j.next ? (j.fills[i] > 0.1 ? '#91ffd1' : '#a2b3c1') : z.color;
+        if (i === j.next) dot(this.marks[i], '#fff', 12);
+        dot(this.marks[i], ink, i === j.next ? 9 : 6.5);
+      }
     } else dot(this.points[0], '#fff', 6);
     for (const o of others)
       if (o.id !== run.focusId) dot(this.pos(o), '#5afff3', this.track.arena ? 4.65 : 8);
@@ -100,7 +118,7 @@ export class MiniMap {
     const c = run.car;
     g.save();
     g.translate(...this.pos(c));
-    g.rotate(c.yaw);
+    g.rotate(c.yaw - this.rotation);
     g.fillStyle = '#ff501a';
     g.strokeStyle = 'white';
     g.lineWidth = 3;

@@ -4,6 +4,7 @@ import { collide, recoverySpot } from './contact.js';
 import { cornerPressure } from './assist.js';
 import { lapLimit } from './rules.js';
 import { pressPost } from './plaza.js';
+import { DriftScore } from './drift-score.js';
 import { Car, STEP } from './physics.js';
 
 export class Run {
@@ -61,6 +62,7 @@ export class Run {
     this.pair = 0;
     this.partner = null;
     this.clips = new Set();
+    this.flow = new DriftScore();
     this.done = false;
     this.started = false;
     this.time = 0;
@@ -95,6 +97,7 @@ export class Run {
     );
   }
   bank(keep = 1) {
+    this.flow.clear();
     const add = Math.floor(this.pending * keep);
     this.score += add;
     this.bestChain = Math.max(this.bestChain, add);
@@ -239,7 +242,7 @@ export class Run {
     this.topSpeed = Math.max(this.topSpeed, c.speed);
     const spinout = this.angle > 80 || c.u < -1;
     if ((hit > 0.25 || spinout) && !this.crashed && this.time - this.lastCrash > 0.85) {
-      this.bank(0.45);
+      this.bank(spinout ? 0 : 0.25);
       this.lastCrash = this.time;
     }
     this.crashed = hit > 0.25 || spinout;
@@ -256,30 +259,13 @@ export class Run {
     this.updateTandem(rivals, dt);
     if (this.drifting) {
       this.driftTime += dt;
-      this.chain += dt;
-      const dir = Math.sign(c.beta);
-      if (this.direction && dir !== this.direction && this.chain > 0.6) {
-        this.transitions++;
-        this.pending += 90 * this.combo;
-      }
-      this.direction = dir;
       this.maxAngle = Math.max(this.maxAngle, this.angle);
-      this.idle = 0;
-      this.combo = 1 + Math.min(4, Math.floor(this.chain / 2.3)) * 0.5;
-      const factor = (0.38 + Math.min(this.angle, 58) / 36) * (0.52 + Math.min(c.speed, 28) / 27);
-      const earned = advance * 6.9 * factor * this.combo;
-      this.pending += earned * this.pairBoost;
-      for (const clip of t.clips) {
-        if (Math.abs(n.s - clip.s) < 6 && n.offset * clip.side > t.half - 4.9 && !this.clips.has(clip)) {
-          this.clips.add(clip);
-          this.clipCount++;
-          this.pending += 250;
-        }
-      }
-    } else if (this.pending > 0) {
-      this.idle += dt;
-      if (this.idle > 1.65) this.bank();
     }
+    this.judgeStep(advance, dt, hit, forward);
+  }
+  judgeStep(advance, dt, hit, forward) {
+    const t = this.track;
+    this.flow.step(this, advance, dt);
     if (
       !t.arena &&
       this.distance >= this.completed * t.length + (this.check + 1) * t.spacing - 0.03 &&
@@ -297,7 +283,7 @@ export class Run {
     const score = this.score - this.lapBase,
       time = this.time - this.lapStart;
     const stars = this.track.goals.filter((g) => score >= g).length;
-    const credits = Math.floor(score / 10) + 350 + 100 * stars;
+    const credits = Math.floor(score / 10) + (score > 0 ? 350 + 100 * stars : 0);
     this.completed++;
     this.lastLap = { score, time, stars, credits };
     this.bestLapTime = Math.min(this.bestLapTime, time);

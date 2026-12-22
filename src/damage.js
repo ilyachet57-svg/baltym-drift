@@ -57,7 +57,7 @@ export function repair(p, zone = -1) {
 // Only banked drift points can be spent. Gross race totals and the
 // leaderboard never change on repair. The ledger also covers open sessions.
 export function recordBody(p, run) {
-  if (!run?.car || run.mode === 'practice' || run.practice66) return false;
+  if (!run?.car || run.cup || run.mode === 'practice' || run.practice66) return false;
   const model = run.model ?? p.model,
     bits = cleanDents(run.car.dents);
   const gain = Math.max(0, Math.floor(run.score || 0) - (run.paidPoints || 0));

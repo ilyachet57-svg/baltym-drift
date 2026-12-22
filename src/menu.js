@@ -44,7 +44,10 @@ export function home(p) {
           <button class="secondary skew" data-action="garage">${icon('garage')}<span>Гараж</span></button>
           <button class="secondary skew" data-action="online">${icon('users')}<span>Онлайн</span></button>
         </div>
-        <button class="skew meetEntry" data-action="meet">${icon('chat')}<span>Встреча на льду</span><b>до ${PLAZA_SIZE}</b>${icon('next')}</button>
+        <div class="homeEvents">
+          <button class="skew meetEntry" data-action="meet" aria-label="Встреча на льду · до ${PLAZA_SIZE} машин">${icon('chat')}<span>Встреча<span class="meetLong"> на льду</span></span></button>
+          <button class="skew cupEntry" data-action="cup" aria-label="Кубок Балтыма · квалификация и парные заезды">${icon('trophy')}<span>Кубок</span></button>
+        </div>
       </div>
     </div>
     <div class="homeCar">${vehicleSelector(p)}</div>
@@ -166,7 +169,7 @@ export function help(assist = 2) {
     <div>${icon('hand')}<p><b>Ручник</b>Нажми ручник или пробел. Веди палец вниз, чтобы ослабить ручник. С автовыжимом веди вбок для перегазовки, затем вниз для выхода на тяге. Усилие и перегазовка меняются в «Педали и КПП».</p></div>
     <div>${icon('engine')}<p><b>КПП и сцепление</b>Включаются отдельно в «Педали и КПП». На механике меняй передачи кнопками «−» и «+» или Q и E. Задняя идёт после нейтрали. Для срыва колёс выжми сцепление (X), добавь газ и отпусти сцепление.</p></div>
     <div>${icon('tune')}<p><b>Настройка машины</b>В настройках выбери «Машина». Для точных поправок газом выбери «Парный», для большего выворота — «Угол». «Запомнить» сохранит твой вариант для этой машины. Детали и настройка бесплатны.</p></div>
-    <div>${icon('trophy')}<p><b>Очки</b>Нужны скорость от 17 км/ч и угол от 9°. Связывай дуги и проходи у жёлтых вешек. Касание вала или разворот обрывает серию.</p></div>
+    <div>${icon('trophy')}<p><b>Очки</b>Нужны от 22 км/ч и угол от 12°. Подержи занос, свяжи дуги чистой перекладкой и подведи корму к жёлтым вешкам. Разворот сжигает серию. Круги на одном месте перестают приносить очки.</p></div>
     <div>${icon('users')}<p><b>Парный дрифт</b>Скользите в одну сторону с зазором до 1,75 м. Через 4 с зазор до 75 см даёт ×8. Лёгкое касание и быстрая перекладка сохраняют серию.</p></div>
     <div>${icon('flag')}<p><b>Свободный заезд</b>Выбери ∞ в разделе «Трассы». Награды сохраняются каждый круг. В паузе можно завершить заезд и забрать очки текущего круга.</p></div>
     <div>${icon('chat')}<p><b>Встреча на льду</b>До 20 машин на одной площадке. Нажми на карту или L, чтобы найти друга. Чат открывается кнопкой T, микрофон включается на V. R вернёт машину на стоянку. O открывает обзор.</p></div>
@@ -363,11 +366,11 @@ export function paused(run, world, fps = 0, assist = run.assist) {
       : '';
   return panel(
     'Пауза',
-    `<p class="helpText">${run.mode === 'practice' ? practiceLabel : (run.convoy ? 'Колонна' : run.track.name) + ' · ' + formatTime(run.track.arena ? run.drivingTime : run.time) + ' · ' + number(run.total) + ' очк.'}${pace}</p>
+    `<p class="helpText">${run.cup ? run.track.name + ' · ' + run.total.toFixed(1).replace('.', ',') + ' / 100' : run.mode === 'practice' ? practiceLabel : (run.convoy ? 'Колонна' : run.track.name) + ' · ' + formatTime(run.track.arena ? run.drivingTime : run.time) + ' · ' + number(run.total) + ' очк.'}${pace}</p>
     <div class="buttonStack">
     ${action('resume', newLesson ? 'Начать упражнение' : 'Продолжить', 'play')}
     ${run.mode !== 'practice' && run.lapLimit !== 1 ? action('finish', 'Завершить заезд', 'flag', 'secondary') : ''}
-    ${newLesson ? '' : action('restart', run.practice66 ? 'С того же момента' : 'Заново', 'reset', 'secondary')}
+    ${run.cup ? (run.demo || run.cup.type === 'train' ? action('restart', 'Заново', 'reset', 'secondary') : action('cup-withdraw', 'Снять попытку · зеро', 'flag', 'secondary')) + action('cup-brief', 'К конфигу', 'trophy', 'secondary') : newLesson ? '' : action('restart', run.practice66 ? 'С того же момента' : 'Заново', 'reset', 'secondary')}
     ${run.practice66 ? action('preview-66', 'Выбрать другой момент', 'film', 'secondary') : ''}
     <div class="actions">${action('settings', 'Настройки', 'settings', 'secondary')}${action('music', 'Музыка', 'music', 'secondary')}</div>
     <div class="actions">${action('clips', 'Записи', 'film', 'secondary')}${action('home', 'В меню', 'home', 'secondary')}</div></div>`,

@@ -1,5 +1,6 @@
 import { Tape } from './motion.js';
 import { PLACES } from './tracks.js';
+import { CUP_TRACKS } from './cup-course.js';
 import { icon, iconButton as btn } from './icons.js';
 import { clamp, mod } from './math.js';
 import { EXTRA_VIEWS, CAMERAS } from './film.js';
@@ -123,7 +124,7 @@ export class Replays {
     this.rateIndex = 0;
     this.view = demo && !world.lite ? PASS_VIEW : 4;
     this.running = true;
-    this.track = PLACES[t.track];
+    this.track = t.mode === 'cup' && CUP_TRACKS[t.track] ? CUP_TRACKS[t.track] : PLACES[t.track];
     this.mode = t.mode;
     this.car = t.drivers[0].car;
     this.hasClip = false;

@@ -1,3 +1,4 @@
+import { markCup } from './cup-marks.js';
 import { meetingGround } from './plaza-art.js';
 import * as T from 'three';
 import { castSun } from './sun-shadow.js';
@@ -286,10 +287,12 @@ export function course(t, maps, theme = t.theme) {
       }
     }
   }
+  if (t.cup) markCup(t, art);
   servicePark(t, art);
   lakeCamps(t, art, theme);
   // Starting gantry. Clear opening exceeds the usable route width.
-  const gate = t.at(0),
+  const finish = t.cup?.finish || 0;
+  const gate = t.at(finish),
     x = gate.x,
     z = gate.z,
     r = t.half + 0.6;
@@ -304,12 +307,12 @@ export function course(t, maps, theme = t.theme) {
     plain.box(p[0], 1.125, p[2], 0.87, 2.25, 0.91, red);
     plain.box(p[0], 2.024, p[2], 0.88, 0.123, 0.94, snow);
     for (let i = 0; i < 4; i++) {
-      const p = at(-4.8 - i * 4.63, side, 1.02);
+      const p = at(finish - 4.8 - i * 4.63, side, 1.02);
       flag(p.x, p.z, p.yaw + Math.PI * (side < 0 ? 1 : 0), 1.05, i % 2);
-      const q = at(4 + i * 4, side, -0.46);
+      const q = at(finish + 4 + i * 4, side, -0.46);
       cone(q.x, q.z, 1.2);
     }
-    const q = at(-2, side, -0.14);
+    const q = at(finish - 2, side, -0.14);
     tires(q.x, q.z, 1.28);
   }
   // Keep the beam, green lamps and faces in a single draw. As a chase or

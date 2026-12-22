@@ -1,6 +1,7 @@
 import { icon, iconButton as btn } from './icons.js';
 import { smoothPedal } from './pad-layout.js';
 import { PLAZA_SIZE, areaName } from './plaza.js';
+import { heatName, callout, turnName } from './cup-guide.js';
 import { MiniMap } from './map.js';
 import { bodyGap } from './tandem.js';
 import { formatTime, number, clamp, damp } from './math.js';
@@ -34,6 +35,9 @@ export class Hud {
     const t = run.track,
       online = run.mode === 'online',
       meet = t.arena && online;
+    this.root.classList.toggle('isCup', !!run.cup);
+    this.lastCup = -1;
+    this.previousInput = null;
     this.root.classList.toggle('isMeet', !!t.arena);
     this.root.classList.toggle('venueLive', !!meet);
     this.lampStep = this.lastRange = 0;
@@ -44,13 +48,13 @@ export class Hud {
       <div class="raceColumn">
         <div class="readout">
           <div class="raceInfo">
-            <div class="trackTop"><b>${meet ? icon('chat') + ' Чат' : run.convoy ? 'Колонна' : t.name}</b><span id="driveFps" hidden></span><span id="progress">0%</span></div>
+            <div class="trackTop"><b>${run.cup ? heatName(run.cup) : meet ? icon('chat') + ' Чат' : run.convoy ? 'Колонна' : t.name}</b><span id="driveFps" hidden></span><span id="progress">0%</span></div>
             ${meet ? '<button class="meetHit" data-action="meet-chat" aria-expanded="false" aria-label="Общий чат · T" title="Открыть чат · T"><i id="meetAlert" hidden></i></button>' : ''}
             <div class="lapBar"><i id="lapFill"></i></div>
             <div class="lapInfo">${icon('timer')} <span id="timer">0:00.00</span><span id="gate"></span></div>
           </div>
           <div class="points">
-            <div class="scoreLine"><span id="total">0</span><small>очк.</small><b id="combo">×1,0</b></div>
+            <div class="scoreLine"><span id="total">0</span><small>${run.cup ? '/ 100' : 'очк.'}</small><b id="combo">×1,0</b></div>
             ${
               online || run.mode === 'pair'
                 ? `<div id="proximity" aria-label="Зазор, серия рядом и парный множитель">
@@ -67,9 +71,18 @@ export class Hud {
           <div class="angle">${icon('steer')}<span>Угол</span><b id="angle">0°</b></div>
         </div>
       </div>
-      <div class="hudTools">${btn('wiper', 'wiper', 'Взмах дворников · B')}${btn('record', 'record', 'Записать заезд')}${online ? btn('micOff', 'mic', 'Включить микрофон') : ''}${btn('camera', 'camera', 'Сменить камеру')}${btn('reset', 'recover', run.convoy ? 'Собрать колонну на стоянке' : t.arena ? 'На стоянку' : 'Вернуть машину')}${btn(online ? 'home' : 'pause', online ? 'exit' : 'pause', online ? 'Выйти из заезда' : 'Пауза')}</div>
+      <div class="hudTools">${btn('wiper', 'wiper', 'Взмах дворников · B')}${btn('record', 'record', 'Записать заезд')}${online ? btn('micOff', 'mic', 'Включить микрофон') : ''}${btn('camera', 'camera', 'Сменить камеру')}${run.cup && !run.demo && run.cup.type !== 'train' ? '' : btn('reset', 'recover', run.convoy ? 'Собрать колонну на стоянке' : t.arena ? 'На стоянку' : 'Вернуть машину')}${btn(online ? 'home' : 'pause', online ? 'exit' : 'pause', online ? 'Выйти из заезда' : 'Пауза')}</div>
       ${t.arena ? `<button class="parkLook" id="parkLook" data-action="meet-look" aria-label="Обзор стоянки · O">${icon('orbit')}<span id="lookText">Обзор</span></button>` : ''}
       ${meet ? '<div id="goLights" role="img" aria-label="Сигнал старта" hidden><i></i><i></i><i></i><i></i></div>' : ''}
+      ${
+        run.demo
+          ? `<div class="demoBar"><div id="demoInput" aria-label="Действия пилота"><b>←</b><b>→</b><b>Тормоз</b><b>Газ</b></div>
+        <div><button data-action="${run.cup.buttons ? 'cup-demo' : 'cup-buttons'}" class="demoToggle" aria-label="Другой показ с начала">${run.cup.buttons ? 'Линия' : 'Кнопки'}</button>
+        <button data-action="cup-speed" class="demoToggle" aria-label="Замедлить показ вдвое" aria-pressed="false" id="demoSpeed">×1</button>
+        <button data-action="cup-train">${icon('steer')} За руль</button></div></div>`
+          : ''
+      }
+
       <div id="raceHint">
         <span id="prompt"></span>
         <div class="keyGuide"><b>W A S D</b> управление <b>Пробел</b> ручник ${settings.manual ? '<b>Q / E</b> передачи' : '<b>C</b> камера'}${settings.clutch ? ' <b>X</b> сцепление' : ''}</div>
@@ -103,6 +116,12 @@ export class Hud {
       hint.querySelector('.touchGuide').textContent = 'Держи газ и поворот вправо';
       hint.querySelector('.keyGuide').innerHTML = '<b>W + D</b> Удерживай газ и поворот вправо';
       hint.querySelector('.padGuide').textContent = 'RT / R2 и стик вправо по дуге';
+    }
+    if (run.cup) {
+      this.nodes.prompt.textContent = run.lead
+        ? 'Постановка ' + turnName(run.plan.first) + ' у последнего конуса'
+        : 'Погоня · держись у двери лидера';
+      return;
     }
     this.nodes.prompt.textContent = run.practice66
       ? 'Тренировка №66 · без наград'
@@ -139,7 +158,7 @@ export class Hud {
       setText(el.driveFps, fps + ' FPS');
       this.nextFps = run.time + 0.5;
     }
-    setText(el.timer, formatTime(run.time - run.lapStart));
+    if (!run.cup) setText(el.timer, formatTime(run.time - run.lapStart));
     if (!run.wrong) this.lastForward = run.time;
     const wrong = run.time - this.lastForward > 0.8;
     if (run.track.arena) {
@@ -170,13 +189,41 @@ export class Hud {
         el.meetAlert.hidden = !run.unread;
         setText(el.meetAlert, run.unread || '');
       }
+    } else if (run.cup) {
+      if (run.time - this.lastCup >= 0.075 || run.done) {
+        this.lastCup = run.time;
+        const [cue, detail, ink] = callout(run);
+        if (el.timer.textContent !== cue) el.timer.style.color = ink;
+        setText(el.timer, cue);
+        setText(el.gate, !run.lead ? spacing(run.chaseJudge.gap) : detail);
+        setText(el.progress, pct + '%');
+        setText(el.total, decimal(run.total));
+        setText(
+          el.combo,
+          run.lead ? 'цель ' + run.plan.angle + '°' : 'у двери ' + decimal(run.chaseJudge.streak) + ' с'
+        );
+        if (el.demoInput) {
+          const drive = run.demonstration;
+          if (drive && drive !== this.previousInput) {
+            this.previousInput = drive;
+            const amounts = [-drive.steer, drive.steer, drive.brake || 0, drive.gas];
+            for (let i = 0; i < 4; i++) {
+              const key = el.demoInput.children[i];
+              const value = clamp(amounts[i]);
+              key.classList.toggle('on', value > 0);
+              key.style.setProperty('--level', Math.round(100 * value) + '%');
+            }
+          }
+        }
+        el.lapFill.style.transform = 'scaleX(' + run.fraction + ')';
+      }
     } else {
       setText(el.gate, wrong ? '↶ Назад' : 'Круг ' + (run.completed + 1) + '/' + (run.lapLimit || '∞'));
       el.gate.classList.toggle('wrong', wrong);
       setText(el.progress, pct + '%');
       el.lapFill.style.transform = 'scaleX(' + run.fraction + ')';
     }
-    setText(el.total, number(run.total));
+    if (!run.cup) setText(el.total, number(run.total));
     el.total.classList.toggle('large', run.total >= 1000000);
     setText(el.kmh, Math.round(c.speed * 3.6));
     setText(el.gear, c.parked && !c.manual ? 'P' : c.gear === -1 ? 'R' : c.gear === 0 ? 'N' : c.gear);
@@ -207,7 +254,7 @@ export class Hud {
       this.scorePanel.hidden = true;
       return;
     }
-    setText(el.combo, boost(run.combo));
+    if (!run.cup) setText(el.combo, boost(run.combo));
     if (el.proximity && run.time - this.lastProximity > 0.095) {
       let distance = run.pairGap;
       if (!run.partner) for (const o of others) distance = Math.min(distance, bodyGap(c, o));

@@ -10,6 +10,12 @@ import './graphics.css';
 import './tilt.css';
 import './driver.css';
 import './connection-status.css';
+import './cup.css';
+import { CupRun } from './cup-run.js';
+import { CUP_TRACKS } from './cup-course.js';
+import { STOCK } from './cup-drivers.js';
+import { cupLink } from './cup-series.js';
+import { CupDesk } from './cup.js';
 import { linkReadout } from './connection-status.js';
 import { IceChat } from './ice-chat.js';
 import { DriverOptions } from './driver-options.js';
@@ -76,6 +82,7 @@ const recorder = new Recorder(canvas, sound, toast),
 let poses = new PoseSmoother();
 const controls = new Controls(pad, p.settings, dispatch, () => sound.unlock());
 const iceChat = new IceChat(hud.root, controls);
+const cupDesk = new CupDesk(openDialog, startCup, toast);
 let screen = 'boot',
   popup = '',
   world,
@@ -182,7 +189,7 @@ function changeScreen(next) {
   document.body.dataset.screen = screen;
   const driving = next === 'drive';
   if (driving) cadence.reset();
-  pad.hidden = !driving;
+  pad.hidden = !driving || !!run?.demo;
   controls.enable(driving);
   if (!driving) {
     hud.hide();
@@ -268,7 +275,8 @@ function switchMenu(dest = 'home') {
       '#rooms',
       '#repair',
       '#graphics',
-    ].includes(location.hash)
+    ].includes(location.hash) ||
+    cupLink(location.hash)
   )
     history.replaceState(null, '', location.pathname + location.search);
   preview = null;
@@ -292,6 +300,10 @@ function dialog(kind) {
   else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps, p.settings.assist));
 }
 function closeDialog() {
+  if (popup === 'cupRules') return cupDesk.show();
+  if (popup === 'cupGrid' || popup === 'cupShare') return resultWindow();
+  if (popup === 'cup' && cupLink(location.hash))
+    history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'settings' && ['#tilt', '#controls'].includes(location.hash))
     history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'stats' && location.hash === '#stats')
@@ -377,6 +389,8 @@ function startLinkedSession() {
   if (popup || network.active) return;
   if (galleryHash(location.hash)) return inspect(location.hash);
   if (screen !== 'home' && screen !== 'garage') return;
+  const cup = cupLink(location.hash);
+  if (cup) return cupDesk.show(cup);
   if (location.hash === '#66') return preview66();
   if (['#setup', '#pedals', '#layout', '#handbrake'].includes(location.hash))
     return driverOptions.action(location.hash.slice(1));
@@ -395,6 +409,9 @@ function startLinkedSession() {
     start('pair', route66.id, 0, 0, { lead: false, lapLimit: 0, daylight: theme66, view: 0 });
   else if (location.hash === '#night') start('pair', 0, 0, 0, { lead: false, lapLimit: 0, daylight: 3 });
 }
+function startCup(id, cup) {
+  start('cup', id, 0, 0, { cup, daylight: p.daylight, view: cup.type === 'demo' ? 0 : undefined });
+}
 function start(
   mode = p.mode,
   id = p.track,
@@ -402,23 +419,24 @@ function start(
   startAt = 0,
   course = mode === 'online' ? network.rules : p
 ) {
-  const track = PLACES[id];
+  const track = mode === 'cup' ? CUP_TRACKS[id] : PLACES[id];
   saveMeeting();
-  if (mode === 'solo' && track === route66 && course !== p && Number.isFinite(course.from66))
+  if (mode === 'cup') run = new CupRun(track, localConfig(), course.cup);
+  else if (mode === 'solo' && track === route66 && course !== p && Number.isFinite(course.from66))
     run = takeWheel66(course.from66);
   else
     run =
       mode === 'practice'
         ? new Lesson(track, localConfig(), p.settings.assist)
         : new Run(track, localConfig(), slot, mode, course.lead, course.lapLimit);
-  run.car.noDamage = mode === 'practice' || !!run.practice66;
-  run.model = p.model;
-  run.car.manual = p.settings.manual;
+  run.car.noDamage = mode === 'practice' || !!run.practice66 || !!run.cup;
+  run.model = run.demo ? STOCK.model : p.model;
+  run.car.manual = !run.demo && p.settings.manual;
   if (!run.car.noDamage) run.car.dents = p.dents[p.model];
   if (track.arena && mode === 'online') network.place(run);
   const handover = run.practice66 && (replays.isDemo ? replays.playing : demo66());
   run.view = course.view;
-  stats.begin(run.practice66 ? null : run);
+  stats.begin(run.practice66 || run.cup ? null : run);
   run.odometer = stats.local().metres;
   world.metres = run.odometer;
   accumulator = 0;
@@ -427,7 +445,7 @@ function start(
   openDialog('', '');
   changeScreen('drive');
   world.setLocation(track, false, themeFor(track, course.daylight));
-  world.setCar(run.practice66 ? setup66 : current(p));
+  world.setCar(run.demo ? STOCK : run.practice66 ? setup66 : current(p));
   world.prepareCabin(run.car, run.view ?? p.settings.camera);
   world.driver.windscreen.motor.reset();
   world.clearRivals();
@@ -452,18 +470,23 @@ function start(
       vinyl: 1,
     });
   }
+  if (run.foe) world.introduce('coach', run.foe.config);
   if (mode === 'online') network.prepare();
   if (track.arena) world.parking.reset();
   hud.start(run, p.settings.assist, p.settings);
   controls.relayout();
   poses = new PoseSmoother();
-  if (!run.practice66) replays.begin(world, run);
-  recorder.begin(run, !run.practice66);
+  if (!run.practice66 && !run.demo) replays.begin(world, run);
+  recorder.begin(run, !run.practice66 && !run.demo);
   if (mode === 'online') network.voice.render();
   lastTime = performance.now();
   if (navigator.userActivation?.hasBeenActive !== false) sound.unlock();
 }
 function recover() {
+  if (run?.cup) {
+    if (run.demo || run.cup.type === 'train') return startCup(run.track.id, run.cup);
+    return pause();
+  }
   if (run?.practice66) return drive66(run.startFrameTime);
   if (run?.mode === 'practice') return start('practice', 1);
   if (!run || run.done || netStart > performance.now()) return;
@@ -498,6 +521,10 @@ function finish() {
   recorder.end();
   if (replays.finish() && run) run.hasReplay = true;
   changeScreen('result');
+  if (run.cup) {
+    sound.ping(run.judge.zero ? 240 : 551, 2);
+    return resultWindow();
+  }
   if (run.mode === 'practice' || run.practice66) return resultWindow();
   reward(p, run);
   save();
@@ -507,6 +534,7 @@ function finish() {
   if (run.mode === 'online') network.finish(run);
 }
 function resultWindow() {
+  if (run?.cup) return cupDesk.result(run);
   openDialog(
     'result',
     run.mode === 'practice' ? menu.lessonResult(run) : menu.results(run, p, run.reward, run.mode === 'online')
@@ -565,8 +593,23 @@ function dispatch(id, value) {
   if (id === 'mic' && (!network.active || !network.ready)) return;
   const n = Number(value);
   if (screen === 'inspect') return leaveShowroom(world.inspection.act(id, n));
+  if (id === 'cup-speed' && run?.demo && screen === 'drive') {
+    run.slow = !run.slow;
+    hud.nodes.demoSpeed.textContent = run.slow ? '×0,5' : '×1';
+    hud.nodes.demoSpeed.setAttribute('aria-pressed', String(run.slow));
+    return;
+  }
+  if (id === 'cup-brief') {
+    switchMenu();
+    return cupDesk.show();
+  }
+  if (id === 'cup-withdraw' && popup === 'pause' && run?.cup) {
+    run.withdraw();
+    return finish();
+  }
+  if ((id === 'cup' || id.startsWith('cup-')) && cupDesk.handle(id, n, run)) return;
   if (id === 'gear-up' || id === 'gear-down') {
-    if (screen !== 'drive' || popup || !run || !p.settings.manual) return;
+    if (screen !== 'drive' || popup || !run || run.demo || !p.settings.manual) return;
     const strict = p.settings.clutch && p.settings.strictClutch;
     const status = run.car.changeGear(id === 'gear-up' ? 1 : -1, strict, controls.value.clutch);
     if (status === 'ok') {
@@ -666,6 +709,7 @@ function dispatch(id, value) {
   if (id === 'close') return closeDialog();
   if (id === 'resume') return resume();
   if (id === 'home' || id === 'garage') return switchMenu(id);
+  if (id === 'restart' && run?.cup) return recover();
   if (id === 'restart' && run?.practice66) return drive66(run.startFrameTime);
   if (id === 'preview-66' && run?.practice66 && (screen === 'pause' || screen === 'result')) {
     recorder.end();
@@ -677,6 +721,7 @@ function dispatch(id, value) {
     run &&
     !run.done &&
     run.mode !== 'practice' &&
+    !run.cup &&
     (popup === 'pause' || popup === 'exit')
   ) {
     run.finishSession();
@@ -1036,7 +1081,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 function tick(dt, now) {
   const online = run.mode === 'online';
   const wait = Math.max(0, (netStart - now) / 1000);
-  if (!wait) accumulator += dt;
+  if (!wait) accumulator += run.demo && run.slow ? dt * 0.5 : dt;
   if (run.track.arena) {
     const phase = online ? network.meeting.signal.phase(now) : 0;
     if (
@@ -1050,7 +1095,7 @@ function tick(dt, now) {
       sound.ping(phase === 5 ? 1020 : 510, phase === 5 ? 2 : 1);
     run.car.signal = phase;
   }
-  let others = online ? network.opponents(now - 1000 * accumulator) : run.convoy?.cars || [];
+  let others = online ? network.opponents(now - 1000 * accumulator) : run.opponents || run.convoy?.cars || [];
   if (coach) {
     coach.car.id = 'coach';
     others = [coach.car];

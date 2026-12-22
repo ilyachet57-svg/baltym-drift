@@ -30,7 +30,8 @@ const url = invite.code
   : location.origin +
     location.pathname +
     (frameTest ||
-    /^#(meet|rooms|graphics|controls|setup|pedals|layout|tilt|repair|convoy|night|ice|66|practice|salon|stats|cars|clips)$/.test(
+    /^#cup(?:=[0-3](?:\.\d{1,4}\.\d{1,4})?)?$/.test(location.hash) ||
+    /^#(meet|rooms|graphics|controls|setup|pedals|layout|handbrake|tilt|repair|convoy|night|ice|66|practice|salon|stats|cars|clips)$/.test(
       location.hash
     )
       ? location.hash
@@ -38,7 +39,8 @@ const url = invite.code
         ? '#meet'
         : '');
 const other = externalLink(url, platform);
-const backup = backupLink(location);
+// The older mirror does not yet support cup challenges.
+const backup = /^#cup(?:=|$)/.test(location.hash) ? '' : backupLink(location);
 const show = (id) => (by(id).hidden = false);
 const slow = (msg) => {
   if (shell.hidden) return;

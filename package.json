@@ -8,6 +8,8 @@
     "dev": "vite --host 127.0.0.1 --port 5175",
     "build": "vite build && node scripts/release.mjs",
     "test": "node --test tests/*.test.js",
+    "test:cup": "node scripts/cup.mjs",
+    "test:cup:drive": "node scripts/cup-drive.mjs --fast",
     "test:pilot": "node scripts/pilot.mjs",
     "test:repairs": "node scripts/repairs.mjs",
     "test:graphics:options": "node scripts/graphics-options.mjs",

@@ -162,7 +162,7 @@ export function buyStyle(p, key, value) {
   return true;
 }
 export function reward(p, run) {
-  if (run.mode === 'practice' || run.practice66) return 0;
+  if (run.mode === 'practice' || run.practice66 || run.cup) return 0;
   recordBody(p, run);
   const laps = run.completed || (run.done && !run.stopEarly ? 1 : 0);
   const pay = run.done ? run.reward : run.earned || 0;

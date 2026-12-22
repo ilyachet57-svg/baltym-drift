@@ -1,5 +1,6 @@
 // Canvas recovery for in-app browsers without WebGL 2. It consumes the
 // exact same car snapshots, track and remote roster as the full renderer.
+import { paintCup } from './cup-marks.js';
 import { dent } from './damage.js';
 import { PAINT } from './specs.js';
 import { ParkingView } from './parking-view.js';
@@ -170,6 +171,7 @@ export class LightWorld {
     this.theme = theme;
     if (this.track === track) return;
     this.track = track;
+    this.judging = paintCup(track);
     const course = (this.course = new Path2D());
     track.path.forEach(({ x, z }, i) => (i ? course.lineTo(x, z) : course.moveTo(x, z)));
     course.closePath();
@@ -293,7 +295,12 @@ export class LightWorld {
       g.lineWidth = this.track.width;
       g.stroke(this.course);
       g.save();
-      const start = this.track.at(0);
+      if (this.judging)
+        for (const [ink, shape] of this.judging) {
+          g.fillStyle = ink;
+          g.fill(shape);
+        }
+      const start = this.track.at(this.track.cup?.finish || 0);
       g.translate(start.x, start.z);
       g.rotate(start.yaw);
       checker(g, this.track.width);
