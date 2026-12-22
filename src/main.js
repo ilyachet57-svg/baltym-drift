@@ -7,6 +7,7 @@ import './showroom.css';
 import './pilot.css';
 import './repairs.css';
 import './graphics.css';
+import './tilt.css';
 import { QUALITIES, SIZES, DETAIL, usePreset } from './graphics.js';
 import { recordBody, repair } from './damage.js';
 import { Showroom, galleryHash } from './showroom.js';
@@ -176,6 +177,7 @@ function openDialog(kind, html) {
   pad.inert = !!kind;
   if (screen === 'drive' && controls.active === !!kind) controls.enable(!kind);
   overlay.innerHTML = html || '';
+  controls.setupTilt(kind === 'settings');
   if (network.ready && kind === 'result') {
     overlay.querySelector('header h2')?.insertAdjacentHTML('afterend', network.voice.markup(true));
   }
@@ -255,6 +257,8 @@ function dialog(kind) {
   else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps));
 }
 function closeDialog() {
+  if (popup === 'settings' && location.hash === '#tilt')
+    history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'stats' && location.hash === '#stats')
     history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'clips') {
@@ -340,6 +344,7 @@ function startLinkedSession() {
   if (screen !== 'home' && screen !== 'garage') return;
   if (location.hash === '#66') return preview66();
   if (location.hash === '#graphics') return dialog('graphics');
+  if (location.hash === '#tilt') return dialog('settings');
   if (location.hash === '#repair') return openRepairs();
   if (location.hash === '#rooms') network.directory.show();
   else if (location.hash === '#meet') network.meeting.open();
@@ -521,6 +526,13 @@ function dispatch(id, value) {
   const n = Number(value);
   if (screen === 'inspect') return leaveShowroom(world.inspection.act(id, n));
   if (id === 'inspect') return inspect();
+  if (id === 'tilt-center') {
+    if (p.settings.controls === 'tilt' && (popup === 'settings' || (screen === 'drive' && !popup))) {
+      if (controls.tilt.status === 'ready') toast('Руль по центру');
+      controls.tiltAction();
+    }
+    return;
+  }
   if (id === 'meet-look') {
     if (screen !== 'drive' || popup || !run?.track.arena || !run.car.parked) return;
     if (run.view === 7) run.view = undefined;
@@ -753,7 +765,9 @@ function dispatch(id, value) {
     return dialog(popup === 'graphics' ? 'graphics' : 'settings');
   }
   if (id === 'assist') p.settings.assist = n;
-  else if (id === 'steering') p.settings.controls = n ? 'slider' : 'keys';
+  else if (id === 'steering' && [0, 1, 2].includes(n)) p.settings.controls = ['keys', 'slider', 'tilt'][n];
+  else if (id === 'tilt-response' && [0, 1, 2].includes(n)) p.settings.tiltSensitivity = n;
+  else if (id === 'tilt-reverse') p.settings.tiltReverse = !p.settings.tiltReverse;
   else if (id === 'vibration') {
     p.settings.vibration = !p.settings.vibration;
     vibrate(32);
@@ -761,6 +775,7 @@ function dispatch(id, value) {
   save();
   controls.render();
   dialog('settings');
+  if (id === 'steering' && n === 2) controls.tiltAction();
 }
 
 document.addEventListener('click', (e) => {
@@ -1050,6 +1065,7 @@ function tick(dt, now) {
   if (run.done) finish();
 }
 function frame(now) {
+  controls.tiltFrame(now);
   if (!music.shown) controller.poll(now);
   const raw = (now - lastTime) / 1000;
   const menuMode = screen === 'home' || screen === 'garage';

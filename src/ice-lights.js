@@ -42,6 +42,25 @@ export function carGlints(u, slot, model, camera, paint = 0) {
     0.086 + t * 0.112 + range * 0.006,
     0.17 + Math.min(2.4, 0.065 * stretch + 0.012 * stretch * range)
   );
+  // Separation on the two projected axes and lamp radiance are constants
+  // for the whole draw. Compute them just once per vehicle.
+  const a = u.headAxes.value[slot],
+    beam = u.beam.value[slot],
+    out = u.headColor.value[slot];
+  const sx = -light.w * lobes.z,
+    sz = light.z * lobes.z;
+  u.headGap.value[slot].set(sx * a.x + sz * a.y, sx * a.z + sz * a.w);
+  const dusk = u.dusk.value;
+  if (front) {
+    out
+      .set(1 - 0.48 * beam.x, 0.805 + 0.01 * beam.x, 0.571 + 0.429 * beam.x)
+      .multiplyScalar(energy * beam.y * (0.73 + 1.65 * dusk));
+  } else {
+    const red = 0.183 + 0.53 * dusk + 0.96 * beam.z;
+    out
+      .set(red + 0.89 * beam.w, 0.029 * red + 0.86 * beam.w, 0.007 * red + 0.635 * beam.w)
+      .multiplyScalar(energy);
+  }
 }
 
 // When a second camera pass is skipped, the environment remains fixed in
@@ -74,6 +93,8 @@ export function lakeUniforms() {
     held: { value: 0 },
     headSpot: four(),
     headAxes: four(),
+    headGap: { value: Array.from({ length: 4 }, () => new T.Vector2()) },
+    headColor: { value: Array.from({ length: 4 }, () => new T.Vector3()) },
     towerSpot: four(),
     towerAxes: four(),
     towers: { value: 0 },
@@ -170,7 +191,8 @@ export class LakeLights {
 export const glints = `
   uniform int towers;
   uniform float glints,held;
-  uniform vec3 shifts[4];
+  uniform vec3 shifts[4],headColor[4];
+  uniform vec2 headGap[4];
   uniform vec4 coats[4],towerSpot[4],towerAxes[4],headSpot[4],headAxes[4];
   vec2 localSpot(vec2 d,vec4 axis){
     return vec2(dot(d,axis.xy),dot(d,axis.zw));
@@ -228,13 +250,8 @@ export const glints = `
       if(spot.w==0.)continue;
       vec4 ax=headAxes[i];
       vec2 d=localSpot(p-spot.xy,ax)+flurry*.83;
-      vec2 space=localSpot(vec2(-carLight[i].w,carLight[i].z)*spot.z,ax);
-      float streak=filament(d+space)+filament(d-space);
-      vec4 bulb=beam[i];
-      vec3 lit=spot.w>0.?
-        mix(vec3(1.,.805,.571),vec3(.52,.815,1.),bulb.x)*bulb.y*(.73+1.65*dusk):
-        vec3(1.,.029,.007)*(.183+.53*dusk+.96*bulb.z)+vec3(.89,.86,.635)*bulb.w;
-      light+=lit*(abs(spot.w)*streak);
+      vec2 space=headGap[i];
+      light+=headColor[i]*(filament(d+space)+filament(d-space));
     }
     return light;
   }

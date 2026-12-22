@@ -51,7 +51,7 @@ export function backupLink(loc) {
   const { code, meet } = readInvite(loc);
   if (code) return inviteLink(new URL(base), code, meet);
   const known =
-    /^#(meet|rooms|graphics|repair|convoy|night|ice|66|practice|salon|stats|cars|clips|(?:assembly-)?210[456])$/;
+    /^#(meet|rooms|graphics|tilt|fps(?:=[a-f0-9]{32})?|repair|convoy|night|ice|66|practice|salon|stats|cars|clips|(?:assembly-)?210[456])$/;
   return base + (known.test(loc.hash) ? loc.hash : '');
 }
 export function cleanAddress(loc) {

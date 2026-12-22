@@ -213,7 +213,11 @@ const frag = `
     }
     vec3 R=reflect(-eye,iceN);
     float sunD=max(dot(R,sun),0.);
-    float spec=pow(sunD,102.)*.47+pow(sunD,420.)*.86+pow(sunD,14.)*.136;
+    // Shared integer powers for the three lobes, avoiding three per-pixel
+    // exp/log pairs while keeping the same angular profile on polished ice.
+    float s2=sunD*sunD, s4=s2*s2, s8=s4*s4, s16=s8*s8, s32=s16*s16;
+    float s6=s2*s4, s96=s32*s32*s32, s102=s96*s6, s204=s102*s102;
+    float spec=s102*.47+s204*s204*s8*s4*.86+s8*s6*.136;
     // A translucent layer of air bubbles just below the polished
     // surface diffuses bright skylight through the streaks of old snow.
     float air=smoothstep(.24,.79,.44*strata+.37*flake+.19*h);

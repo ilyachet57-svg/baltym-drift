@@ -15,6 +15,7 @@
     "test:browser": "node scripts/smoke.mjs",
     "test:readout": "node scripts/readout.mjs",
     "test:ice": "node scripts/ice-ride.mjs",
+    "test:tilt": "node scripts/tilt.mjs",
     "test:graphics": "node scripts/graphics.mjs",
     "test:cinema": "node scripts/cinema.mjs",
     "test:ride66": "node scripts/ride66.mjs",

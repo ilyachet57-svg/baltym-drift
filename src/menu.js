@@ -261,9 +261,18 @@ export function settings(p) {
     <div class="options">
       <button type="button" class="wideTool" data-action="cabin">${icon('steer')}Салон<small>Вид и свет</small>${icon('next')}</button>
       <button type="button" class="wideTool" data-action="controller">${icon('gamepad')}Геймпад<small id="padSummary">${s.pad.on ? 'Кнопки и стики' : 'Выключен'}</small>${icon('next')}</button>
-      <div><label>Управление</label>${tabs('steering', ['Кнопки', 'Ползунок'], s.controls === 'keys' ? 0 : 1)}</div>
+      <div><label>Управление</label>${tabs('steering', ['Кнопки', 'Ползунок', 'Наклон'], ['keys', 'slider', 'tilt'].indexOf(s.controls))}</div>
       <div><label>Помощники</label>${tabs('assist', ['Сам', 'Спорт', 'Помощь'], s.assist)}</div>
       <p class="helpText">${['Руль полностью в твоих руках. Начни с коротких нажатий.', 'Мягкое контрруление. Темп и дистанцию выбираешь сам.', 'Контрруление и плавное торможение перед крутыми поворотами и при сближении в паре.'][s.assist]}</p>
+      ${
+        s.controls === 'tilt'
+          ? `<section class="tiltBox">
+        <div class="tiltReading"><span id="tiltGauge">${icon('steer')}</span><span id="tiltStatus" role="status">Подержи телефон ровно.</span><button type="button" class="tiltButton" data-action="tilt-center" id="tiltCenter">Центр</button></div>
+        <div class="tiltTuning"><span>Чувствительность</span>${tabs('tilt-response', ['Ниже', 'Средняя', 'Выше'], s.tiltSensitivity)}
+          <button type="button" data-action="tilt-reverse" aria-pressed="${s.tiltReverse}" class="tiltButton">${s.tiltReverse ? '✓ ' : ''}Инверсия</button></div>
+        </section>`
+          : ''
+      }
       <div class="pictureRow"><button type="button" data-action="graphics"><b>Графика</b><small>Настроить ${icon('tune')}</small></button>${qualityTabs(s)}</div>
       <div class="line"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="${s.volume}">${sound(p)}</div>
       ${navigator.vibrate ? `<div class="line"><span>Вибрация</span><button data-action="vibration" class="textButton">${s.vibration ? 'Вкл.' : 'Выкл.'}</button></div>` : ''}

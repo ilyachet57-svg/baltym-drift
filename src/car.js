@@ -257,6 +257,9 @@ export function createVehicle(scene, config, maps, low = false, crowd = false, w
   const car = {
     group,
     coachbuilt: b.coachbuilt,
+    get fullDetail() {
+      return b.coachbuilt && detailed.visible && group.visible;
+    },
     nearAllowed: true,
     dents,
     swing,

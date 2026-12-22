@@ -72,19 +72,22 @@ export class SunShadow {
     this.theme = world.theme;
     const cam = this.camera,
       sun = world.lighting.sun;
-    const size = tier === 2 ? 1280 : 768;
-    const extent = still ? 7.25 : show ? 11 : tier === 2 ? 28 : 20;
+    // Trim coverage outside the close pair on phones, retaining the same
+    // texel density at the wheels. Both casters use their current pose.
+    const close = world.tuned && !show && tier === 1;
+    const size = tier === 2 ? 1280 : close ? 640 : 768;
+    const extent = still ? 7.25 : show ? 11 : tier === 2 ? 28 : close ? 16 : 20;
     const px = (2 * extent) / size;
     this.uniforms.panelBias.value = 1.78 * px;
     const m = this.uniforms.sunProjection.value;
-    // Fix the light's orientation first, then snap the view centre to its texel
-    // lattice. Little moving details stay steady when the follow camera turns.
+    // Snap only the look-ahead vector. Moving the lattice with the car keeps
+    // the projected chassis at a stable subtexel phase during a slide.
     this.light.set(sun.x, Math.max(0.31, sun.y), sun.z).normalize();
-    const lead = show ? 0 : Math.min(6.2, car.speed * 0.29);
+    const lead = show ? 0 : Math.min(close ? 4.7 : 6.2, car.speed * 0.29);
     const center = this.center.set(
-      car.x + Math.sin(car.yaw - car.beta) * lead,
+      Math.sin(car.yaw - car.beta) * lead,
       0,
-      car.z - Math.cos(car.yaw - car.beta) * lead
+      -Math.cos(car.yaw - car.beta) * lead
     );
     cam.position.copy(this.light).multiplyScalar(76);
     cam.lookAt(0, 0, 0);
@@ -93,6 +96,8 @@ export class SunShadow {
     center.x = Math.round(center.x / px) * px;
     center.y = Math.round(center.y / px) * px;
     center.applyMatrix4(cam.matrixWorld);
+    center.x += car.x;
+    center.z += car.z;
     cam.position.add(center);
     cam.left = cam.bottom = -extent;
     cam.right = cam.top = extent;
@@ -102,10 +107,14 @@ export class SunShadow {
     this.target.setSize(size, size);
     const material = scene.overrideMaterial;
     scene.overrideMaterial = this.depthMaterial;
-    renderer.setRenderTarget(this.target);
-    renderer.render(scene, cam);
-    renderer.setRenderTarget(null);
-    scene.overrideMaterial = material;
+    const previous = renderer.getRenderTarget?.() ?? null;
+    try {
+      renderer.setRenderTarget(this.target);
+      renderer.render(scene, cam);
+    } finally {
+      renderer.setRenderTarget(previous);
+      scene.overrideMaterial = material;
+    }
     this.uniforms.penumbra.value.set(
       (show ? 1.64 : 1.18) / size,
       [0.46, 0.38, 0.48, 0.19, 0.26][world.theme]

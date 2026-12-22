@@ -9,7 +9,7 @@ function arrival() {
     name: 'baltym-invite',
     transformIndexHtml: {
       order: 'post',
-      async handler(html) {
+      async handler(html, ctx) {
         const { output } = [
           await build({
             configFile: false,
@@ -34,6 +34,12 @@ function arrival() {
         );
         if (!entry) throw new Error('Missing game module for the invitation screen');
         html = html.replace(entry[0], '');
+        const bench = Object.values(ctx.bundle || {}).find(
+          (item) => item.isEntry && item.name === 'road-test'
+        );
+        if (ctx.bundle && !bench) throw Error('Missing performance test entry');
+        const trial = bench ? './' + bench.fileName : './src/road-test.js';
+        const extra = [...(bench?.viteMetadata?.importedCss || [])].map((file) => './' + file);
         return html
           .replace('<!--arrival-style-->', () => '<style>' + css + '</style>')
           .replace(
@@ -45,6 +51,10 @@ function arrival() {
               JSON.stringify(entry[1]) +
               ',' +
               JSON.stringify(urls) +
+              ',' +
+              JSON.stringify(trial) +
+              ',' +
+              JSON.stringify(extra) +
               ');</script>'
           );
       },
@@ -59,6 +69,7 @@ export default defineConfig({
     target: 'es2020',
     chunkSizeWarningLimit: 840,
     rolldownOptions: {
+      input: { index: resolve('index.html'), 'road-test': resolve('src/road-test.js') },
       output: {
         codeSplitting: {
           groups: [{ name: 'three', test: /[\\/]node_modules[\\/]three[\\/](build|examples)[\\/]/ }],

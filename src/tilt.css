@@ -1,0 +1,114 @@
+.tiltBox {
+  grid-column: 1/-1;
+  background: #101f30;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 9px;
+}
+.tiltReading,
+.tiltTuning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+#tiltGauge {
+  color: #91d9ff;
+  display: flex;
+}
+#tiltGauge svg {
+  width: 29px;
+  height: 29px;
+}
+#tiltStatus {
+  flex: 1;
+  line-height: 1.26;
+  color: #dcebf6;
+  font-size: 13px;
+}
+.tiltButton {
+  border-radius: 8px;
+  padding: 8px 11px;
+  background: #34495f;
+  min-height: 36px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+.tiltButton[aria-pressed='true'] {
+  color: #a7efff;
+  background: #24546b;
+}
+.tiltTuning .tabs {
+  flex: 1;
+}
+#controls #tiltZero {
+  position: absolute;
+  pointer-events: auto;
+  display: flex;
+  left: max(4vw, env(safe-area-inset-left));
+  bottom: calc(var(--ctrlB) + var(--unit) * 1.12);
+  background: #091b2fd6;
+  width: auto;
+  max-width: calc(var(--unit) * 2.14);
+  min-width: calc(var(--unit) * 1.42);
+  height: auto;
+  min-height: 38px;
+  border-radius: 20px;
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 700;
+}
+#controls #tiltZero .icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: #a6e8ff;
+}
+#controls #tiltZero[hidden] {
+  display: none;
+}
+@media (max-width: 560px) {
+  .tiltTuning {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .tiltTuning .tabs {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .tiltReading {
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  #tiltStatus {
+    flex: 1 1 124px;
+  }
+  .tiltButton {
+    padding-inline: 7px;
+  }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .tiltBox {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .tiltReading,
+  .tiltTuning {
+    gap: 7px;
+    font-size: 13px;
+  }
+  .tiltButton {
+    min-height: 32px;
+  }
+  #controls #tiltZero {
+    min-height: 34px;
+    font-size: 12px;
+    padding: 5px 8px;
+    bottom: calc(var(--ctrlB) + var(--unit) * 1.02);
+  }
+  #controls #steer-pad.analog:has(+ #tiltZero:not([hidden])) {
+    height: calc(var(--unit) * 0.91);
+  }
+}

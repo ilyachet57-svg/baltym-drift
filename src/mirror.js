@@ -13,6 +13,7 @@ export class Mirror {
     this.dir = new T.Vector3();
     this.enabled = true;
     this.restore = [];
+    this.captures = 0;
     this.dirty = true;
   }
   resize(w, h, high) {
@@ -58,6 +59,7 @@ export class Mirror {
       this.renderer.setRenderTarget(this.rt);
       this.renderer.render(this.scene, cam);
       this.dirty = false;
+      this.captures++;
     } finally {
       this.renderer.setRenderTarget(target);
       for (const o of restore) o.visible = true;

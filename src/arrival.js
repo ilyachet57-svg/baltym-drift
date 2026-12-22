@@ -14,6 +14,7 @@ const by = (id) => document.getElementById(id);
 const shell = by('loading');
 const status = by('arrival-status');
 const invite = readInvite(location);
+const frameTest = /^#fps(?:=[a-f0-9]{32})?$/.test(location.hash);
 const platform = browserChoice(navigator.userAgent, navigator.maxTouchPoints);
 const mode = inviteMode(location, platform, {
   framed: window.top !== window,
@@ -28,7 +29,10 @@ const url = invite.code
   ? inviteLink(location, invite.code, invite.meet)
   : location.origin +
     location.pathname +
-    (/^#(meet|rooms|graphics|repair|convoy|night|ice|66|practice|salon|stats|cars|clips)$/.test(location.hash)
+    (frameTest ||
+    /^#(meet|rooms|graphics|tilt|repair|convoy|night|ice|66|practice|salon|stats|cars|clips)$/.test(
+      location.hash
+    )
       ? location.hash
       : new URLSearchParams(location.search).get('venue') === '1'
         ? '#meet'
@@ -208,7 +212,11 @@ function offerBrowser(play) {
 }
 window.baltymArrival = {
   manual: mode === 'manual',
-  start(src, paths) {
+  start(src, paths, trial, extra = []) {
+    if (frameTest) {
+      src = trial;
+      paths = [...new Set([...paths, ...extra])];
+    }
     const play = () => {
       if (entry) return;
       progress(invite.code ? 'Готовим игру для входа в комнату…' : 'Загружаем игру…');

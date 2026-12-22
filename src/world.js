@@ -22,6 +22,7 @@ import { spindrift } from './spindrift.js';
 import { disposeGroup } from './geometry.js';
 import { inMirrors, OPTICS } from './visibility.js';
 import { alignedRatio } from './frame-rate.js';
+import { PhoneBudget, isAppleTouch } from './phone-budget.js';
 
 const v3 = new T.Vector3();
 
@@ -38,7 +39,10 @@ export class World {
     this.chase = new Chase();
     this.renderer.info.autoReset = false;
     this.quality = quality;
-    this.mobile = matchMedia('(pointer:coarse)').matches;
+    this.appleTouch = isAppleTouch(navigator.userAgent, navigator.maxTouchPoints);
+    this.mobile = this.appleTouch || matchMedia('(pointer:coarse)').matches;
+    this.tuned = this.appleTouch;
+    this.budget = new PhoneBudget();
     this.auto = this.mobile ? 1 : 2;
     this.resScale = 1;
     this.sampleTime = 0;
@@ -114,6 +118,7 @@ export class World {
   }
   setQuality(q) {
     this.quality = q;
+    this.budget = new PhoneBudget();
     this.auto = this.mobile ? 1 : 2;
     this.resScale = 1;
     this.frames = 0;
@@ -133,6 +138,14 @@ export class World {
     const tier = this.performance;
     const autoPhone = this.mobile && this.quality === 'auto';
     this.plan = renderPlan(this.opts.video, tier, this.quality === 'auto');
+    const paced = autoPhone && this.tuned;
+    if (paced) {
+      // The manual 'off' settings remain authoritative. Protect dynamic
+      // reflections and detailed vehicles even on the last budget step.
+      if (this.budget.liveMirror && (this.opts.video?.reflection ?? -1) === -1) this.plan.reflection = 2;
+      if (this.budget.level >= 3) this.plan.snow = 0;
+      if (this.budget.level >= 4) this.plan.shadow = 0;
+    }
     const { ratio, cap } = sceneRatio(
       w,
       h,
@@ -142,17 +155,28 @@ export class World {
       this.plan.resolution,
       this.resScale
     );
-    let dpr = ratio;
+    // On the 3x phone, an exact 2:1 backing scale keeps MSAA and the same
+    // detailed shells. Limit only the main render, never the HUD or ice map.
+    const headroom = paced && !this.show && !this.plan.resolution && devicePixelRatio >= 2.8;
+    let dpr = headroom
+      ? Math.min(ratio, 1.5 * this.resScale, Math.sqrt(0.82e6 / (w * h)) * this.resScale)
+      : ratio;
     const canvas = this.renderer.domElement;
     if (resetCamera && this.trialFps) {
       this.aligned = undefined;
       this.trialFps = this.frames = this.sampleTime = 0;
     }
-    const alignable = !this.plan.resolution && autoPhone && (tier === 1 || (tier === 0 && this.aligned));
+    const alignable =
+      !paced && !this.plan.resolution && autoPhone && (tier === 1 || (tier === 0 && this.aligned));
     this.alignment = alignable ? alignedRatio(devicePixelRatio, dpr, w * h, cap, tier === 0) : 0;
+    const integral =
+      paced &&
+      !this.plan.resolution &&
+      this.budget.level >= 2 &&
+      Math.abs(devicePixelRatio / dpr - Math.round(devicePixelRatio / dpr)) < 0.002;
     const snap = this.aligned && this.alignment;
     if (snap) dpr = this.alignment;
-    canvas.classList.toggle('integerScale', !!snap && dpr < devicePixelRatio);
+    canvas.classList.toggle('integerScale', (integral || !!snap) && dpr < devicePixelRatio);
     if (
       canvas.width !== Math.floor(w * dpr) ||
       canvas.height !== Math.floor(h * dpr) ||
@@ -161,7 +185,8 @@ export class World {
       this.renderer.setDrawingBufferSize(w, h, dpr);
     this.cam.aspect = w / h;
     this.cam.clearViewOffset();
-    this.mirror.resize(w, h, this.plan.reflection === 2);
+    const sharpIce = paced && this.budget.level < 2 && (this.opts.video?.reflection ?? -1) === -1;
+    this.mirror.resize(w, h, this.plan.reflection === 2 || sharpIce);
     this.mirror.dirty = true;
     this.mirror.enabled = this.plan.reflection > 0;
     this.px = h * dpr;
@@ -171,11 +196,13 @@ export class World {
   setLocation(track, show = true, theme = track.theme) {
     const change = this.show !== show || this.theme !== theme || (!show && track !== this.track);
     this.track = track;
+    if (this.tuned && this.show !== show) this.sizeDirty = true;
     this.show = show;
     this.mirror.cam.layers.set(show ? 0 : OPTICS);
     if (!change) return;
     this.clearRivals();
     this.age = 0;
+    this.budget.reset();
     this.overruns = 0;
     this.first = true;
     this.angle = this.orbitTarget = -0.835;
@@ -528,8 +555,13 @@ export class World {
       this.film.update(this, state, others, mode, dt);
       this.lastMode = mode;
     } else this.follow(state, mode, mode === 3 ? lookTime : dt, others);
-    // On medium alternate the lake and shadow passes. Reuse the projection
-    // of the captured surface and correct the cars for their motion.
+    if (this.opts.frameCard) {
+      const { width: w, height: h } = this.viewport;
+      const side = w > h;
+      cam.setViewOffset(w, h, side ? -Math.min(0.282 * w, 206) : 0, side ? 0.045 * h : 0.2 * h, w, h);
+    }
+    // Only the reflected image may be held. Cars retain motion correction
+    // on the intermediate frame. The moving sun shadow has its own pass.
     const reset = this.first || this.mirror.dirty || this.opticalMode !== mode;
     this.opticalMode = mode;
     const parkedView = this.inspection?.still;
@@ -612,21 +644,25 @@ export class World {
       this.driver
     );
     this.spray.tick(dt, this.theme);
+    const updateOnce = this.tuned && !this.show && this.scene.matrixWorldAutoUpdate;
+    // Cars, track and snow have already moved. The shadow camera, mirrored
+    // eye, rear camera and main camera all see the same object transforms.
+    if (updateOnce) {
+      this.scene.updateMatrixWorld();
+      this.scene.matrixWorldAutoUpdate = false;
+    }
+    try {
+      this.drawViews(state, mode, plan, reset, refreshIce, tier, cam);
+    } finally {
+      if (updateOnce) this.scene.matrixWorldAutoUpdate = true;
+    }
+  }
+  drawViews(state, mode, plan, reset, refreshIce, tier, cam) {
     const r = this.renderer;
     r.info.reset();
-    // Medium shadows share the spare frame with medium ice. When the
-    // two controls differ, give the shadow map its own update cadence.
-    if (
-      reset ||
-      plan.shadow !== 1 ||
-      (plan.reflection === 1 ? !refreshIce : !this.skipShadow) ||
-      dt > 0.032 ||
-      this.eyes.active ||
-      this.inspection
-    ) {
-      this.sunShadow.draw(this, state, plan.shadow);
-      this.skipShadow = true;
-    } else this.skipShadow = false;
+    // A held depth map trails a 60 km/h car by ~28 cm on every other
+    // frame. Project from the same interpolated pose as the body and tyres.
+    this.sunShadow.draw(this, state, plan.shadow);
     if (this.eyes.active) this.cabinLight.draw(this, state, plan.shadow);
     if (refreshIce) {
       const omit = this.eyes.active ? this.driver.group : this.show ? this.driver.shadow : null;
@@ -637,7 +673,9 @@ export class World {
       !this.show &&
       (this.first ||
         this.age < this.lastRear ||
-        (tier === 1 ? !refreshIce : this.age - this.lastRear >= (tier === 2 ? 0.015 : 0.078)))
+        (tier === 1 && plan.reflection === 1
+          ? !refreshIce
+          : this.age - this.lastRear >= (tier === 2 ? 0.015 : tier === 1 ? 0.031 : 0.078)))
     ) {
       this.lastRear = this.age;
       const rear = this.rearCamera;
@@ -664,6 +702,13 @@ export class World {
   }
   adapt(dt) {
     if (dt <= 0 || this.quality !== 'auto') return;
+    if (this.tuned && this.mobile) {
+      if (this.age >= 0.7 && this.budget.sample(dt, this.frameCeiling)) {
+        this.resScale = this.budget.scale;
+        this.sizeDirty = true;
+      }
+      return;
+    }
     // A WebView using software graphics can spend hundreds of ms per
     // frame. Four consecutive misses warrant immediate relief, even before
     // the ordinary sample window fills. Ignore single compilation stalls.
