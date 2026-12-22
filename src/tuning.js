@@ -1,0 +1,134 @@
+import { clamp } from './math.js';
+
+// Each model owns its setup. These adjustments are local to the driver:
+// room packets contain the resulting movement, never private control presets.
+export const ADJUSTMENTS = [
+  {
+    key: 'trail',
+    label: 'Возврат руля',
+    low: 0,
+    high: 100,
+    step: 5,
+    base: 60,
+    unit: '%',
+    note: 'В «Сам» определяет, насколько свободно руль следует за передними колёсами.',
+  },
+  {
+    key: 'pedal',
+    label: 'Отклик газа',
+    low: 0,
+    high: 100,
+    step: 5,
+    base: 50,
+    unit: '%',
+    note: 'Ниже — точнее малый газ. Выше — быстрее нарастает тяга. Полный газ остаётся полным.',
+  },
+  {
+    key: 'finalDrive',
+    label: 'Главная пара',
+    low: 350,
+    high: 470,
+    step: 5,
+    base: 410,
+    note: 'Больше число — короче передачи и резче разгон.',
+  },
+  {
+    key: 'diff',
+    label: 'Блокировка',
+    low: 0,
+    high: 100,
+    step: 5,
+    base: 100,
+    unit: '%',
+    note: 'При 100% задние колёса вращаются вместе. Меньше — мягче выход из заноса.',
+  },
+  {
+    key: 'rearGrip',
+    label: 'Зацеп сзади',
+    low: -10,
+    high: 10,
+    step: 1,
+    base: 0,
+    unit: '%',
+    note: 'Больше зацепа — легче удержать хвост. Меньше — проще сорвать заднюю ось.',
+  },
+  {
+    key: 'brakes',
+    label: 'Тормоза вперёд',
+    low: 50,
+    high: 75,
+    step: 1,
+    base: 60,
+    unit: '%',
+    note: 'Сдвинь назад для доворачивания на тормозе, вперёд для устойчивости.',
+  },
+];
+export function tuneValues(source) {
+  const values = {};
+  for (const { key, low, high, step, base } of ADJUSTMENTS) {
+    const v = source?.[key];
+    values[key] = Number.isFinite(v) ? clamp(low + Math.round((v - low) / step) * step, low, high) : base;
+  }
+  return values;
+}
+export function tuneLabel(item, value) {
+  if (item.key === 'finalDrive') return (value / 100).toFixed(2).replace('.', ',');
+  return (value > 0 && item.low < 0 ? '+' : '') + value + item.unit;
+}
+export function mechanicalSetup(cfg, tune) {
+  const level = (key) => (Number.isInteger(cfg?.[key]) ? clamp(cfg[key], 0, 3) : 0);
+  return {
+    tires: level('tires'),
+    rack: level('rack'),
+    engine: level('engine'),
+    springs: level('springs'),
+    tune: tuneValues(tune),
+  };
+}
+export const BUILDS = [
+  { name: 'Завод', ...mechanicalSetup() },
+  {
+    name: 'Парный',
+    ...mechanicalSetup(
+      { tires: 2, rack: 2, engine: 1, springs: 1 },
+      { trail: 75, pedal: 30, finalDrive: 405, diff: 85, rearGrip: 4, brakes: 62 }
+    ),
+  },
+  {
+    name: 'Угол',
+    ...mechanicalSetup(
+      { tires: 2, rack: 3, engine: 2, springs: 2 },
+      { trail: 55, pedal: 60, finalDrive: 435, diff: 100, rearGrip: -3, brakes: 57 }
+    ),
+  },
+  {
+    name: 'Перекладки',
+    ...mechanicalSetup(
+      { tires: 3, rack: 2, engine: 2, springs: 3 },
+      { trail: 45, pedal: 50, finalDrive: 425, diff: 65, rearGrip: 1, brakes: 54 }
+    ),
+  },
+];
+export function matchesSetup(value, other) {
+  return (
+    !!other &&
+    ['tires', 'engine', 'rack', 'springs'].every((k) => value[k] === other[k]) &&
+    ADJUSTMENTS.every(({ key }) => value.tune[key] === other.tune[key])
+  );
+}
+export function applySetup(p, setup) {
+  if (!setup) return;
+  const { tune, ...levels } = mechanicalSetup(setup, setup.tune);
+  Object.assign(p.garage[p.model], levels);
+  p.tuning[p.model] = tune;
+}
+export function personalSetup(p) {
+  return mechanicalSetup(p.garage[p.model], p.tuning[p.model]);
+}
+export function rememberSetup(p) {
+  p.savedSetups[p.model] = personalSetup(p);
+}
+export function pedalPower(value, tune) {
+  if (!value || value === 1 || tune === 50) return value;
+  return value ** (2 ** ((50 - tune) / 67));
+}

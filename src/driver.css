@@ -1,0 +1,844 @@
+/* The editor and the race use the same safe-area rectangle and scale. */
+.driverArea {
+  position: absolute;
+  inset: calc(87px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  pointer-events: none;
+  --turn: 0;
+}
+:is(#controls, .padPreview) .driverArea .pedals {
+  display: contents;
+  pointer-events: none;
+}
+:is(#controls, .padPreview) .driverArea .pad {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+}
+:is(#controls, .padPreview) .driverArea [data-piece] {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+:is(#controls, .padPreview) .driverArea [data-piece='zero'] {
+  display: flex;
+  background: #0b1a30c9;
+  min-height: 0;
+  min-width: 0;
+  max-width: none;
+  border-radius: calc(var(--unit) * 0.21);
+  padding: 3px;
+  font-size: 12px;
+  gap: 2px;
+  flex-direction: column;
+}
+:is(#controls, .padPreview) .driverArea [data-piece='zero'] span {
+  font:
+    600 clamp(9px, calc(var(--unit) * 0.16), 14px)/1.07 'Golos Text Variable',
+    sans-serif;
+  letter-spacing: 0;
+}
+:is(#controls, .padPreview) .driverArea [data-piece='zero'] .icon {
+  width: 20px;
+  height: 20px;
+}
+:is(#controls, .padPreview) .pad.analog .slideSteer {
+  display: flex;
+}
+.slideSteer svg {
+  width: min(calc(var(--unit) * 0.7), 94%);
+  height: 94%;
+  border-radius: 100%;
+  background: var(--accent);
+  position: absolute;
+  padding: 3%;
+  transform: translateX(calc(var(--turn) * 114%)) rotate(calc(var(--turn) * 86deg));
+}
+.slideSteer i {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 50%;
+  height: 3px;
+  background: #738397;
+}
+:is(#controls, .padPreview) .changeGear {
+  color: #f0f9ff;
+  border-radius: calc(var(--unit) * 0.19);
+  background: #0b1a30c5;
+  font: calc(0.45 * var(--unit))/1 var(--display);
+}
+.changeGear b {
+  font-weight: 400;
+  line-height: 1;
+  transform: translateY(-0.04em);
+}
+:is(#controls, .padPreview) .clutch {
+  flex-direction: column;
+  gap: 7%;
+  border-radius: calc(var(--unit) * 0.17);
+  background: #0b1a30c5;
+}
+:is(#controls, .padPreview) .clutch i {
+  width: 45%;
+  height: 34%;
+  border-radius: 3px;
+  background: repeating-linear-gradient(110deg, #cedbe9 0 3px, transparent 3px 6px);
+}
+:is(#controls, .padPreview) .clutch span {
+  font-size: max(8px, calc(var(--unit) * 0.124));
+}
+.gasPercent {
+  display: none;
+}
+:is(#controls, .padPreview).linearGas .gas,
+.testPedal {
+  --pedal: 0%;
+  overflow: hidden;
+  background: linear-gradient(to top, #ff6323 0 var(--pedal), #15263be6 var(--pedal) 100%);
+  border: 2px solid #ff773f;
+  border-radius: calc(0.19 * var(--unit, 65px));
+  color: #fff;
+  flex-direction: column;
+  gap: 5%;
+  justify-content: flex-start;
+  align-items: center;
+  padding: calc(var(--unit, 65px) * 0.16) 0 calc(var(--unit, 65px) * 0.13);
+  touch-action: none;
+  box-shadow: inset 0 0 12px #00000017;
+}
+:is(#controls, .padPreview).linearGas .gas.pressed,
+.testPedal:active {
+  scale: 1;
+  border-color: #ffc08b;
+}
+:is(#controls, .padPreview).linearGas .gas i,
+.testPedal i {
+  width: 50%;
+  flex: 1;
+  border-radius: 3px;
+  background: repeating-linear-gradient(to top, #fffc 0 2px, transparent 2px 12.5%);
+}
+.linearGas .gasPercent,
+.testPedal b {
+  display: block;
+  font: calc(var(--unit, 65px) * 0.241) var(--display);
+  line-height: 1.04;
+  font-weight: 400;
+}
+:is(#controls, .padPreview).linearGas .gas span,
+.testPedal span {
+  font: calc(var(--unit, 65px) * 0.161) var(--display);
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+}
+.padPreview.linearGas .gas {
+  --pedal: 45%;
+}
+
+.driverLinks,
+.driveFoot,
+.setupLink,
+.stepButtons,
+.driverChoice,
+.adjustmentGrid,
+.partOpt,
+.partOpt div,
+.pedalGrid,
+.layoutBar,
+.layoutSub,
+.carBuildLine,
+.tryGas {
+  min-width: 0;
+}
+.window.mainSettings .options > .driverLinks:not(.line) {
+  display: grid;
+  grid-template-columns: 1.23fr 1.13fr 1fr 1fr 0.87fr;
+  grid-column: 1/-1;
+  align-items: stretch;
+  gap: 6px;
+}
+.driverLinks button,
+.minorTool,
+.layoutSub button,
+.setupLink,
+.stepButtons button,
+.partOpt button {
+  background: #e8f4fc0d;
+  border: 1px solid #a9c5e93a;
+  border-radius: 10px;
+  min-height: 41px;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 0.45em;
+  white-space: nowrap;
+  padding: 0 10px;
+}
+.driverLinks button {
+  padding: 0 2px;
+  font-size: clamp(11px, 1.58vw, 13px);
+}
+.driverLinks button:active,
+.stepButtons button:active,
+.minorTool:active,
+.partOpt button:active {
+  background: #ffffff24;
+}
+.driverLinks .icon,
+.minorTool .icon,
+.setupLink .icon:first-child,
+.partOpt > .icon {
+  color: #ff8858;
+}
+.driverLinks button:first-child,
+.setupLink {
+  background: #ff63221c;
+  border-color: #ff835259;
+}
+.setupLink {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  padding: 9px 13px;
+  font-size: 15px;
+  gap: 10px;
+}
+.setupLink .icon:last-child {
+  margin-left: auto;
+  width: 17px;
+}
+.freePart .desc {
+  min-width: 0;
+  flex: 1;
+}
+.freePart .stepButtons {
+  display: flex;
+  gap: 5px;
+}
+.freePart .stepButtons button,
+.partOpt button {
+  width: 39px;
+  min-height: 39px;
+  padding: 0;
+}
+.window.pedalPage,
+.window.tunePage {
+  position: relative;
+  width: min(760px, 100%);
+  gap: 13px;
+  padding: 18px 22px;
+}
+.pedalPage header h2,
+.tunePage header h2,
+.layoutBar h2 {
+  font-size: clamp(19px, 3.8vh, 29px);
+}
+.pedalGrid,
+.adjustmentGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
+}
+.driverChoices,
+.pedalAdvice {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 11px;
+}
+.driverChoice {
+  display: grid;
+  gap: 5px;
+}
+.driverChoice > b,
+.tryGas b,
+.setupParam span {
+  font-size: 14px;
+  font-weight: 650;
+}
+.pedalPage .tabs button,
+.tunePage .tabs button,
+.layoutBar .tabs button {
+  font-size: 13px;
+  min-height: 33px;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+.pedalPage .tabs button.active,
+.tunePage .tabs button.active,
+.layoutBar .tabs button.active {
+  background: #405874;
+  color: white;
+  box-shadow: inset 0 0 0 1px #b8d0f439;
+}
+.tryGas {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--hair);
+  background: linear-gradient(120deg, #0b1725, #101e2c);
+}
+.tryGas .testPedal {
+  width: 67px;
+  height: 115px;
+  cursor: ns-resize;
+}
+.testPedal b {
+  font-weight: 400;
+  font-size: 16px;
+}
+.pedalAdvice p,
+.tuneHint,
+.keyNote,
+.layoutSub small {
+  color: #becfe0;
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 0;
+}
+.tryGas p {
+  margin-top: 5px;
+}
+.strictOption {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 29px;
+  font-size: 13px;
+  gap: 10px;
+}
+.strictOption i {
+  border-radius: 6px;
+  border: 1px solid #aec4df7a;
+  background: #132333;
+  width: 21px;
+  height: 21px;
+  color: transparent;
+  display: grid;
+  place-items: center;
+}
+.strictOption[aria-pressed='true'] i {
+  background: var(--accent);
+  border-color: #ff8c56;
+  color: #fff;
+}
+.driveFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.driveFoot .primary,
+.layoutBar .primary {
+  font-size: 15px;
+  min-height: 41px;
+  margin-left: auto;
+  justify-content: center;
+  gap: 14px;
+}
+.keyNote {
+  font-size: 12px;
+  margin-left: 10px;
+}
+.carBuildLine {
+  position: absolute;
+  right: 80px;
+  top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 14px var(--display);
+}
+.carBuildLine span {
+  color: #beccde;
+}
+.carBuildLine strong {
+  color: #88dedc;
+  font-size: 12px;
+  font-weight: 400;
+}
+.tunePage .carPresets {
+  display: flex;
+  gap: 4px;
+}
+.tunePage .carPresets button {
+  min-width: 0;
+  flex: 1;
+}
+.tunePage .carPresets button:last-child {
+  color: #93e5de;
+}
+.tunePage .carPresets button:disabled {
+  opacity: 0.55;
+  color: var(--gray);
+}
+.setupParam {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  min-width: 0;
+}
+.setupParam output {
+  justify-self: end;
+  font: 15px var(--display);
+  color: #89e5e6;
+}
+.setupParam input[type='range'] {
+  grid-column: 1/-1;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.tuneHint {
+  min-height: 1.5em;
+}
+.partOpt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 11px;
+  border: 1px solid var(--hair);
+  background: #ffffff05;
+}
+.partOpt > .icon {
+  margin-right: 4px;
+}
+.partOpt div {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.partOpt span {
+  font-size: 12px;
+  color: #b6cadd;
+}
+.partOpt b {
+  font-size: 14px;
+}
+.editingPad #ui,
+.editingPad #hud {
+  visibility: hidden;
+}
+.layoutTool {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: linear-gradient(180deg, #071627fc 0, #09192bef 70px, #0314217d 98px, #06142666);
+  touch-action: none;
+}
+.layoutBar,
+.layoutSub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  z-index: 2;
+}
+.layoutBar {
+  padding-top: calc(7px + env(safe-area-inset-top));
+}
+.layoutBar .tabs {
+  margin-left: auto;
+  display: flex;
+  flex: 0 1 350px;
+  gap: 4px;
+}
+.layoutBar .tabs button {
+  min-width: 0;
+  flex: 1;
+}
+.layoutBar h2 {
+  font-size: 19px;
+}
+.layoutBar .iconBtn {
+  min-width: 36px;
+  min-height: 36px;
+}
+.layoutBar button.primary {
+  margin-left: 3px;
+}
+.layoutSub {
+  display: flex;
+  font-size: 13px;
+  gap: 7px;
+  min-height: 39px;
+}
+.layoutSub button {
+  min-height: 32px;
+  min-width: 36px;
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.layoutSub button[data-action^='piece-'] {
+  font-size: 18px;
+}
+#pieceScale {
+  font-family: var(--display);
+  width: 43px;
+  text-align: center;
+}
+#pieceLabel {
+  min-width: 84px;
+  font-weight: 650;
+}
+#pieceHint {
+  margin-left: auto;
+  font-size: 12px;
+  text-align: right;
+}
+.padPreview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.padPreview .driverArea {
+  border-radius: 12px;
+  outline: 1px dashed #b6ecff7a;
+  background: radial-gradient(circle, #b8e4ff40 0.7px, transparent 0.9px) 50% 50% / 15px 15px;
+}
+.padPreview [data-piece] {
+  cursor: grab;
+}
+.padPreview [data-piece]:active {
+  scale: 1;
+}
+.padPreview .selectedPiece {
+  outline: 2px solid #71e9ea;
+  outline-offset: 3px;
+  z-index: 3;
+}
+.padPreview .lifting {
+  z-index: 8;
+  cursor: grabbing;
+  filter: drop-shadow(0 6px 6px #0006);
+}
+.padPreview .badSpot {
+  outline-color: #ff4d42;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .window.pedalPage,
+  .window.tunePage {
+    padding: 10px 15px;
+    gap: 7px;
+  }
+  .driverChoices,
+  .pedalAdvice {
+    gap: 6px;
+  }
+  .driverChoice {
+    gap: 2px;
+  }
+  .driverLinks button {
+    min-height: 36px;
+  }
+  .driverChoice > b,
+  .tryGas div b,
+  .setupParam span,
+  .stepButtons button {
+    font-size: 13px;
+  }
+  .pedalPage .tabs button,
+  .tunePage .tabs button,
+  .layoutBar .tabs button {
+    min-height: 28px;
+    padding-block: 4px;
+    font-size: 12px;
+  }
+  .tryGas {
+    padding: 9px 10px;
+    gap: 11px;
+  }
+  .tryGas .testPedal {
+    height: 104px;
+    width: 62px;
+  }
+  .pedalAdvice p,
+  .tuneHint {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .minorTool,
+  .driveFoot .primary,
+  .layoutBar .primary {
+    min-height: 35px;
+    font-size: 13px;
+  }
+  .driverChoices .strictOption {
+    font-size: 12px;
+    min-height: 24px;
+  }
+  .adjustmentGrid {
+    gap: 4px 24px;
+  }
+  .setupParam input[type='range'] {
+    height: 24px;
+  }
+  .tuneHint {
+    min-height: 1.35em;
+  }
+  .carBuildLine {
+    top: 18px;
+    right: 60px;
+    font-size: 13px;
+  }
+  .freePart .stepButtons button {
+    min-height: 34px;
+    width: 34px;
+  }
+  .setupLink {
+    font-size: 13px;
+    min-height: 34px;
+    padding: 5px 10px;
+  }
+  .keyNote {
+    font-size: 11px;
+  }
+  .layoutBar {
+    gap: 7px;
+  }
+}
+@media (max-width: 720px) and (orientation: landscape) {
+  .layoutBar h2 {
+    display: none;
+  }
+  .layoutBar .tabs {
+    margin: 0 auto;
+  }
+  .layoutBar .primary {
+    gap: 5px;
+  }
+  .keyNote {
+    display: none;
+  }
+  .adjustmentGrid,
+  .pedalGrid {
+    column-gap: 13px;
+  }
+  .driverLinks .icon {
+    width: 15px;
+    height: 15px;
+  }
+  .driverLinks button {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .tryGas {
+    padding: 6px;
+  }
+  .pedalAdvice p {
+    font-size: 11px;
+  }
+  .layoutSub small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 580px) and (orientation: landscape) {
+  .driverLinks .icon,
+  .layoutBar .primary .icon,
+  .layoutSub small {
+    display: none;
+  }
+  .tunePage .carPresets button {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+  .partOpt > .icon {
+    display: none;
+  }
+  .partOpt button {
+    width: 32px;
+    min-height: 32px;
+  }
+  .layoutBar .tabs button {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+}
+@media (orientation: portrait) {
+  .driverArea {
+    top: calc(145px + env(safe-area-inset-top));
+  }
+  .pedalPage header h2 {
+    font-size: clamp(18px, 5.6vw, 25px);
+  }
+  .layoutBar {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    gap: 7px;
+  }
+  .layoutBar h2 {
+    font-size: 18px;
+  }
+  .layoutBar .tabs {
+    grid-row: 2;
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .layoutBar .tabs button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .layoutBar .primary {
+    font-size: 13px;
+    min-height: 36px;
+    gap: 8px;
+    padding: 5px 10px;
+  }
+  .layoutSub {
+    gap: 4px;
+    justify-content: space-between;
+  }
+  #pieceHint {
+    position: absolute;
+    top: 100%;
+    margin: 0;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 11px;
+  }
+  #pieceLabel {
+    min-width: 0;
+    font-size: 12px;
+    flex: 1;
+  }
+  .layoutSub button {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 670px) and (orientation: portrait) {
+  .window.mainSettings .options > .driverLinks:not(.line) {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+  .driverLinks button {
+    grid-column: span 2;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .driverLinks button:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .driverLinks .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .window.pedalPage,
+  .window.tunePage {
+    padding: 14px;
+    gap: 12px;
+  }
+  .pedalGrid,
+  .adjustmentGrid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .driverChoices {
+    gap: 8px;
+  }
+  .driverChoice {
+    gap: 4px;
+  }
+  .pedalAdvice {
+    gap: 8px;
+  }
+  .keyNote {
+    display: none;
+  }
+  .driveFoot {
+    gap: 6px;
+  }
+  .driveFoot .primary,
+  .minorTool {
+    padding: 0 10px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .tunePage .driveFoot .primary {
+    gap: 4px;
+  }
+  .tunePage .driveFoot button {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  .carBuildLine {
+    top: 14px;
+    right: 61px;
+    gap: 1px 9px;
+    display: grid;
+    grid-template-columns: auto auto;
+    font-size: 12px;
+  }
+  .carBuildLine strong {
+    grid-column: 1/-1;
+    text-align: right;
+    font-size: 11px;
+  }
+  .tunePage .carPresets {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .tunePage .carPresets button {
+    grid-column: span 2;
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .tunePage .carPresets button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .setupParam span {
+    font-size: 13px;
+  }
+  .tuneHint {
+    min-height: 3em;
+    font-size: 12px;
+  }
+  .partOpt {
+    padding: 7px;
+  }
+}
+@media (max-width: 365px) and (orientation: portrait) {
+  .driverLinks button {
+    font-size: 11px;
+  }
+  .driverLinks button:nth-child(n + 3) .icon,
+  .tunePage .driveFoot .icon {
+    display: none;
+  }
+  .tunePage .driveFoot button {
+    font-size: 11px;
+    padding: 0 8px;
+  }
+  .carBuildLine {
+    right: 53px;
+    font-size: 11px;
+  }
+  .tunePage header h2 {
+    font-size: 17px;
+  }
+  .layoutBar h2 {
+    font-size: 16px;
+  }
+  .layoutSub button .icon {
+    display: none;
+  }
+  .pedalAdvice p {
+    font-size: 12px;
+  }
+  .tryGas {
+    padding: 8px;
+  }
+  .tunePage .carPresets button {
+    font-size: 11px;
+  }
+}

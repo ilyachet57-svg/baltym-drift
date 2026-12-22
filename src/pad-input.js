@@ -5,6 +5,9 @@ export const padButtons = {
   gas: 'RT / R2',
   brake: 'LT / L2',
   hand: 'A / ×',
+  clutch: 'LB / L1',
+  up: 'Крестовина ↑',
+  down: 'Крестовина ↓',
   camera: 'Y / △',
   wiper: 'RB / R1',
   recover: 'X / □',
@@ -13,9 +16,18 @@ export const padButtons = {
 const defaults = {
   steer: { type: 'axis', i: 0, sign: 1, base: 0 },
   ...Object.fromEntries(
-    Object.entries({ gas: 7, brake: 6, hand: 0, camera: 3, recover: 2, pause: 9, wiper: 5 }).map(
-      ([key, i]) => [key, { type: 'button', i }]
-    )
+    Object.entries({
+      gas: 7,
+      brake: 6,
+      hand: 0,
+      clutch: 4,
+      up: 12,
+      down: 13,
+      camera: 3,
+      recover: 2,
+      pause: 9,
+      wiper: 5,
+    }).map(([key, i]) => [key, { type: 'button', i }])
   ),
 };
 function conflicts(key, binding, other, existing) {
@@ -56,20 +68,22 @@ export function padConfig(raw) {
     if (b.type === 'axis' && [1, -1].includes(b.sign) && Number.isFinite(b.base))
       map[k] = { type: b.type, i: b.i, sign: b.sign, base: clamp(b.base, -1, 1) };
   }
-  // Existing pilots may already use RB for a pedal or the handbrake.
-  if (!map.wiper) {
-    for (const key in map)
-      if (map[key].type === 'button' && map[key].i === 5) {
-        const free = [defaults[key].i, 4, 8, 10, 11, 1].find(
-          (i) =>
-            !Object.keys(defaults).some((k) => {
-              const other = map[k] || defaults[k];
-              return other.type === 'button' && other.i === i;
-            })
-        );
-        if (free != null) map.wiper = { type: 'button', i: free };
-        break;
-      }
+  // Preserve earlier custom mappings, including swapped triggers. Newly
+  // introduced controls must not steal a button from an existing driver.
+  for (const name of ['wiper', 'clutch', 'up', 'down']) {
+    if (map[name]) continue;
+    const owner = Object.keys(map).find(
+      (key) => map[key].type === 'button' && map[key].i === defaults[name].i
+    );
+    if (!owner) continue;
+    const free = [defaults[owner].i, 4, 8, 10, 11, 1, 16].find(
+      (i) =>
+        !Object.keys(defaults).some((k) => {
+          const other = map[k] || defaults[k];
+          return other.type === 'button' && other.i === i;
+        })
+    );
+    if (free != null) map[name] = { type: 'button', i: free };
   }
   const percent = (v, f, max) => (Number.isInteger(v) ? clamp(v, 0, max) : f);
   return { on: raw?.on !== false, dead: percent(raw?.dead, 11, 35), curve: percent(raw?.curve, 32, 85), map };
@@ -89,7 +103,7 @@ export function bindingValue(pad, b) {
   const diff = (axis(pad, b.i) - b.base) * b.sign;
   return diff / Math.max(0.08, 1 - b.base * b.sign * (diff >= 0 ? 1 : -1));
 }
-export function readGamepad(pad, settings, out = {}) {
+export function readGamepad(pad, settings, out = {}, manual = false) {
   const cfg = settings.map;
   const b = (k) => buttonValue(pad, k);
   const choose = (key, def) => (cfg[key] ? clamp(bindingValue(pad, cfg[key])) : def);
@@ -108,9 +122,12 @@ export function readGamepad(pad, settings, out = {}) {
         ? Math.sign(stick) * x * (1 - (settings.curve / 100) * (1 - x * x))
         : 0;
   const pedal = (v) => (v < 0.025 ? 0 : clamp(v));
-  out.gas = pedal(choose('gas', Math.max(b(7), extra(12))));
-  out.brake = pedal(choose('brake', Math.max(b(6), extra(13))));
+  out.gas = pedal(choose('gas', Math.max(b(7), manual ? 0 : extra(12))));
+  out.brake = pedal(choose('brake', Math.max(b(6), manual ? 0 : extra(13))));
   out.hand = pedal(choose('hand', b(0)));
+  out.clutch = pedal(choose('clutch', extra(4)));
+  out.up = manual && choose('up', extra(12)) > 0.55;
+  out.down = manual && choose('down', extra(13)) > 0.55;
   out.camera = choose('camera', b(3)) > 0.55;
   out.recover = choose('recover', b(2)) > 0.55;
   out.pause = choose('pause', b(9)) > 0.55;

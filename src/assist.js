@@ -64,24 +64,22 @@ function storedSlip(car, beta, speed, turn, dt, mode) {
 // in this mode. Load, tyre slip and pedal position decide the resulting yaw.
 function freeRack(car, u, speed, beta, frontVelocity, raw) {
   const steer = car.turn,
-    lock = car.spec.lock;
+    lock = car.spec.lock * DEG;
   const rolling = smooth(2, 7, speed) * smooth(1, 3.5, u);
+  // Mechanical trail acts on the released wheel. Keeping the same input
+  // won't hold a drift angle: full steering still overrides the return.
+  const trail = Math.pow(car.spec.tune.trail * 0.01, 0.44);
   const road = Math.atan2(frontVelocity, Math.max(1.8, u));
   const path = (car.ay * Math.cos(beta) + car.ax * Math.sin(beta)) / Math.max(4, speed);
-  const growth = car.r - path;
-  const pressure = steer * (0.81 + 0.19 * steer * steer);
-  const loaded = ((beta + growth * 0.21) * Math.sign(pressure)) / DEG;
-  const limit = Math.min(lock - 2, 26 + 32 * smooth(4, 11, speed));
-  const entry = mix(16.5, 11, smooth(7, 22, speed));
-  const effort = mix(entry, 1.4, smooth(limit * 0.46, limit * 1.03, loaded));
-  const loose = (1 - smooth(0.09, 0.65, Math.abs(steer))) * smooth(0.22, 0.88, car.throttle);
-  const trail = 0.142 - 0.075 * loose;
-  const free = road - growth * trail + pressure * effort * DEG;
-  // Speed sensitivity only limits steering into the corner. A decisive
-  // opposite input must still reach the rack stop with a tuned knuckle.
-  const catchUp = smooth(7, 26, -loaded) * smooth(0.55, 0.95, Math.abs(steer));
-  const target = mix(free, Math.sign(steer) * lock * DEG, catchUp);
-  return mix(raw, target, rolling);
+  const counter = smooth(2, 16, (-Math.sign(steer) * beta) / DEG);
+  const limit = mix(
+    lock,
+    Math.min(lock, (13.5 + car.spec.lock * 0.055) * DEG),
+    smooth(3, 13, speed) * (1 - counter)
+  );
+  const pressure = steer * (0.69 + 0.31 * steer * steer);
+  const self = trail * (road - (car.r - path) * 0.078) * (1 - Math.abs(pressure));
+  return mix(raw, pressure * limit + self, rolling);
 }
 
 // Compute only the rack request. The four contact patches, rack travel and

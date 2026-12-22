@@ -250,8 +250,8 @@
 .hasTouch #controls {
   display: block;
 }
-#controls .pad,
-#controls .pedals {
+:is(#controls, .padPreview) .pad,
+:is(#controls, .padPreview) .pedals {
   position: absolute;
   bottom: var(--ctrlB);
   display: flex;
@@ -260,16 +260,16 @@
   pointer-events: auto;
   touch-action: none;
 }
-#controls .pad {
+:is(#controls, .padPreview) .pad {
   left: max(4vw, env(safe-area-inset-left));
   width: calc(var(--unit) * 2.14);
   height: var(--unit);
 }
-#controls .pedals {
+:is(#controls, .padPreview) .pedals {
   right: max(4vw, env(safe-area-inset-right));
 }
-#controls button,
-#slider {
+:is(#controls, .padPreview) button,
+.slideSteer {
   display: flex;
   position: relative;
   width: var(--unit);
@@ -281,17 +281,17 @@
   border-top-color: #f1fbffb8;
   touch-action: none;
 }
-#controls .pad button .icon {
+:is(#controls, .padPreview) .pad button .icon {
   width: 60%;
   height: 60%;
   stroke-width: 2.6;
 }
-#controls button.pressed {
+:is(#controls, .padPreview) button.pressed {
   background: #ff581d;
   border-color: #fff;
   scale: 0.95;
 }
-#controls .pedal {
+:is(#controls, .padPreview) .pedal {
   height: calc(var(--unit) * 1.02);
   width: calc(var(--unit) * 0.87);
   display: flex;
@@ -301,7 +301,7 @@
   border-radius: 21% 21% 17% 17%;
   padding: calc(var(--unit) * 0.14) 0 calc(var(--unit) * 0.12);
 }
-#controls button span {
+:is(#controls, .padPreview) button span {
   font: calc(var(--unit) * 0.137) var(--display);
   letter-spacing: 0.038em;
 }
@@ -312,21 +312,21 @@
   background: repeating-linear-gradient(to bottom, #fff9 0 3px, transparent 3px 8px);
   border-radius: 3px;
 }
-#controls .gas {
+:is(#controls, .padPreview) .gas {
   height: calc(var(--unit) * 1.57);
   width: calc(var(--unit) * 1.01);
   background: linear-gradient(140deg, #ff6c20f5, #f1380ce0);
   border-radius: calc(var(--unit) * 0.21);
   border-color: #ffe9cbb5;
 }
-#controls .gas.pressed {
+:is(#controls, .padPreview) .gas.pressed {
   background: linear-gradient(to top, #ff7624 0 var(--pedal, 100%), #894535 var(--pedal, 100%) 100%);
   border-color: #fff3def2;
 }
-#controls .gas span {
+:is(#controls, .padPreview) .gas span {
   font-size: calc(var(--unit) * 0.19);
 }
-#controls .handbrake {
+:is(#controls, .padPreview) .handbrake {
   height: calc(var(--unit) * 0.68);
   width: calc(var(--unit) * 0.93);
   position: absolute;
@@ -337,14 +337,14 @@
   flex-direction: column;
   gap: 4%;
 }
-#controls .handbrake .icon {
+:is(#controls, .padPreview) .handbrake .icon {
   height: 52%;
   width: 56%;
 }
-#controls .handbrake span {
+:is(#controls, .padPreview) .handbrake span {
   font-size: calc(var(--unit) * 0.12);
 }
-#controls #slider {
+:is(#controls, .padPreview) .slideSteer {
   display: none;
   width: 100%;
   height: 74%;
@@ -352,13 +352,13 @@
   justify-content: center;
   border-radius: 100em;
 }
-#controls .analog #slider {
+:is(#controls, .padPreview) .analog .slideSteer {
   display: flex;
 }
-#controls .analog button {
+:is(#controls, .padPreview) .analog button {
   display: none;
 }
-#slider i {
+.slideSteer i {
   position: absolute;
   left: 12%;
   right: 12%;
@@ -367,7 +367,7 @@
   border-radius: 4px;
   background: #738397;
 }
-#slider svg {
+.slideSteer svg {
   width: calc(var(--unit) * 0.69);
   height: calc(var(--unit) * 0.69);
   background: var(--accent);
@@ -722,7 +722,9 @@
   background: #09172945;
   color: #d4e4f3;
   font-size: 0.92em;
-  transition: color 0.26s, background-color 0.26s;
+  transition:
+    color 0.26s,
+    background-color 0.26s;
 }
 #proximity.active {
   color: #c4fff6;
@@ -780,7 +782,7 @@
 }
 @media (max-aspect-ratio: 19/20) {
   .raceColumn {
-    --inset: clamp(7px,2.3vw,11px);
+    --inset: clamp(7px, 2.3vw, 11px);
   }
   .raceInfo {
     padding: 7px var(--inset) 5px;
@@ -791,7 +793,7 @@
     margin: 5px 0;
   }
   .points {
-    font-size: clamp(11px,3.08vw,14px);
+    font-size: clamp(11px, 3.08vw, 14px);
   }
   #rank,
   .hasTouch #rank {
@@ -807,7 +809,7 @@
   }
   .hasTouch .mapBox,
   .mapBox {
-    width: clamp(69px,22vw,132px);
+    width: clamp(69px, 22vw, 132px);
   }
   #gate {
     font-size: 0.89em;

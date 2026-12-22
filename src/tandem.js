@@ -177,5 +177,7 @@ export function moderate(car, controls, rivals, dt, online = false, corner = 0) 
     hand: controls.hand,
     analog: controls.analog,
     response: controls.response,
+    clutch: controls.clutch,
+    manual: controls.manual,
   };
 }

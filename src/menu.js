@@ -106,18 +106,17 @@ const partValue = (p, index, c) =>
   p.key === 'engine' ? CARS[c.model].hp + p.levels[index] + p.unit : p.levels[index] + (p.unit || '');
 function mechanical(p) {
   const cfg = current(p);
-  return PARTS.map((part) => {
-    const lv = cfg[part.key],
-      cost = part.costs[lv];
-    return `<div class="part">
+  return (
+    `<button class="setupLink" data-action="setup">${icon('tune')}<span>Настроить машину</span>${icon('next')}</button>` +
+    PARTS.map((part) => {
+      const lv = cfg[part.key];
+      return `<div class="part freePart">
       ${icon(part.icon)}
-      <div class="desc"><b>${part.title} ${stage(lv)}</b>
-        <span>${partValue(part, lv, cfg)}${lv < 3 ? ' → ' + partValue(part, lv + 1, cfg) : ''}</span>
-        <small>${part.desc}</small></div>
-      <button data-action="upgrade" data-value="${part.key}" class="purchase ${cost > p.credits ? 'need' : ''}" ${lv === 3 ? 'disabled' : ''}>
-        ${cost === undefined ? 'МАКС.' : credits(cost)}
-      </button></div>`;
-  }).join('');
+      <div class="desc"><b>${part.title} ${stage(lv)}</b><span>${partValue(part, lv, cfg)}</span></div>
+      <div class="stepButtons"><button data-action="downgrade" data-value="${part.key}" aria-label="${part.title}, назад">${icon('prev')}</button>
+      <button data-action="upgrade" data-value="${part.key}" aria-label="${part.title}, дальше">${icon('next')}</button></div></div>`;
+    }).join('')
+  );
 }
 function visuals(p, preview) {
   const cfg = current(p);
@@ -151,7 +150,7 @@ export function garage(p, style, preview, selected) {
       <div class="garageHeader"><h2>Гараж</h2><span>${c.mass} кг · ${c.lock}°</span></div>
       ${tabs('category', ['Тюнинг', 'Вид', 'Кузов' + (p.dents[p.model] ? ' <i class="dentDot"></i>' : '')], fix ? 2 : style ? 1 : 0)}
       <div class="garageParts">${fix ? bodyShop(p, selected) : style ? visuals(p, preview) : mechanical(p)}</div>
-      <p class="garageFoot" ${fix ? 'hidden' : ''}>${preview ? 'Примерка. Нажми на цену для покупки.' : style ? 'Бесплатные детали ставятся сразу.' : 'Нажми на цену, чтобы установить деталь.'}</p>
+      <p class="garageFoot" ${fix ? 'hidden' : ''}>${preview ? 'Примерка. Нажми на цену для покупки.' : style ? 'Бесплатные детали ставятся сразу.' : 'Меняй детали и настройки бесплатно.'}</p>
       ${action('start', 'На старт')}
     </div>
   </section>`;
@@ -162,17 +161,19 @@ export function help() {
     'Как играть',
     `
   <div class="manual">
-    <div>${icon('steer')}<p><b>Руль и педали</b>На 40–55 км/ч зажми поворот и газ. Потяни палец вниз по педали, чтобы уменьшить тягу. Коротко дёрни ручник для входа в занос или удержания угла.</p></div>
-    <div>${icon('hand')}<p><b>Перекладка по инерции</b>В «Спорте» или с «Помощью» набери 25–35°. Отпусти руль, газ держи. Для большего угла коротко нажми встречную стрелку. В «Сам» удерживай её чуть дольше.</p></div>
+    <div>${icon('steer')}<p><b>Руль и педали</b>На 40–55 км/ч добавь газ и поверни. На плавной педали середина даёт 50%, верх — 100%. Веди палец вниз для сброса. На клавиатуре W даёт полный газ, цифры 1–9 дают от 10 до 90%.</p></div>
+    <div>${icon('hand')}<p><b>Режим «Сам»</b>С началом заноса поверни руль в сторону скольжения задней оси. Пробуй держать газ около 60%. Добавляй тягу для увеличения угла или приотпусти педаль, чтобы выровняться. Резкий сброс меняет баланс.</p></div>
+    <div>${icon('engine')}<p><b>КПП и сцепление</b>Включаются отдельно в «Педали и КПП». На механике меняй передачи кнопками «−» и «+» или Q и E. Задняя идёт после нейтрали. Для срыва колёс выжми сцепление (X), добавь газ и отпусти сцепление.</p></div>
+    <div>${icon('tune')}<p><b>Настройка машины</b>В настройках выбери «Машина». Начни с «Парного» для мягкого газа или с «Угла» для большей тяги. «Запомнить» сохранит твой вариант для этой машины. Детали и настройка бесплатны.</p></div>
     <div>${icon('trophy')}<p><b>Очки</b>Нужны скорость от 17 км/ч и угол от 9°. Связывай дуги и проходи у жёлтых вешек. Касание вала или разворот обрывает серию.</p></div>
     <div>${icon('users')}<p><b>Парный дрифт</b>Скользите в одну сторону с зазором до 1,75 м. Через 4 с зазор до 75 см даёт ×8. Лёгкое касание и быстрая перекладка сохраняют серию.</p></div>
     <div>${icon('flag')}<p><b>Свободный заезд</b>Выбери ∞ в разделе «Трассы». Награды сохраняются каждый круг. В паузе можно завершить заезд и забрать очки текущего круга.</p></div>
     <div>${icon('chat')}<p><b>Встреча на льду</b>До 20 машин на одной площадке. Нажми на карту или L, чтобы найти друга. Чат открывается кнопкой T, микрофон включается на V. R вернёт машину на стоянку. O открывает обзор.</p></div>
-    <div>${icon('gamepad')}<p><b>Геймпад</b>Подключи его к устройству и нажми любую кнопку. Левый стик — руль, RT и LT — педали, A — ручник. В настройках можно назначить свои кнопки.</p></div>
-    <div>${icon('wiper')}<p><b>Вид из салона</b>Выбери его кнопкой камеры или в настройках. Веди пальцем по стеклу, чтобы осмотреться. Q и E — взгляд в сторону. Кнопка щёток, B или RB — взмах дворников.</p></div>
+    <div>${icon('gamepad')}<p><b>Геймпад</b>Подключи его к устройству и нажми любую кнопку. Левый стик — руль, RT и LT — педали, A — ручник, LB — сцепление. В ручной КПП передачи меняются крестовиной ↑ и ↓. В настройках можно назначить свои кнопки.</p></div>
+    <div>${icon('wiper')}<p><b>Вид из салона</b>Выбери его кнопкой камеры или в настройках. Веди пальцем по стеклу, чтобы осмотреться. Клавиши [ и ] поворачивают голову. Кнопка щёток, B или RB — взмах дворников.</p></div>
     <div>${icon('film')}<p><b>Запись заезда</b>Нажми красный круг или K для старта и остановки. Видео можно скачать в разделе «Записи».</p></div>
     <div>${icon('mic')}<p><b>Голос в комнате</b>Нажми микрофон или V, разреши доступ. Нажми повторно для отключения. После сворачивания игры включи заново.</p></div>
-    <div>${icon('reset')}<p><b>Если застрял</b>Удерживай тормоз до включения заднего хода или нажми возврат. Возврат прибавляет 2 секунды.</p></div>
+    <div>${icon('reset')}<p><b>Если застрял</b>На автомате держи тормоз до включения заднего хода. На механике остановись, выбери R и нажми газ. Кнопка возврата вернёт тебя на трассу. Возврат прибавляет 2 секунды.</p></div>
   </div>
   <p class="keysText">WASD или стрелки · Пробел — ручник · C — камера · R — возврат · Esc — пауза · F — полный экран</p>
   ${action('practice', 'Попробовать перекладку', 'play')}`,
@@ -259,12 +260,17 @@ export function settings(p) {
     'Настройки',
     `
     <div class="options">
-      <button type="button" class="wideTool" data-action="cabin">${icon('steer')}Салон<small>Вид и свет</small>${icon('next')}</button>
-      <button type="button" class="wideTool" data-action="controller">${icon('gamepad')}Геймпад<small id="padSummary">${s.pad.on ? 'Кнопки и стики' : 'Выключен'}</small>${icon('next')}</button>
+      <div class="driverLinks">
+        <button type="button" data-action="pedals">${icon('engine')}Педали и КПП</button>
+        <button type="button" data-action="layout">${icon('edit')}Раскладка</button>
+        <button type="button" data-action="setup">${icon('tune')}Машина</button>
+        <button type="button" data-action="controller">${icon('gamepad')}Геймпад<small id="padSummary" hidden></small></button>
+        <button type="button" data-action="cabin">${icon('steer')}Салон</button>
+      </div>
       <div><label>Управление</label>${tabs('steering', ['Кнопки', 'Ползунок', 'Наклон'], ['keys', 'slider', 'tilt'].indexOf(s.controls))}</div>
       <div><label>Отклик руля</label>${tabs('response', ['Мягкий', 'Средний', 'Быстрый'], s.response)}</div>
       <div><label>Помощники</label>${tabs('assist', ['Сам', 'Спорт', 'Помощь'], s.assist)}</div>
-      <p class="helpText">${['При отпускании руля колёса сами поворачиваются по ходу движения. Лови занос встречным поворотом.', 'Руль помогает поймать занос и смягчает перекладку. Угол меняй газом, тормози сам.', 'Контрруление и плавное торможение перед крутыми поворотами и при сближении в паре.'][s.assist]}</p>
+      <p class="helpText">${['Ты задаёшь тягу и направление колёс. Лови занос контррулением. Возврат руля регулируется в «Машине».', 'Руль помогает поймать занос и смягчает перекладку. Угол меняй газом, тормози сам.', 'Контрруление и плавное торможение перед крутыми поворотами и при сближении в паре.'][s.assist]}</p>
       ${
         s.controls === 'tilt'
           ? `<section class="tiltBox">
@@ -295,7 +301,7 @@ export function cabinSettings(p, view) {
     <div class="glowSelect"><label>Подсветка приборов</label>${tabs('cab-tint', ['Янтарь', 'Лёд', 'Мята'], s.tint)}</div>
     ${toggle('hands', 'Руки пилота')}${toggle('wipers', 'Автодворники')}${toggle('motion', 'Покачивание головы')}
    </div>
-   <p class="helpText">Проведи пальцем по стеклу или нажми Q и E, чтобы посмотреть в сторону. Для одного взмаха нажми на щётки, B или RB.</p>
+   <p class="helpText">Проведи пальцем по стеклу или нажми [ или ], чтобы посмотреть в сторону. Для одного взмаха нажми на щётки, B или RB.</p>
    ${action('cab-start', 'Сесть за руль', 'steer')}
  `,
     'settings cabinOptions'

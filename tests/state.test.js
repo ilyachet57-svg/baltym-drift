@@ -28,8 +28,9 @@ test('garage, role, cockpit and personal bests survive saving', () => {
   p.mode = 'pair';
   p.lead = true;
   assert.equal(upgrade(p, 'tires'), true);
-  assert.equal(upgrade(p, 'engine'), false);
-  assert.equal(p.credits, 200);
+  assert.equal(upgrade(p, 'engine'), true);
+  assert.equal(p.credits, 650);
+  assert.equal(upgrade(p, 'paint'), false);
   assert.equal(current(p).tires, 1);
   const r = new Run(TRACKS[1]);
   Object.assign(r, { done: true, score: 4212, time: 79.25 });

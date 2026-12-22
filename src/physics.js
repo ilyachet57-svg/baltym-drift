@@ -2,6 +2,7 @@ import { strike } from './damage.js';
 import { clamp, DEG, damp, mix, move, smooth, wrap } from './math.js';
 import { steeringTarget } from './assist.js';
 import { vehicleSpec } from './specs.js';
+import { pedalPower } from './tuning.js';
 
 import { BASE } from './dimensions.js';
 
@@ -10,7 +11,8 @@ export const STEP = 1 / 120,
   TRACK = 1.44;
 const g = 9.81,
   wheelRadius = 0.298;
-const ratios = [3.67, 2.1, 1.36, 1, 0.82].map((v) => v * 4.1);
+const ratios = [3.67, 2.1, 1.36, 1, 0.82];
+const shaftRpm = (velocity, ratio) => (velocity * ratio * 60) / (wheelRadius * 2 * Math.PI);
 const sign = Math.sign,
   abs = Math.abs,
   sqrt = Math.sqrt;
@@ -24,11 +26,16 @@ function tire(s) {
 // No acceleration is applied by the steering aid. It only turns the front rack.
 export class Car {
   constructor(config = {}) {
-    this.spec = vehicleSpec(config);
+    this.configure(config);
     this.dents = 0;
+    this.reset({ x: 0, z: 0, yaw: 0 });
+  }
+  configure(config) {
+    this.spec = vehicleSpec(config);
     this.a = WB * (1 - this.spec.front);
     this.b = WB - this.a;
-    this.reset({ x: 0, z: 0, yaw: 0 });
+    this.ratios = ratios.map((v) => v * (this.spec.tune.finalDrive / 100));
+    this.split = 0;
   }
   reset(p, speed = 0) {
     Object.assign(this, {
@@ -57,12 +64,16 @@ export class Car {
       ax: 0,
       ay: 0,
       wheel: speed,
+      split: 0,
+      clutch: 0,
+      couplingTime: 0,
       throttle: 0,
       brake: 0,
       hand: 0,
       slip: 0,
       spin: 0,
       gear: 1,
+      manual: false,
       rpm: 950,
       shift: 0,
       roll: 0,
@@ -84,6 +95,20 @@ export class Car {
       steerR: 0,
     });
   }
+  // One event, one gear. The driver can select neutral while rolling.
+  // Never engage the opposite direction at speed or mechanically overrev.
+  changeGear(dir, requireClutch = false, pedal = 0) {
+    if (dir !== 1 && dir !== -1) return 'limit';
+    const next = this.gear + dir;
+    if (next < -1 || next > 5) return 'limit';
+    if ((next < 0 && this.u > 1.1) || (next > 0 && this.u < -1.1)) return 'stop';
+    if (next > 0 && shaftRpm(Math.abs(this.u), this.ratios[next - 1]) > 7580) return 'rpm';
+    if (requireClutch && Math.max(this.clutch, pedal) < 0.55) return 'clutch';
+    this.gear = next;
+    this.shift = next === 0 ? 0 : requireClutch ? 0.052 : 0.118;
+    this.reverseDelay = 0;
+    return 'ok';
+  }
   // steer in [-1,1], gas/brake/hand in [0,1]. Assist 0 = manual, 1 = sport, 2 = drift.
   step(input, dt = STEP, assist = 2, snow = this.snowDepth) {
     const c = this.spec,
@@ -95,8 +120,11 @@ export class Car {
     const speed = Math.hypot(u, v),
       r = this.r,
       beta = Math.atan2(-v, Math.max(0.5, abs(u)));
+    const tune = c.tune,
+      ratios = this.ratios;
+    const manual = (this.manual = input.manual === true);
     const turn = clamp(input.steer || 0, -1, 1),
-      pedal = clamp(input.gas || 0),
+      pedal = pedalPower(clamp(input.gas || 0), tune.pedal),
       stop = clamp(input.brake || 0);
     this.hand = move(this.hand, clamp(input.hand || 0), dt * 10);
     // Analogue controls have already gone through a small dead zone.
@@ -123,14 +151,22 @@ export class Car {
     if (this.damageDelay > 0) this.damageDelay -= dt;
     const hand = this.hand,
       off = this.off;
-    // Hold brake at walking speed to select reverse. A pedal change brakes first.
-    if (stop > 0.05 && pedal < 0.05 && speed < 1.15) this.reverseDelay += dt;
-    else if (!stop || pedal) this.reverseDelay = 0;
-    if (this.reverseDelay > 0.24 && speed < 1.15) this.gear = -1;
-    if (this.gear < 0 && pedal > 0.01 && u > -0.55) this.gear = 1;
-    const rev = this.gear < 0;
-    this.brake = move(this.brake, rev ? pedal : stop, dt * 7.8);
-    this.throttle = damp(this.throttle, rev ? stop : pedal, 10 + c.hp / 55, dt);
+    // The automatic uses press-and-hold brake for reverse. With a manual
+    // gearbox, R, N and 1-5 are real positions and the pedals never swap.
+    if (!manual) {
+      if (!this.gear) this.gear = u < -0.55 ? -1 : 1;
+      if (stop > 0.05 && pedal < 0.05 && speed < 1.15) this.reverseDelay += dt;
+      else if (!stop || pedal) this.reverseDelay = 0;
+      if (this.reverseDelay > 0.24 && speed < 1.15) this.gear = -1;
+      if (this.gear < 0 && pedal > 0.01 && u > -0.55) this.gear = 1;
+    } else this.reverseDelay = 0;
+    const rev = this.gear < 0,
+      swap = rev && !manual;
+    this.brake = move(this.brake, swap ? pedal : stop, dt * 7.8);
+    this.throttle = damp(this.throttle, swap ? stop : pedal, (assist === 0 ? 14 : 10) + c.hp / 55, dt);
+    const pressed = clamp(input.clutch || 0);
+    this.clutch = move(this.clutch, pressed, dt * (pressed > this.clutch ? 21 : 10));
+    this.couplingTime = this.clutch > 0.6 ? 0.19 : Math.max(0, this.couplingTime - dt);
     const t = this.throttle,
       brake = this.brake;
     const steerInput = this.turn;
@@ -153,7 +189,9 @@ export class Car {
       fy = 0,
       moment = 0;
     let wheelForce = 0;
-    // Both rear tyres share one angular velocity (welded differential).
+    let wheelDifference = 0;
+    // The axle speed is the mean of the two wheels. The difference is
+    // integrated separately, against the locking torque of the differential.
     const rv = v - this.b * r;
     this.slipRear += settleR * (rv - this.slipRear);
     for (let side = -1; side < 2; side += 2) {
@@ -161,22 +199,28 @@ export class Car {
         ru = u - arm * r;
       const normal = rearN * (0.5 - side * cross);
       const scale = 9.8 / Math.max(4, abs(ru));
-      const sx = (this.wheel - ru) * scale,
+      const sx = (this.wheel + side * this.split - ru) * scale,
         sy = -this.slipRear * scale;
       const slip = sqrt(sx * sx + sy * sy) + 1e-7;
-      const f = ((normal * mu * tire(slip)) / slip) * (1 + 0.055 * side * cross * 2);
+      const f =
+        ((normal * mu * (1 + tune.rearGrip * 0.01) * tire(slip)) / slip) * (1 + 0.055 * side * cross * 2);
       const x = f * sx,
         y = f * sy;
       fx += x;
       fy += y;
       moment -= this.b * y + arm * x;
       wheelForce += x;
+      wheelDifference += side * x;
     }
     const driveSpeed = abs(this.wheel),
       shift = (this.shift = Math.max(0, this.shift - dt));
-    const rpmAt = (gear) => (driveSpeed * ratios[gear - 1] * 60) / (wheelRadius * 2 * Math.PI);
-    if (!rev && !shift && hand < 0.2) {
-      if (this.gear < 5 && rpmAt(this.gear) > 6940 && driveSpeed < Math.max(14, speed * 1.55)) {
+    const rpmAt = (gear) => shaftRpm(driveSpeed, ratios[gear - 1]);
+    if (!manual && !rev && !shift && hand < 0.2 && this.clutch < 0.1) {
+      if (
+        this.gear < 5 &&
+        rpmAt(this.gear) > 6940 &&
+        driveSpeed < Math.max(14, speed * (assist === 0 && abs(beta) > 0.18 ? 1.2 : 1.55))
+      ) {
         this.gear++;
         this.shift = 0.13;
       } else if (this.gear > 1 && rpmAt(this.gear) < 2760 && rpmAt(this.gear - 1) < 6520) {
@@ -184,11 +228,24 @@ export class Car {
         this.shift = 0.09;
       }
     }
-    const rpm = rpmAt(rev ? 1 : this.gear);
-    this.rpm = damp(this.rpm, clamp(Math.max(940 + 1550 * t, rpm, hand * t * 5200), 900, 7440), 15, dt);
+    const gearIndex = Math.max(1, this.gear);
+    const rpm = rpmAt(gearIndex);
+    const neutral = this.gear === 0;
+    const coupled = neutral ? 0 : 1 - smooth(0.06, 0.9, this.clutch);
+    const shaft = clamp(Math.max(940 + 1550 * t, rpm, hand * t * 5200), 900, 7440);
+    const free = 940 + Math.pow(t, 0.8) * 6500;
+    // Spin the flywheel independently with the pedal in. On engagement only
+    // the excess rotational energy can reach the rear tyres, in either sign.
+    const extra =
+      this.couplingTime > 0 && !rev
+        ? clamp(((this.rpm - shaft) * (Math.PI / 30) * 0.145) / 0.155, -62, 165)
+        : 0;
+    this.rpm = damp(this.rpm, coupled === 1 ? shaft : mix(free, shaft, coupled), coupled === 1 ? 15 : 7, dt);
     const torque = c.hp * 1.245 * (1 - 0.28 * ((this.rpm - 4400) / 3800) ** 2);
     let drive =
-      ((t * torque * ratios[rev ? 0 : this.gear - 1] * 0.9) / wheelRadius) * (this.shift ? 0.18 : 1);
+      (((t * torque + extra) * ratios[gearIndex - 1] * 0.9) / wheelRadius) *
+      (this.shift ? (manual ? 0.12 : 0.18) : 1) *
+      coupled;
     // A progressive throttle map keeps a phone's digital pedal usable on ice.
     // Torque is cut above the target wheel speed, never added above engine output.
     const slipAim =
@@ -203,13 +260,23 @@ export class Car {
     const demand = this.spinDemand;
     const traction = rev ? 1.45 : assist === 2 ? 1 : 0.29 + 0.83 * demand * (0.4 + 0.6 * demand);
     const spinLimit = Math.max(0, rev ? -u : u) + slipAim * traction;
-    drive *= 1 - smooth(spinLimit * 0.93, spinLimit + 0.5, driveSpeed);
+    // No target spin, steering-dependent throttle cut or stability brake in
+    // manual steering. Only the engine limiter, clutch and tyres limit drive.
+    if ((assist !== 0 || rev) && !this.couplingTime)
+      drive *= 1 - smooth(spinLimit * 0.93, spinLimit + 0.5, driveSpeed);
     drive *= 1 - smooth(6950, 7530, rpm);
     if (rev) drive *= -0.69 * (1 - smooth(6, 10, -u));
-    const dragTorque = (1 - t) * mix(110, 270, driveSpeed / 38);
+    const dragTorque = coupled * (1 - t) * mix(110, 270, driveSpeed / 38);
     const inertiaEq = 44;
     this.wheel += (dt * (drive * (1 - hand) - wheelForce)) / inertiaEq;
-    this.wheel = move(this.wheel, 0, ((dragTorque + brake * rearN * 0.73 + hand * 8500) * dt) / inertiaEq);
+    const stopRear = brake * rearN * 0.73 * ((100 - tune.brakes) / 40) + hand * 8500;
+    this.wheel = move(this.wheel, 0, ((dragTorque + stopRear) * dt) / inertiaEq);
+    if (tune.diff < 100 && hand < 0.85) {
+      const lock = tune.diff / 100;
+      const spinDelta = this.split - (wheelDifference * dt) / inertiaEq;
+      const friction = ((lock * lock * (520 + abs(drive) * 0.34) + stopRear) * dt) / inertiaEq;
+      this.split = clamp(move(spinDelta, 0, friction) * Math.exp(-dt * (0.8 + 7 * lock)), -12, 12);
+    } else this.split = 0;
     this.slip = abs(this.wheel - u);
     this.spin = clamp(this.slip / Math.max(speed, 5));
     // Driver assistance: predict the required front slip angle from rear forces,
@@ -251,7 +318,7 @@ export class Car {
         side < 0
           ? (this.slipFL += settleF * (lat - this.slipFL))
           : (this.slipFR += settleF * (lat - this.slipFR));
-      const longitudinal = -brake * 0.93 * clamp(long * 2, -1, 1);
+      const longitudinal = -brake * Math.min(0.985, 0.93 * (tune.brakes / 60)) * clamp(long * 2, -1, 1);
       const lateral = -tire((10.2 * relaxation) / Math.max(3.8, abs(long))) * sqrt(1 - longitudinal ** 2);
       const x = f * (q * longitudinal - s * lateral),
         y = f * (q * lateral + s * longitudinal);

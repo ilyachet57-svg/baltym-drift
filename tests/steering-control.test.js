@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Car, STEP } from '../src/physics.js';
-import { DEG } from '../src/math.js';
+import { clamp, DEG } from '../src/math.js';
 import { Run, Coach } from '../src/session.js';
 import { TRACKS } from '../src/tracks.js';
 import { newProfile, readProfile, saveProfile } from '../src/profile.js';
@@ -39,20 +39,31 @@ test('A 620 ms turn followed by a 260 ms catch stays forward across all cars, ra
             const correction = drive(c, mode, 0.26, { steer: -steer, gas: 1 });
             const release = drive(c, mode, 1.3, { gas: 0.4 });
             assert.ok(steer * into.angle > 2 && Math.max(into.peak, correction.peak, release.peak) < 42);
-            assert.ok(Math.abs(release.angle) < 9);
+            // On a free rack the continuing 40% pedal may sustain the arc.
+            // A real lift should still let the tyres straighten the car.
+            if (mode === 0) {
+              assert.ok(Math.abs(release.angle) < 24);
+              const coast = drive(c, mode, 1.3, { gas: 0 });
+              assert.ok(Math.abs(coast.angle) < 2);
+            } else assert.ok(Math.abs(release.angle) < 9);
           }
 });
-test('Manual front wheels follow the slide, have usable opposite lock and come back without oscillation', () => {
+test('Manual steering gives opposite lock only on request, and momentum survives a short lift', () => {
   for (const steer of [-1, 1])
     for (const level of [0, 3]) {
       const c = launch(0, level);
-      const hold = drive(c, 0, 1.75, { steer, gas: 1 });
-      assert.ok(hold.angle * steer > 27 && hold.peak < 54);
-      assert.ok(c.steer * steer < -20 * DEG);
-      const counter = drive(c, 0, 0.24, { steer: -steer, gas: 1 });
+      const hold = drive(c, 0, 0.73, { steer, gas: 1 });
+      assert.ok(hold.angle * steer > 13 && hold.peak < 25);
+      assert.ok(c.steer * steer > 12 * DEG);
+      const counter = drive(c, 0, 0.29, { steer: -steer, gas: 1 });
       assert.ok(counter.lock > 0.81 * c.spec.lock);
-      const exit = drive(c, 0, 2.7, { gas: 1 });
-      assert.ok(Math.abs(exit.angle) < 3 && c.speed > 10);
+      assert.ok(c.steer * steer < -35 * DEG);
+      const lift = drive(c, 0, 0.16, { gas: 0 });
+      assert.ok(c.throttle < 0.1 && lift.low > 29 && lift.peak < 45);
+      const coast = drive(c, 0, 1.1, { gas: 0.4 });
+      assert.ok(coast.angle * steer > 4 && coast.peak < 43);
+      const exit = drive(c, 0, 2, { gas: 0 });
+      assert.ok(Math.abs(exit.angle) < 1 && c.speed > 10);
       assert.equal(c.swingLoad, 0);
       assert.equal(c.hang, 0);
       c.reset({ x: 0, z: 0, yaw: 0 });
@@ -60,20 +71,46 @@ test('Manual front wheels follow the slide, have usable opposite lock and come b
       assert.equal(c.spinDemand, 0);
     }
 });
-test('A brief pedal correction preserves a slide, a long lift still unwinds it', () => {
-  for (const m of [0, 1])
-    for (const l of [0, 3])
-      for (let model = 0; model < 3; model++) {
-        const c = launch(m, l, model);
-        const entry = drive(c, m, 2.1, { gas: 1, steer: 1 });
-        const lift = drive(c, m, 0.16, { gas: 0, steer: 1 });
-        assert.ok(c.throttle < 0.21);
-        const follow = drive(c, m, 1.1, { gas: 1, steer: 1 });
-        assert.ok(entry.angle - Math.min(lift.low, follow.low) < 9);
-        assert.ok(follow.angle > 23);
-        const coast = drive(c, m, 2, { gas: 0, steer: 0 });
-        assert.ok(Math.abs(coast.angle) < 3);
-      }
+test('Holding full lock and power with no catch can still spin a manual car', () => {
+  for (const steer of [-1, 1]) {
+    const c = launch(0);
+    let reversed = false;
+    for (let i = 0; i < Math.round(2.2 / STEP); i++) {
+      c.step({ steer, gas: 1 }, STEP, 0);
+      assert.ok(steer * c.steer > 0);
+      if (c.u < 0) reversed = true;
+    }
+    assert.ok(reversed);
+  }
+});
+test('Manual driver can meter drift angle with just the pedal after the same catch', () => {
+  for (const steer of [-1, 1]) {
+    const [lift, steady, full] = [0.38, 0.6, 1].map((gas) => {
+      const c = launch(0);
+      drive(c, 0, 0.73, { steer, gas: 1 });
+      drive(c, 0, 0.28, { steer: -steer, gas });
+      const arc = drive(c, 0, 1.16, { gas });
+      assert.ok(Math.abs(c.throttle - gas) < 0.001);
+      assert.ok(!c.paceBrake && !c.hang && !c.swingLoad);
+      return arc.angle * steer;
+    });
+    assert.ok(lift > 6 && lift < 20 && steady > lift + 10 && full > steady + 7 && full < 52);
+  }
+});
+test('A brief Sport pedal correction preserves a slide, a long lift still unwinds it', () => {
+  const m = 1;
+  for (const l of [0, 3])
+    for (let model = 0; model < 3; model++) {
+      const c = launch(m, l, model);
+      const entry = drive(c, m, 2.1, { gas: 1, steer: 1 });
+      const lift = drive(c, m, 0.16, { gas: 0, steer: 1 });
+      assert.ok(c.throttle < 0.21);
+      const follow = drive(c, m, 1.1, { gas: 1, steer: 1 });
+      assert.ok(entry.angle - Math.min(lift.low, follow.low) < 9);
+      assert.ok(follow.angle > 23);
+      const coast = drive(c, m, 2, { gas: 0, steer: 0 });
+      assert.ok(Math.abs(coast.angle) < 3);
+    }
 });
 test('Sport catches full-power direction changes without arresting the slide', () => {
   for (const l of [0, 3])
@@ -92,7 +129,8 @@ test('Analogue and digital response change how fast the driver reaches lock, pre
       const c = launch(mode);
       drive(c, mode, 0.11, { steer: 1, gas: 1, response, analog });
       const turn = c.turn;
-      const arc = drive(c, mode, 2.5, { steer: 1, gas: 1, response, analog });
+      // In manual mode use the first arc, before a catch is necessary.
+      const arc = drive(c, mode, mode === 0 ? 0.6 : 2.5, { steer: 1, gas: 1, response, analog });
       return { turn, angle: arc.angle };
     };
     const [soft, normal, fast] = [0, 1, 2].map((i) => press(i, false));
@@ -116,7 +154,7 @@ test('Analogue and digital response change how fast the driver reaches lock, pre
   saveProfile(p, store);
   assert.equal(readProfile(store).settings.response, 0);
 });
-test('Both unassisted pedal modes can finish all ice circuits with stock and tuned cars', () => {
+test('Sport and a manual driver that actively countersteers can finish each ice circuit stock and tuned', () => {
   for (const track of TRACKS)
     for (const mode of [0, 1])
       for (const level of [0, 3]) {
@@ -124,19 +162,32 @@ test('Both unassisted pedal modes can finish all ice circuits with stock and tun
         const run = new Run(track, cfg),
           driver = new Coach(track, 0, cfg);
         driver.car = run.car;
-        let spun = false;
+        let spun = false,
+          player = driver,
+          corrections = 0;
         for (let i = 0; i < 120 / STEP && !run.done; i++) {
           if (i % 6 === 0) {
             driver.near = run.near;
             driver.plan(1.02);
+            // The coach suggests a path curvature, not a physical rack input.
+            // A test driver samples once per 50 ms and explicitly counters
+            // both the slide and its rate. Never feed this back into gameplay.
+            if (mode === 0) {
+              const c = run.car;
+              const course = (c.ay * Math.cos(c.beta) + c.ax * Math.sin(c.beta)) / Math.max(4, c.speed);
+              const steer = clamp(driver.steer * 0.55 - 1.15 * c.beta - 0.43 * (c.r - course), -1, 1);
+              player = { steer, gas: driver.gas, brake: driver.brake, analog: true };
+              if (steer * c.beta < -0.05) corrections++;
+            }
           }
-          run.step(driver, mode);
+          run.step(player, mode);
           if (run.car.u < 0 || Math.abs(run.car.beta) > 78 * DEG) spun = true;
         }
         assert.ok(
           run.done && run.check === track.gates && !spun && run.driftTime > 6 && run.score > 0,
           track.name + ' ' + mode + ' ' + level
         );
+        if (mode === 0) assert.ok(corrections >= 20);
         assert.equal(run.car.paceBrake, 0);
       }
 });

@@ -1,4 +1,5 @@
 import { clamp } from './math.js';
+import { tuneValues } from './tuning.js';
 
 import { AXLES, BASE, dimensions } from './dimensions.js';
 
@@ -56,7 +57,6 @@ export const PARTS = [
     title: 'Резина',
     desc: 'Зацеп на льду',
     levels: ['Зимний шип', 'Ралли шип', 'Двойной шип', 'Лёд Спорт'],
-    costs: [450, 1100, 2000],
     icon: 'tire',
   },
   {
@@ -65,7 +65,6 @@ export const PARTS = [
     desc: 'Больше угол и быстрее руль',
     levels: [43, 49, 55, 61],
     unit: '°',
-    costs: [400, 850, 1650],
     icon: 'steer',
   },
   {
@@ -74,7 +73,6 @@ export const PARTS = [
     desc: 'Мощность и отклик на газ',
     levels: [0, 19, 43, 74],
     unit: ' л.с.',
-    costs: [650, 1300, 2400],
     icon: 'engine',
   },
   {
@@ -82,7 +80,6 @@ export const PARTS = [
     title: 'Подвеска',
     desc: 'Меньше крен на перекладках',
     levels: ['Спорт', 'Газомасло', 'Койловеры', 'Кольцо'],
-    costs: [350, 850, 1500],
     icon: 'spring',
   },
 ];
@@ -130,6 +127,7 @@ export function vehicleSpec(config) {
     shell = dimensions(cfg.model);
   return {
     ...car,
+    tune: tuneValues(config?.tune),
     bodyOffset: shell.center - AXLES[0] - BASE * (1 - car.front),
     bodyLength: shell.length,
     hp: car.hp + PARTS[2].levels[cfg.engine],

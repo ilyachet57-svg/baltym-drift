@@ -14,6 +14,9 @@ const labels = {
   gas: 'Газ',
   brake: 'Тормоз',
   hand: 'Ручник',
+  clutch: 'Сцепление',
+  up: 'Передача +',
+  down: 'Передача −',
   camera: 'Камера',
   wiper: 'Дворники',
   recover: 'На трассу',
@@ -133,7 +136,7 @@ export class Controller {
          `<label class="padOption"><span>${label}</span><input type="range" min="0" max="${max}" value="${s[id]}" data-stick="${id}"><b>${s[id]}%</b></label>`
      )
      .join('')}
-   <p class="helpText">В меню используй крестовину, A / × для выбора и B / ○ для возврата. Start запускает заезд. На трассе крестовина тоже управляет машиной.</p>
+   <p class="helpText">В меню используй крестовину, A / × для выбора и B / ○ для возврата. Start запускает заезд. В ручном режиме ↑ и ↓ переключают передачи. Назначения можно поменять.</p>
   `,
         'padWindow',
         'settings'
@@ -205,7 +208,7 @@ export class Controller {
     const inSettings = this.h.dialog() === 'controller';
     if (!inSettings) this.wait = null;
     if (!this.config.on) return;
-    const v = readGamepad(pad, this.config, this.now);
+    const v = readGamepad(pad, this.config, this.now, this.h.p.settings.manual);
     if (inSettings) {
       if (time - this.lastAt > 32) {
         for (const [k, bar] of this.meters || []) {
@@ -269,7 +272,10 @@ export class Controller {
             : v.wiper && !prev.wiper
               ? 'wiper'
               : '';
+    const shift = v.up && !prev.up ? 'gear-up' : v.down && !prev.down ? 'gear-down' : '';
     Object.assign(prev, {
+      up: v.up,
+      down: v.down,
       confirm,
       back,
       start,
@@ -281,8 +287,10 @@ export class Controller {
     });
     if (time < this.cooldown) return;
     if (this.h.controls.active) {
-      this.h.controls.applyPad(v.steer, v.gas, v.brake, v.hand);
-      if (pressed || Math.abs(v.steer) > 0.08 || v.brake + v.gas + v.hand > 0.08) this.display(true);
+      this.h.controls.applyPad(v.steer, v.gas, v.brake, v.hand, v.clutch);
+      if (shift) this.h.action(shift);
+      if (pressed || shift || v.clutch > 0.2 || Math.abs(v.steer) > 0.08 || v.brake + v.gas + v.hand > 0.08)
+        this.display(true);
       if (pressed) this.h.action(pressed);
     } else if (document.body.dataset.screen === 'replay') {
       if (escape) this.h.action('escape');

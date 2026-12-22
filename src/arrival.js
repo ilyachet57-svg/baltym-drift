@@ -30,7 +30,7 @@ const url = invite.code
   : location.origin +
     location.pathname +
     (frameTest ||
-    /^#(meet|rooms|graphics|controls|tilt|repair|convoy|night|ice|66|practice|salon|stats|cars|clips)$/.test(
+    /^#(meet|rooms|graphics|controls|setup|pedals|layout|tilt|repair|convoy|night|ice|66|practice|salon|stats|cars|clips)$/.test(
       location.hash
     )
       ? location.hash

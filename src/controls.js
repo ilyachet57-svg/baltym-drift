@@ -1,20 +1,96 @@
+import { freePosition, padSide, pedalAt, pedalRects, smoothPedal } from './pad-layout.js';
 import { clamp } from './math.js';
 import { icon } from './icons.js';
 import { TiltSteering, tiltMessages } from './tilt.js';
 
-export const driveControlMarkup = () => `
-  <div id="steer-pad" class="pad">
-    <button data-pad="left" aria-label="Влево">${icon('prev')}</button>
-    <button data-pad="right" aria-label="Вправо">${icon('next')}</button>
-    <div id="slider"><i></i>${icon('steer')}</div>
-  </div>
-  <button type="button" id="tiltZero" data-action="tilt-center" hidden>${icon('steer')}<span>Центр</span></button>
-  <div class="pedals">
-    <button class="handbrake" data-pad="hand" aria-label="Ручник">${icon('hand')}<span>РУЧНИК</span></button>
-    <button class="pedal stop" data-pad="brake" aria-label="Тормоз и задний ход"><i></i><span>ТОРМОЗ</span></button>
-    <button class="pedal gas" data-pad="gas" aria-label="Газ"><i></i><span>ГАЗ</span></button>
-  </div>
-`;
+export const driveControlMarkup = (editor = false) => {
+  const id = (name) => (editor ? '' : 'id="' + name + '"');
+  const key = (name) => 'data-piece="' + name + '" ' + (editor ? '' : 'data-pad="' + name + '"');
+  return `<div class="driverArea">
+   <div ${id('steer-pad')} class="pad">
+    <button ${key('left')} aria-label="Влево">${icon('prev')}</button>
+    <button ${key('right')} aria-label="Вправо">${icon('next')}</button>
+    <div ${id('slider')} class="slideSteer" data-piece="slider"><i></i>${icon('steer')}</div>
+   </div>
+   <button type="button" ${id('tiltZero')} data-piece="zero" ${editor ? '' : 'data-action="tilt-center"'} hidden>${icon('steer')}<span>Центр</span></button>
+   <div class="pedals">
+    <button class="handbrake" ${key('hand')} aria-label="Ручник">${icon('hand')}<span>РУЧНИК</span></button>
+    <button class="pedal stop" ${key('brake')} aria-label="Тормоз и задний ход"><i></i><span>ТОРМОЗ</span></button>
+    <button class="pedal gas" ${key('gas')} aria-label="Газ"><i></i><b class="gasPercent">0%</b><span>ГАЗ</span></button>
+    <button class="clutch" ${key('clutch')} aria-label="Сцепление"><i></i><span>СЦЕПЛ.</span></button>
+    <button class="changeGear" ${key('up')} aria-label="Повысить передачу"><b>+</b></button>
+    <button class="changeGear" ${key('down')} aria-label="Понизить передачу"><b>−</b></button>
+   </div>
+  </div>`;
+};
+
+export function positionDeck(el, settings, options = {}) {
+  const area = el.querySelector('.driverArea');
+  const w = area.clientWidth,
+    h = area.clientHeight;
+  if (!w || !h) return;
+  const side = padSide(innerWidth, innerHeight);
+  const wheel = area.querySelector('.pad');
+  const slider = options.analog ?? wheel.classList.contains('analog');
+  const zero = options.tilt ?? !area.querySelector('[data-piece=zero]').hidden;
+  const positions = pedalRects(settings, settings.layouts[side], w, h, side === 'wide', slider, zero);
+  const steer = slider ? [positions.slider] : [positions.left, positions.right];
+  const left = Math.min(...steer.map((r) => r.x)),
+    top = Math.min(...steer.map((r) => r.y));
+  const right = Math.max(...steer.map((r) => r.x + r.w)),
+    bottom = Math.max(...steer.map((r) => r.y + r.h));
+  const px = (v) => v.toFixed(2) + 'px';
+  function place(node, x, y, w, h) {
+    Object.assign(node.style, {
+      left: px(x),
+      top: px(y),
+      width: px(w),
+      height: px(h),
+      bottom: 'auto',
+      right: 'auto',
+    });
+  }
+  place(wheel, left, top, right - left, bottom - top);
+  wheel.classList.toggle('analog', slider);
+  for (const node of area.querySelectorAll('[data-piece]')) {
+    const key = node.dataset.piece,
+      r = positions[key];
+    node.hidden = !r;
+    if (!r) continue;
+    const steering = wheel.contains(node);
+    place(node, r.x - (steering ? left : 0), r.y - (steering ? top : 0), r.w, r.h);
+    node.style.setProperty('--unit', px(r.unit));
+  }
+  el.classList.toggle('linearGas', smoothPedal(settings));
+  if (!options.edit) {
+    const meter = document.querySelector('#hud .meter');
+    if (meter && document.body.classList.contains('hasTouch')) {
+      // Place the instruments clear of the car and all the driver's controls.
+      // Only run on layout changes, never during a steering or throttle drag.
+      const bounds = area.getBoundingClientRect();
+      const mw = meter.offsetWidth,
+        mh = meter.offsetHeight;
+      if (mw && mh) {
+        const tall = side === 'tall';
+        const mirrored = settings.layouts[side].preset === 2;
+        const center = tall ? w * (mirrored ? 0.767 : 0.233) : w * 0.5;
+        const target = {
+          x: clamp(center - mw / 2, 0, w - mw),
+          y: h - mh - (tall ? Math.max(12, h * 0.042) + positions.gas.unit * 2 : 3),
+          w: mw,
+          h: mh,
+        };
+        const spot = freePosition(target, Object.values(positions), w, h);
+        meter.style.left = px(bounds.left + spot.x + mw * 0.5);
+        meter.style.bottom = px(innerHeight - bounds.top - spot.y - mh);
+      }
+    }
+    area
+      .querySelector('[data-piece=brake]')
+      .setAttribute('aria-label', settings.manual ? 'Тормоз' : 'Тормоз и задний ход');
+  }
+  return { positions, side, w, h, area };
+}
 const driveKeys = [
   'KeyW',
   'KeyA',
@@ -27,6 +103,10 @@ const driveKeys = [
   'Space',
   'ShiftLeft',
   'ShiftRight',
+  'KeyX',
+  'KeyQ',
+  'KeyE',
+  ...Array.from({ length: 9 }, (_, i) => 'Digit' + (i + 1)),
 ];
 const choices = {
   KeyR: 'recover',
@@ -53,10 +133,10 @@ export class Controls {
     this.settings = settings;
     this.active = false;
     this.keys = new Set();
-    this.pad = { steer: 0, gas: 0, brake: 0, hand: 0 };
+    this.pad = { steer: 0, gas: 0, brake: 0, hand: 0, clutch: 0 };
     this.touches = new Map();
     this.nodes = {};
-    this.value = { steer: 0, gas: 0, brake: 0, hand: 0 };
+    this.value = { steer: 0, gas: 0, brake: 0, hand: 0, clutch: 0 };
     this.touchMode = touch;
     this.tilt = new TiltSteering(settings);
     this.tiltTurn = 0;
@@ -64,6 +144,7 @@ export class Controls {
     el.innerHTML = driveControlMarkup();
     this.left = el.querySelector('#steer-pad');
     this.zero = el.querySelector('#tiltZero');
+    this.percent = el.querySelector('.gasPercent');
     for (const node of el.querySelectorAll('[data-pad]')) this.nodes[node.dataset.pad] = node;
     this.render();
     el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -75,6 +156,7 @@ export class Controls {
       e.preventDefault();
       onTouch();
       el.setPointerCapture(e.pointerId);
+      if (start === 'up' || start === 'down') action('gear-' + start);
       this.touches.set(e.pointerId, {
         start,
         x: e.clientX,
@@ -83,7 +165,13 @@ export class Controls {
         time: e.timeStamp,
         // Resizing or changing orientation releases touches. Until then,
         // avoid recalculating layout inside every throttle / steering event.
-        area: (start === 'gas' ? this.nodes.hand : this.left).getBoundingClientRect(),
+        area: (this.nodes[start] || this.left).getBoundingClientRect(),
+        cross: (start === 'gas'
+          ? this.nodes.hand
+          : start === 'left'
+            ? this.nodes.right
+            : this.nodes.left
+        ).getBoundingClientRect(),
         travel:
           start === 'gas'
             ? Math.max(22, Math.min(innerHeight - e.clientY - 12, this.nodes.gas.offsetHeight * 0.49))
@@ -126,6 +214,10 @@ export class Controls {
       if (!this.active || !driveKeys.includes(e.code)) return;
       e.preventDefault();
       if (e.repeat) return;
+      if (e.code === 'KeyE' || e.code === 'KeyQ') {
+        if (this.settings.manual) action(e.code === 'KeyE' ? 'gear-up' : 'gear-down');
+        return;
+      }
       this.keys.add(e.code);
       onTouch();
       this.read();
@@ -135,11 +227,24 @@ export class Controls {
     });
     window.addEventListener('blur', () => this.reset());
     window.addEventListener('orientationchange', () => this.reset());
+    window.addEventListener('resize', () => {
+      if (this.active) {
+        if (this.touches.size) {
+          this.touches.clear();
+          this.read();
+        }
+        this.relayout();
+      }
+    });
     document.addEventListener('visibilitychange', () => this.syncTilt());
   }
   render() {
     document.body.classList.toggle('hasTouch', this.touchMode);
     this.syncTilt();
+  }
+  relayout() {
+    this.el.classList.toggle('linearGas', smoothPedal(this.settings));
+    if (this.active) positionDeck(this.el, this.settings);
   }
   setupTilt(editing) {
     this.editing = editing;
@@ -171,6 +276,7 @@ export class Controls {
           : 'Включить наклон';
     this.zero.querySelector('span').textContent = text;
     this.zero.disabled = status === 'asking';
+    this.relayout();
     if (this.gauge) {
       document.getElementById('tiltStatus').textContent = tiltMessages[status];
       const b = document.getElementById('tiltCenter');
@@ -204,66 +310,94 @@ export class Controls {
   reset() {
     this.keys.clear();
     this.touches.clear();
-    Object.assign(this.pad, { steer: 0, gas: 0, brake: 0, hand: 0 });
+    Object.assign(this.pad, { steer: 0, gas: 0, brake: 0, hand: 0, clutch: 0 });
     this.read();
   }
-  applyPad(steer = 0, gas = 0, brake = 0, hand = 0) {
+  applyPad(steer = 0, gas = 0, brake = 0, hand = 0, clutch = 0) {
     if (!this.active) return;
     const p = this.pad;
-    if (p.steer === steer && p.gas === gas && p.brake === brake && p.hand === hand) return;
+    if (p.steer === steer && p.gas === gas && p.brake === brake && p.hand === hand && p.clutch === clutch)
+      return;
     p.steer = steer;
     p.gas = gas;
     p.brake = brake;
     p.hand = hand;
+    p.clutch = clutch;
     this.read();
   }
   read() {
     const key = (...codes) => (codes.some((k) => this.keys.has(k)) ? 1 : 0);
     // Overlapping key presses are common in quick transitions. Use the
     // newest held direction, restoring the original on key-up.
-    let direction = 0;
+    let direction = 0,
+      part = 0;
     for (const code of this.keys) {
+      if (code.startsWith('Digit')) part = Number(code.slice(-1)) * 0.1;
       if (code === 'ArrowLeft' || code === 'KeyA') direction = -1;
       if (code === 'ArrowRight' || code === 'KeyD') direction = 1;
     }
     let steer = direction || this.pad.steer || (this.active ? this.tiltTurn : 0);
     let analog = !direction && (this.pad.steer !== 0 || this.tilt.status === 'ready');
 
-    let gas = key('ArrowUp', 'KeyW') || this.pad.gas,
+    let gas = part || key('ArrowUp', 'KeyW') || this.pad.gas,
+      clutch = key('KeyX') || this.pad.clutch,
+      up = 0,
+      down = 0,
       brake = key('ArrowDown', 'KeyS') || this.pad.brake,
       hand = key('Space', 'ShiftLeft', 'ShiftRight') || this.pad.hand;
-    for (const { start, x, y, origin, travel, area } of this.touches.values()) {
+    for (const { start, x, y, origin, travel, area, cross } of this.touches.values()) {
       if (['left', 'right', 'turn'].includes(start)) {
+        // In the gap between the two arrow buttons the rack is released,
+        // even while another finger keeps the pedal pressed.
         const t = clamp((x - area.left - area.width * 0.5) / (0.38 * area.width), -1, 1);
         analog = this.left.classList.contains('analog');
         // Keep the first millimetres continuous instead of jumping from 0
         // to 7% of the rack as the thumb crosses the centre of the slider.
         steer = analog
           ? Math.sign(t) * clamp((Math.abs(t) - 0.045) / 0.955)
-          : Math.abs(t) < 0.14
-            ? 0
-            : Math.sign(t);
+          : (start === 'left' ? -1 : 1) * (contains(cross, x, y) ? -1 : contains(area, x, y) ? 1 : 0);
       } else if (start === 'gas') {
         // Press anywhere for full power, then slide down from that point to
         // feather the pedal. Keep a small dead zone for natural thumb motion.
-        const fraction = clamp(1 - (y - origin - 7) / travel);
+        const smooth = smoothPedal(this.settings);
+        const fraction = smooth ? pedalAt(y, area.top, area.height) : clamp(1 - (y - origin - 7) / travel);
         gas = Math.max(gas, fraction);
-        if (contains(area, x, y)) hand = 1;
+        if (!smooth && contains(cross, x, y)) hand = 1;
       } else if (start === 'brake') brake = 1;
-      else hand = 1;
+      else if (start === 'clutch') clutch = 1;
+      else if (start === 'up') up = 1;
+      else if (start === 'down') down = 1;
+      else if (start === 'hand') hand = 1;
     }
+    if (!this.settings.clutch) clutch = 0;
     const was = this.value;
     if (was.steer !== steer || !this.styled) this.left.style.setProperty('--turn', steer);
-    if (was.gas !== gas || !this.styled)
+    if (was.gas !== gas || !this.styled) {
       this.nodes.gas.style.setProperty('--pedal', (100 * gas).toFixed(1) + '%');
+      this.percent.textContent = Math.round(100 * gas) + '%';
+    }
     const lights =
       this.styled &&
       was.steer < 0 === steer < 0 &&
       was.steer > 0 === steer > 0 &&
       !!was.gas === !!gas &&
       !!was.brake === !!brake &&
-      !!was.hand === !!hand;
-    Object.assign(this.value, { steer, gas, brake, hand, analog, response: this.settings.response });
+      !!was.hand === !!hand &&
+      !!was.clutch === !!clutch &&
+      was.up === up &&
+      was.down === down;
+    Object.assign(this.value, {
+      steer,
+      gas,
+      brake,
+      hand,
+      clutch,
+      up,
+      down,
+      manual: this.settings.manual,
+      analog,
+      response: this.settings.response,
+    });
     if (lights) return;
     this.styled = true;
     for (const [key, node] of Object.entries(this.nodes)) {

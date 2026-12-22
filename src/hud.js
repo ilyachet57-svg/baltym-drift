@@ -1,4 +1,5 @@
 import { icon, iconButton as btn } from './icons.js';
+import { smoothPedal } from './pad-layout.js';
 import { PLAZA_SIZE, areaName } from './plaza.js';
 import { MiniMap } from './map.js';
 import { bodyGap } from './tandem.js';
@@ -22,7 +23,7 @@ export class Hud {
   constructor(root) {
     this.root = root;
   }
-  start(run, assist) {
+  start(run, assist, settings = {}) {
     const t = run.track,
       online = run.mode === 'online',
       meet = t.arena && online;
@@ -64,9 +65,9 @@ export class Hud {
       ${meet ? '<div id="goLights" role="img" aria-label="Сигнал старта" hidden><i></i><i></i><i></i><i></i></div>' : ''}
       <div id="raceHint">
         <span id="prompt"></span>
-        <div class="keyGuide"><b>W A S D</b> управление <b>Пробел</b> ручник <b>C</b> камера</div>
+        <div class="keyGuide"><b>W A S D</b> управление <b>Пробел</b> ручник ${settings.manual ? '<b>Q / E</b> передачи' : '<b>C</b> камера'}${settings.clutch ? ' <b>X</b> сцепление' : ''}</div>
         <span class="padGuide">RT / R2 — газ · LT / L2 — тормоз · А / × — ручник</span>
-        <span class="touchGuide">${t.arena ? 'Проведи пальцем для обзора · газ для выезда' : 'Удерживай газ, чтобы начать'}</span>
+        <span class="touchGuide">${t.arena ? 'Проведи пальцем для обзора · газ для выезда' : smoothPedal(settings) ? 'Газ выше — больше тяги · середина — 50%' : 'Удерживай газ, чтобы начать'}</span>
       </div>
       <div id="rank"></div><div id="myCar" hidden aria-hidden="true"></div>
       <div id="countdown" hidden></div>`;
@@ -171,7 +172,7 @@ export class Hud {
     setText(el.total, number(run.total));
     el.total.classList.toggle('large', run.total >= 1000000);
     setText(el.kmh, Math.round(c.speed * 3.6));
-    setText(el.gear, c.parked ? 'P' : c.gear === -1 ? 'R' : c.gear);
+    setText(el.gear, c.parked && !c.manual ? 'P' : c.gear === -1 ? 'R' : c.gear === 0 ? 'N' : c.gear);
     el.rpm.style.transform = 'scaleX(' + clamp(c.rpm / 7400) + ')';
     setText(el.angle, (c.u < 0 ? 0 : Math.round(run.angle)) + '°');
     el.angle.classList.toggle('drifting', !!run.drifting);

@@ -35,7 +35,7 @@ export class World {
       alpha: false,
       powerPreference: 'high-performance',
     });
-    this.eyes = new DriverView(canvas);
+    this.eyes = new DriverView(canvas, opts);
     this.chase = new Chase();
     this.renderer.info.autoReset = false;
     this.quality = quality;

@@ -1,3 +1,4 @@
+import { drivingSettings } from './pad-layout.js';
 import { QUALITIES, videoSettings } from './graphics.js';
 import { CARS, STYLES, PARTS, cleanConfig, DEFAULT_CONFIG } from './specs.js';
 import { cleanDents, recordBody } from './damage.js';
@@ -5,6 +6,7 @@ import { countryCode } from './countries.js';
 import { padConfig } from './pad-input.js';
 import { courseRules } from './rules.js';
 import { clamp } from './math.js';
+import { mechanicalSetup, tuneValues } from './tuning.js';
 
 export function nickname(value) {
   return (
@@ -31,11 +33,14 @@ export const newProfile = () => ({
   mode: 'solo',
   lead: false,
   garage: CARS.map((car, model) => ({ ...DEFAULT_CONFIG, paint: car.color, number: car.number, model })),
+  tuning: CARS.map(() => tuneValues()),
+  savedSetups: CARS.map(() => null),
   owned: [],
   customLooks: {},
   records: {},
   laps: 0,
   settings: {
+    ...drivingSettings(),
     sound: true,
     pad: padConfig(),
     camera: 0,
@@ -77,6 +82,10 @@ export function readProfile(store) {
     };
     p.garage = p.garage.map((cfg, i) => cleanConfig({ ...cfg, ...data.garage?.[i], model: i }));
     for (const [idx] of CARS.entries()) {
+      p.tuning[idx] = tuneValues(data.tuning?.[idx]);
+      const saved = data.savedSetups?.[idx];
+      if (saved && typeof saved === 'object' && saved.tune)
+        p.savedSetups[idx] = mechanicalSetup(saved, saved.tune);
       const prev = data.customLooks?.[idx];
       if (prev && typeof prev === 'object') {
         const cfg = cleanConfig(prev);
@@ -87,6 +96,7 @@ export function readProfile(store) {
       ? data.owned.filter((v) => typeof v === 'string' && v.length < 16)
       : [];
     p.settings = {
+      ...drivingSettings(raw),
       sound: raw.sound !== false,
       pad: padConfig(raw.pad),
       camera: int(raw.camera, 3),
@@ -130,13 +140,11 @@ export function saveProfile(p, store) {
   }
 }
 export const current = (p) => p.garage[p.model];
-export function upgrade(p, key) {
-  const part = PARTS.find((x) => x.key === key),
-    cfg = current(p);
-  const cost = part?.costs[cfg[key]];
-  if (!Number.isFinite(cost) || p.credits < cost) return false;
-  p.credits -= cost;
-  cfg[key]++;
+export function upgrade(p, key, step = 1) {
+  const part = PARTS.find((x) => x.key === key);
+  if (!part || ![-1, 1].includes(step)) return false;
+  const cfg = current(p);
+  cfg[key] = (cfg[key] + step + part.levels.length) % part.levels.length;
   return true;
 }
 export function stylePrice(p, key, value) {

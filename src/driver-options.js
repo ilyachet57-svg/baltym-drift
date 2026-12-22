@@ -1,0 +1,393 @@
+import { icon, iconButton } from './icons.js';
+import { panel, tabs, action } from './menu.js';
+import { CARS, PARTS, vehicleSpec } from './specs.js';
+import { current } from './profile.js';
+import {
+  ADJUSTMENTS,
+  BUILDS,
+  matchesSetup,
+  applySetup,
+  personalSetup,
+  rememberSetup,
+  tuneLabel,
+} from './tuning.js';
+import {
+  padLayouts,
+  padSide,
+  smoothPedal,
+  READY_LAYOUTS,
+  PIECES,
+  collides,
+  encodeRect,
+  pedalAt,
+} from './pad-layout.js';
+import { driveControlMarkup, positionDeck } from './controls.js';
+import { clamp } from './math.js';
+
+const done = (id = 'close') => action(id, 'Готово', 'tick');
+const find = (sel) => document.querySelector('#overlay ' + sel);
+const group = (key, title, values, index) =>
+  `<section class="driverChoice"><b>${title}</b>${tabs(key, values, index)}</section>`;
+
+function pedals(s) {
+  const linear = smoothPedal(s);
+  const pedalHelp = linear
+    ? 'Веди палец вверх для разгона и вниз для сброса. Коснись середины для половины газа.'
+    : 'Нажатие даёт полный газ. Сдвинь палец вниз, чтобы приотпустить педаль.';
+  return panel(
+    'Педали и КПП',
+    `
+ <div class="pedalGrid">
+   <div class="driverChoices">
+    ${group('gas-mode', 'Педаль газа', ['Кнопка', 'Плавный'], +linear)}
+    ${group('gear-mode', 'Коробка передач', ['Авто', 'Вручную'], +s.manual)}
+    ${group('clutch-mode', 'Сцепление', ['Авто', 'Педаль'], +s.clutch)}
+    ${s.manual && s.clutch ? `<button data-action="strict-clutch" class="strictOption" aria-pressed="${s.strictClutch}"><i>${icon('tick')}</i>Требовать выжим при смене</button>` : ''}
+   </div>
+   <div class="pedalAdvice">
+    <div class="tryGas">
+     <button type="button" class="testPedal" aria-label="Проверить педаль газа"><i></i><b>0%</b><span>ГАЗ</span></button>
+     <div><b>Попробуй здесь</b><p>${pedalHelp}</p></div>
+    </div>
+    <p>${s.manual ? '«−» и «+» переключают R, N и 1–5. Заднюю включай после остановки.' : 'Тормози до остановки и держи тормоз для заднего хода.'}${s.clutch ? ' Выжми сцепление, добавь газ и отпусти сцепление для срыва колёс.' : ''}</p>
+   </div>
+ </div>
+ <div class="driveFoot">
+   <button class="minorTool" data-action="layout">${icon('edit')}Раскладка</button>
+   <small class="keyNote">W · газ &nbsp; 1–9 · 10–90%${s.manual ? ' &nbsp; Q / E · КПП' : ''}${s.clutch ? ' &nbsp; X · сцепление' : ''}</small>
+   ${done()}
+ </div>`,
+    'pedalPage'
+  );
+}
+
+function tryPedal(settings) {
+  const b = find('.testPedal');
+  let touch, origin, rect;
+  const show = (v) => {
+    const label = Math.round(v * 100) + '%';
+    b.style.setProperty('--pedal', label);
+    b.querySelector('b').textContent = label;
+  };
+  function point(e) {
+    if (touch !== e.pointerId) return;
+    const shift = clamp(1 - (e.clientY - origin - 7) / Math.max(22, rect.height * 0.49));
+    show(smoothPedal(settings) ? pedalAt(e.clientY, rect.top, rect.height) : shift);
+  }
+  b.onpointerdown = (e) => {
+    if (touch != null) return;
+    e.preventDefault();
+    touch = e.pointerId;
+    b.setPointerCapture(touch);
+    origin = e.clientY;
+    rect = b.getBoundingClientRect();
+    point(e);
+  };
+  b.onpointermove = point;
+  b.onpointerup =
+    b.onpointercancel =
+    b.onlostpointercapture =
+      (e) => {
+        if (touch === e.pointerId) {
+          touch = null;
+          show(0);
+        }
+      };
+}
+
+function presetID(p) {
+  const active = personalSetup(p);
+  return matchesSetup(active, p.savedSetups[p.model])
+    ? BUILDS.length
+    : BUILDS.findIndex((b) => matchesSetup(active, b));
+}
+
+function tuning(p, parts) {
+  const cfg = current(p),
+    spec = vehicleSpec(cfg),
+    setup = p.tuning[p.model],
+    favourite = p.savedSetups[p.model];
+  const active = presetID(p);
+  const selectors = [...BUILDS, { name: 'Мой' }]
+    .map(
+      ({ name }, i) =>
+        `<button class="${i === active ? 'active' : ''}" aria-pressed="${i === active}" data-action="build" data-value="${i}" ${i === 4 && !favourite ? 'disabled' : ''}>${name}</button>`
+    )
+    .join('');
+  const rows = parts
+    ? PARTS.map(({ title, key, levels, unit, icon: badge }, i) => {
+        const value = key === 'engine' ? spec.hp : levels[cfg[key]];
+        return `<section class="partOpt">
+      ${icon(badge)}<div><span>${title}</span><b>${value}${unit || ''}</b></div>
+      <button data-action="part-lower" data-value="${i}" aria-label="${title}, назад">${icon('prev')}</button>
+      <button data-action="part-higher" data-value="${i}" aria-label="${title}, дальше">${icon('next')}</button>
+    </section>`;
+      }).join('')
+    : ADJUSTMENTS.map((item, i) => {
+        const { label, key, low, high, step } = item,
+          value = setup[key];
+        return `<label class="setupParam"><span>${label}</span><output>${tuneLabel(item, value)}</output>
+    <input type="range" min="${low}" max="${high}" step="${step}" data-tune="${i}" value="${value}" aria-label="${label}" aria-valuetext="${tuneLabel(item, value)}"></label>`;
+      }).join('');
+  const note = parts
+    ? 'Все детали бесплатны. Они сохраняются для этой машины.'
+    : 'Двигай ползунки. «Запомнить» сохранит настройки и детали в слоте «Мой».';
+  return panel(
+    'ВАЗ-' + CARS[p.model].id,
+    `
+ <div class="carBuildLine"><span>${spec.hp} л.с.</span><span>${spec.lock}°</span><strong>Бесплатно</strong></div>
+ <div class="tabs carPresets">${selectors}</div>
+ <div class="adjustmentGrid ${parts ? 'detailGrid' : ''}">${rows}</div>
+ <p class="tuneHint" role="status">${note}</p>
+ <div class="driveFoot">
+   <button class="minorTool" data-action="part-tab">${icon(parts ? 'tune' : 'engine')}${parts ? 'Настройки' : 'Детали'}</button>
+   <button class="minorTool" data-action="remember-setup">${icon('star')}Запомнить</button>
+   ${done()}
+ </div>`,
+    'tunePage'
+  );
+}
+
+function layoutView(s) {
+  const side = padSide(innerWidth, innerHeight);
+  return `<section class="layoutTool" role="dialog" aria-modal="true" aria-label="Раскладка">
+   <div class="layoutBar">
+    ${iconButton('close', 'cancel-layout', 'Отменить изменения')}
+    <h2>Раскладка</h2>
+    ${tabs('layout-preset', READY_LAYOUTS, s.layouts[side].preset)}
+    ${done('save-layout')}
+   </div>
+   <div class="layoutSub">
+     <span id="pieceLabel">Газ</span>
+     <button data-action="piece-minus" aria-label="Уменьшить">−</button>
+     <output id="pieceScale">100%</output>
+     <button data-action="piece-plus" aria-label="Увеличить">+</button>
+     <button data-action="layout-reset">${icon('reset')} Сбросить</button>
+     <small id="pieceHint" role="status">Перетащи кнопки на удобные места</small>
+   </div>
+   <div class="padPreview">${driveControlMarkup(true)}</div>
+ </section>`;
+}
+
+class Editor {
+  constructor(settings) {
+    this.settings = { ...settings, layouts: padLayouts(settings.layouts) };
+    this.key = 'gas';
+  }
+  attach() {
+    const root = (this.root = find('.padPreview'));
+    this.label = find('#pieceLabel');
+    this.scale = find('#pieceScale');
+    this.hint = find('#pieceHint');
+    this.refresh();
+    root.addEventListener('contextmenu', (e) => e.preventDefault());
+    root.onpointerdown = (event) => {
+      const node = event.target.closest('[data-piece]');
+      if (!node || event.button !== 0 || this.drag) return;
+      event.preventDefault();
+      this.select(node.dataset.piece);
+      root.setPointerCapture(event.pointerId);
+      this.drag = {
+        node,
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        r: this.map.positions[this.key],
+      };
+      node.classList.add('lifting');
+    };
+    root.onpointermove = (e) => {
+      const d = this.drag;
+      if (!d || d.id !== e.pointerId) return;
+      const { w, h } = this.map;
+      const x = clamp(d.r.x + e.clientX - d.x, 0, w - d.r.w);
+      const y = clamp(d.r.y + e.clientY - d.y, 0, h - d.r.h);
+      d.moved = { ...d.r, x, y };
+      d.node.style.transform = 'translate(' + (x - d.r.x) + 'px,' + (y - d.r.y) + 'px)';
+      d.bad = this.overlaps(d.moved);
+      d.node.classList.toggle('badSpot', d.bad);
+    };
+    root.onpointerup =
+      root.onpointercancel =
+      root.onlostpointercapture =
+        (e) => {
+          const d = this.drag;
+          if (!d || d.id !== e.pointerId) return;
+          if (e.type === 'pointerup' && d.moved && !d.bad) this.write(d.moved);
+          this.refresh();
+          if (d.bad) this.hint.textContent = 'Выбери свободное место';
+        };
+    root.onkeydown = (e) => {
+      const node = e.target.closest('[data-piece]');
+      const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code];
+      if (!node || !step) return;
+      e.preventDefault();
+      this.select(node.dataset.piece);
+      const { positions, w, h } = this.map,
+        r = positions[this.key];
+      const move = { ...r, x: clamp(r.x + 5 * step[0], 0, w - r.w), y: clamp(r.y + 5 * step[1], 0, h - r.h) };
+      if (!this.overlaps(move)) {
+        this.write(move);
+        this.refresh();
+      }
+    };
+  }
+  get layout() {
+    return this.settings.layouts[this.map.side];
+  }
+  write(r) {
+    this.layout.buttons[this.key] = encodeRect(r, this.map.w, this.map.h);
+  }
+  overlaps(r) {
+    return Object.entries(this.map.positions).some(([k, p]) => k !== this.key && collides(r, p));
+  }
+  select(key) {
+    const { positions } = this.map;
+    this.key = positions[key] ? key : 'gas';
+    this.root.querySelector('.selectedPiece')?.classList.remove('selectedPiece');
+    this.root.querySelector('[data-piece="' + this.key + '"]').classList.add('selectedPiece');
+    this.label.textContent = PIECES[this.key];
+    const percent = Math.round(100 * positions[this.key].scale);
+    this.scale.textContent = percent + '%';
+    find('[data-action=piece-minus]').disabled = percent <= 75;
+    find('[data-action=piece-plus]').disabled = percent >= 135;
+    this.hint.textContent = 'Перетащи кнопки на удобные места';
+  }
+  refresh() {
+    if (this.drag) {
+      this.drag.node.style.transform = '';
+      this.drag.node.classList.remove('lifting', 'badSpot');
+      this.drag = null;
+    }
+    this.root.querySelector('.gasPercent').textContent = '45%';
+    this.map = positionDeck(this.root, this.settings, {
+      analog: this.settings.controls !== 'keys',
+      tilt: this.settings.controls === 'tilt',
+      edit: true,
+    });
+    if (!this.map) return;
+    for (const node of find('.layoutBar').querySelectorAll('[data-action=layout-preset]')) {
+      const yes = this.layout.preset === +node.dataset.value;
+      node.classList.toggle('active', yes);
+      node.setAttribute('aria-pressed', String(yes));
+    }
+    this.select(this.key);
+  }
+  action(id, n) {
+    if (!this.map || this.drag) return;
+    if (id === 'layout-preset' || id === 'layout-reset') {
+      if (id === 'layout-preset' && READY_LAYOUTS[n]) this.layout.preset = n;
+      this.layout.buttons = {};
+    } else if (id === 'piece-minus' || id === 'piece-plus') {
+      const { w, h, positions } = this.map,
+        old = positions[this.key];
+      const scale = clamp(Math.round(old.scale * 100) + (id === 'piece-plus' ? 5 : -5), 75, 135) * 0.01;
+      const bw = clamp((old.w * scale) / old.scale, 42, w),
+        bh = clamp((old.h * scale) / old.scale, 42, h);
+      const cx = clamp(old.x + (old.w - bw) * 0.5, 0, w - bw),
+        cy = clamp(old.y + (old.h - bh) * 0.5, 0, h - bh);
+      this.write({ x: cx, y: cy, w: bw, h: bh, scale });
+    } else return;
+    this.refresh();
+  }
+}
+
+export class DriverOptions {
+  constructor(h) {
+    this.h = h;
+    window.addEventListener('resize', () => {
+      if (this.h.popup() === 'layout') this.editor?.refresh();
+    });
+  }
+  show(id) {
+    const { p, open } = this.h;
+    if (id === 'layout') {
+      this.editor = new Editor(p.settings);
+      open('layout', layoutView(this.editor.settings));
+      this.editor.attach();
+    } else if (id === 'pedals') {
+      open('pedals', pedals(p.settings));
+      tryPedal(p.settings);
+    } else {
+      open('setup', tuning(p, this.parts));
+      for (const input of find('.tunePage').querySelectorAll('[data-tune]')) {
+        const item = ADJUSTMENTS[input.dataset.tune];
+        const hint = () => {
+          find('.tuneHint').textContent = item.note;
+        };
+        input.onpointerdown = input.onfocus = hint;
+        input.oninput = () => {
+          const value = +input.value;
+          p.tuning[p.model][item.key] = value;
+          input.previousElementSibling.textContent = tuneLabel(item, value);
+          input.setAttribute('aria-valuetext', tuneLabel(item, value));
+          const active = presetID(p);
+          for (const el of find('.carPresets').children) {
+            el.classList.toggle('active', +el.dataset.value === active);
+            el.setAttribute('aria-pressed', String(+el.dataset.value === active));
+          }
+          hint();
+          this.h.save();
+        };
+      }
+    }
+  }
+  close(id) {
+    if (location.hash === '#' + id) history.replaceState(null, '', location.pathname + location.search);
+    if (id === 'setup') this.h.retune();
+    if (id === 'layout') {
+      this.editor = null;
+      if (this.fromPedals) return this.show('pedals');
+    }
+    this.h.back(this.fromSettings);
+  }
+  action(id, n) {
+    const { p, save, popup, controls } = this.h,
+      current = popup(),
+      s = p.settings;
+    if (['pedals', 'setup', 'layout'].includes(id)) {
+      if (current !== 'pedals') this.fromSettings = current === 'settings';
+      this.fromPedals = current === 'pedals';
+      this.parts = false;
+      this.show(id);
+      return true;
+    }
+    if (!['pedals', 'setup', 'layout'].includes(current)) return false;
+    if (id === 'close' || id === 'escape' || id === 'cancel-layout' || id === 'save-layout') {
+      if (current === 'layout' && id === 'save-layout') {
+        s.layouts = padLayouts(this.editor.settings.layouts);
+        save();
+        controls.render();
+      }
+      this.close(current);
+      return true;
+    }
+    if (current === 'layout') {
+      this.editor.action(id, n);
+      return true;
+    }
+    if (current === 'pedals') {
+      if (id === 'gas-mode') s.gasMode = n ? 'smooth' : 'button';
+      else if (id === 'clutch-mode') s.clutch = !!n;
+      else if (id === 'gear-mode') s.manual = !!n;
+      else if (id === 'strict-clutch') s.strictClutch = !s.strictClutch;
+      else return true;
+      controls.render();
+    } else {
+      if (id === 'build') {
+        applySetup(p, n === 4 ? p.savedSetups[p.model] : BUILDS[n]);
+      } else if (id === 'part-tab') this.parts = !this.parts;
+      else if (id === 'remember-setup') rememberSetup(p);
+      else if ((id === 'part-higher' || id === 'part-lower') && PARTS[n]) {
+        const cfg = p.garage[p.model],
+          key = PARTS[n].key;
+        cfg[key] = (cfg[key] + (id === 'part-higher' ? 1 : 3)) % 4;
+      } else return true;
+    }
+    save();
+    this.show(current);
+    if (id === 'remember-setup')
+      find('.tuneHint').textContent = 'Настройки и детали сохранены в «Мой» для этой машины.';
+    return true;
+  }
+}

@@ -8,6 +8,8 @@ import './pilot.css';
 import './repairs.css';
 import './graphics.css';
 import './tilt.css';
+import './driver.css';
+import { DriverOptions } from './driver-options.js';
 import { QUALITIES, SIZES, DETAIL, usePreset } from './graphics.js';
 import { recordBody, repair } from './damage.js';
 import { Showroom, galleryHash } from './showroom.js';
@@ -94,6 +96,28 @@ const controller = new Controller({
   save,
   toast,
 });
+const localConfig = () => ({ ...current(p), tune: p.tuning[p.model] });
+const driverOptions = new DriverOptions({
+  p,
+  controls,
+  save,
+  popup: () => popup,
+  open: openDialog,
+  retune() {
+    if (screen === 'pause' && run && !run.practice66) {
+      run.car.configure(localConfig());
+      world.setCar(current(p));
+      worldDirty = true;
+    }
+  },
+  back(settings) {
+    if (settings) return dialog('settings');
+    if (screen === 'pause') return dialog('pause');
+    openDialog('', '');
+    if (screen === 'garage') refreshGarage();
+    else drawSetup();
+  },
+});
 const network = new Multiplayer({
   p,
   overlay,
@@ -172,6 +196,7 @@ function openDialog(kind, html) {
   }
   popup = kind;
   document.body.classList.toggle('newPilot', kind === 'welcome');
+  document.body.classList.toggle('editingPad', kind === 'layout');
   ui.inert = !!kind;
   hud.root.inert = !!kind;
   pad.inert = !!kind;
@@ -343,6 +368,8 @@ function startLinkedSession() {
   if (galleryHash(location.hash)) return inspect(location.hash);
   if (screen !== 'home' && screen !== 'garage') return;
   if (location.hash === '#66') return preview66();
+  if (['#setup', '#pedals', '#layout'].includes(location.hash))
+    return driverOptions.action(location.hash.slice(1));
   if (location.hash === '#graphics') return dialog('graphics');
   if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
   if (location.hash === '#repair') return openRepairs();
@@ -373,9 +400,10 @@ function start(
     run =
       mode === 'practice'
         ? new Lesson(track, current(p))
-        : new Run(track, current(p), slot, mode, course.lead, course.lapLimit);
+        : new Run(track, localConfig(), slot, mode, course.lead, course.lapLimit);
   run.car.noDamage = mode === 'practice' || !!run.practice66;
   run.model = p.model;
+  run.car.manual = p.settings.manual;
   if (!run.car.noDamage) run.car.dents = p.dents[p.model];
   if (track.arena && mode === 'online') network.place(run);
   const handover = run.practice66 && (replays.isDemo ? replays.playing : demo66());
@@ -416,7 +444,8 @@ function start(
   }
   if (mode === 'online') network.prepare();
   if (track.arena) world.parking.reset();
-  hud.start(run, p.settings.assist);
+  hud.start(run, p.settings.assist, p.settings);
+  controls.relayout();
   poses = new PoseSmoother();
   if (!run.practice66) replays.begin(world, run);
   recorder.begin(run, !run.practice66);
@@ -525,6 +554,19 @@ function dispatch(id, value) {
   if (id === 'mic' && (!network.active || !network.ready)) return;
   const n = Number(value);
   if (screen === 'inspect') return leaveShowroom(world.inspection.act(id, n));
+  if (id === 'gear-up' || id === 'gear-down') {
+    if (screen !== 'drive' || popup || !run || !p.settings.manual) return;
+    const strict = p.settings.clutch && p.settings.strictClutch;
+    const status = run.car.changeGear(id === 'gear-up' ? 1 : -1, strict, controls.value.clutch);
+    if (status === 'ok') {
+      vibrate(12);
+      run.car.manual = true;
+    } else if (status === 'clutch') toast('Выжми сцепление');
+    else if (status === 'rpm') toast('Слишком высокие обороты');
+    else if (status === 'stop') toast('Сначала остановись');
+    return;
+  }
+  if (driverOptions.action(id, n)) return;
   if (id === 'inspect') return inspect();
   if (id === 'tilt-center') {
     if (p.settings.controls === 'tilt' && (popup === 'settings' || (screen === 'drive' && !popup))) {
@@ -709,13 +751,12 @@ function dispatch(id, value) {
     refreshGarage();
     return;
   }
-  if (id === 'upgrade') {
-    if (upgrade(p, value)) {
+  if (id === 'upgrade' || id === 'downgrade') {
+    if (upgrade(p, value, id === 'upgrade' ? 1 : -1)) {
       save();
       sound.ping(510, 2);
-      toast('Улучшение установлено');
       refreshGarage();
-    } else toast('Не хватает кредитов. Заверши ещё круг');
+    }
     return;
   }
   if (id === 'style-next' || id === 'style-previous') return chooseStyle(value, id === 'style-next' ? 1 : -1);
@@ -1004,7 +1045,9 @@ function tick(dt, now) {
       for (const other of others) advancePose(other, STEP);
     }
     const stop = online && run.track.arena && (popup || music.shown || document.hidden);
-    const inputs = stop ? { gas: 0, brake: run.car.speed > 1.35 ? 1 : 0, hand: 1, steer: 0 } : controls.value;
+    const inputs = stop
+      ? { gas: 0, brake: run.car.speed > 1.35 ? 1 : 0, hand: 1, steer: 0, manual: p.settings.manual }
+      : controls.value;
     run.convoy?.step(run.car, inputs);
     run.step(inputs, p.settings.assist, others);
     if (run.track.arena && run.view === 7 && (!run.car.parked || inputs.gas || inputs.brake)) {

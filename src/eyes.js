@@ -6,7 +6,7 @@ import { lookSlip } from './chase.js';
 // The eye rides the sprung shell. The neck follows lateral load more slowly
 // than the chassis, and keeps part of the horizon stable in a transition.
 export class DriverView {
-  constructor(canvas) {
+  constructor(canvas, options = {}) {
     this.lookX = 0;
     this.lookY = 0;
     this.left = this.right = false;
@@ -28,12 +28,12 @@ export class DriverView {
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)
       )
         return;
-      if (e.code === 'KeyQ') this.left = true;
-      if (e.code === 'KeyE') this.right = true;
+      if (e.code === 'BracketLeft' || (!options.manual && e.code === 'KeyQ')) this.left = true;
+      if (e.code === 'BracketRight' || (!options.manual && e.code === 'KeyE')) this.right = true;
     });
     window.addEventListener('keyup', (e) => {
-      if (e.code === 'KeyQ') this.left = false;
-      if (e.code === 'KeyE') this.right = false;
+      if (e.code === 'BracketLeft' || e.code === 'KeyQ') this.left = false;
+      if (e.code === 'BracketRight' || e.code === 'KeyE') this.right = false;
     });
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.active || drag || e.button !== 0) return;

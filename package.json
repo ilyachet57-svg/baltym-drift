@@ -29,6 +29,7 @@
     "test:meet:public": "node scripts/meeting-public.mjs",
     "test:meet": "node scripts/meeting.mjs",
     "test:steering": "node scripts/steering.mjs",
+    "test:driver": "node scripts/driver-options.mjs",
     "test:room-relay": "node scripts/test-room-relay.mjs",
     "test:drift-online": "node scripts/drift-online.mjs",
     "test:rooms": "node scripts/rooms.mjs",

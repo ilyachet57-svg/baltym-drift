@@ -3,10 +3,9 @@ import { returning } from './returning.mjs';
 import { chromium, webkit } from '@playwright/test';
 import { preview } from 'vite';
 import assert from 'node:assert/strict';
-const server = process.argv[2]
-  ? null
-  : await preview({ preview: { port: 4175, host: '127.0.0.1', open: false } });
-const url = process.argv[2] || server.resolvedUrls.local[0];
+const remote = process.argv.slice(2).find((v) => /^https?:/.test(v));
+const server = remote ? null : await preview({ preview: { port: 4175, host: '127.0.0.1', open: false } });
+const url = remote || server.resolvedUrls.local[0];
 
 async function mobile(engine) {
   const chrome = engine === chromium;
@@ -63,8 +62,12 @@ async function mobile(engine) {
       await context.setOffline(true);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await home();
-      assert.match(await page.locator('.mainTop').textContent(), /200/);
-      console.log('Offline cold reload, saved purchase and settings OK ·', size, 'files');
+      assert.match(await page.locator('.mainTop').textContent(), /650/);
+      assert.equal(
+        await page.evaluate(() => JSON.parse(localStorage.getItem('baltym-drift-v1')).garage[0].tires),
+        1
+      );
+      console.log('Offline cold reload, free tyre choice and saved settings OK ·', size, 'files');
     }
     await tap('tracks');
     await page.locator('[data-action=mode][data-value="1"]').tap();
@@ -215,8 +218,8 @@ async function mobile(engine) {
 }
 
 try {
-  await mobile(chromium);
-  await mobile(webkit);
+  if (!process.argv.includes('--webkit')) await mobile(chromium);
+  if (!process.argv.includes('--chromium')) await mobile(webkit);
 } finally {
   await server?.close();
 }

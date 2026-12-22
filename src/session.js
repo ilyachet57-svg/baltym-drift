@@ -193,6 +193,7 @@ export class Run {
       if (input.gas > 0.02 || input.brake > 0.02 || c.speed > 0.21 || Math.abs(c.r) > 0.13) c.parked = false;
       else if (c.speed < 0.15 && Math.abs(c.r) < 0.08) c.parked = true;
     }
+    if (assist !== 2) c.paceBrake = 0;
     const actual =
       assist === 2
         ? moderate(
