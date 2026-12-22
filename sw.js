@@ -1,8 +1,8 @@
 // Built by scripts/release.mjs. Only cache files that ship with this game,
 // and keep other GitHub Pages projects on the same origin untouched.
 const prefix = 'baltym-drift:' + self.registration.scope + ':';
-const version = prefix + "9e4dd1552fb7d6";
-const files = ["assets/bundler-BgeIjRUe.js","assets/coachwork-C4llhdIx.bin","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-C9r0m0qb.js","assets/index-CW8Um40r.css","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/three-8xB4Fd5P.js","assets/world-Bn9_faVw.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
+const version = prefix + "f68822b31bf4dd";
+const files = ["assets/bundler-BgeIjRUe.js","assets/coachwork-C4llhdIx.bin","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-CLczZXkf.js","assets/index-CW8Um40r.css","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/three-8xB4Fd5P.js","assets/world-Ne5NOVKA.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
 const urls = new Set(files.map((path) => new URL(path, self.registration.scope).href));
 const index = new URL('index.html', self.registration.scope).href;
 
@@ -13,13 +13,28 @@ self.addEventListener('install', (event) => {
       // One transient response (even a secondary font) used to cancel the
       // entire install. Retry only that file and keep the old version active
       // until the new copy is complete.
+      const entry = files.filter((name) => /^assets\/(index|world)-[\w-]+\.(css|js)$/.test(name));
       const store = async (url) => {
-        const download = () => cache.add(new Request(url, { cache: 'reload' }));
+        const download = async (source) => {
+          const response = await fetch(source, { cache: 'reload' });
+          if (!response.ok) throw new Error('Incomplete game download');
+          if (url === index) {
+            // The CDN can still serve the previous HTML with status 200.
+            // Only activate a complete shell for this exact release.
+            const page = await response.clone().text();
+            if (!page.includes('</html>') || !entry.every((name) => page.includes(name)))
+              throw new Error('Game version changed during install');
+          }
+          await cache.put(url, response);
+        };
         try {
-          await download();
+          await download(url);
         } catch {
           await new Promise((resolve) => setTimeout(resolve, 500));
-          await download();
+          // A fresh request still goes into the canonical cache slot.
+          const retry = new URL(url);
+          retry.searchParams.set('refresh', '1');
+          await download(retry);
         }
       };
       try {
