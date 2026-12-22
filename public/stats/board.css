@@ -817,6 +817,54 @@ footer a {
     font-size: 11px;
   }
 }
+.otherBoard {
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #ffdc91;
+  border: 1px solid #ac803e70;
+  background: #47341b75;
+}
+.otherBoard.players {
+  color: var(--ice);
+  background: #102a40;
+  border-color: #65c7ff60;
+}
+@media (min-width: 756px) and (max-width: 885px), (max-width: 490px) {
+  #refresh span {
+    display: none;
+  }
+  #refresh {
+    width: 44px;
+    padding: 0;
+  }
+}
+@media (max-width: 755px) {
+  header {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .otherBoard {
+    grid-column: 2;
+    grid-row: 1/3;
+    min-height: 44px;
+  }
+  #refresh {
+    grid-column: 3;
+  }
+}
+@media (max-width: 370px) {
+  .otherBoard span {
+    display: none;
+  }
+  .otherBoard {
+    width: 42px;
+    padding: 0;
+  }
+  header {
+    column-gap: 5px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   #refresh[aria-busy='true'] svg {
     animation: none;

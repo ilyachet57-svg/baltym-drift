@@ -54,7 +54,7 @@ try {
         p !== 'salon.mp4' &&
         p !== 'meet.mp4' &&
         p !== 'drift60.mp4' &&
-        !/^stats\/(?:index\.html|board\.css|(?:board|metrics)\.js|app\.webmanifest|chart\.svg|icon-(?:180|192|512)\.png|russo-(?:latin|cyrillic)\.woff2)$/.test(
+        !/^stats\/(?:(?:index|cup)\.html|(?:board|cup)\.css|(?:board|metrics|cup|cup-info|ranking)\.js|app\.webmanifest|chart\.svg|icon-(?:180|192|512)\.png|russo-(?:latin|cyrillic)\.woff2)$/.test(
           p
         ) &&
         p !== 'models/index.html' &&

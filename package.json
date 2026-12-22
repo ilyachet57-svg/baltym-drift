@@ -8,6 +8,7 @@
     "dev": "vite --host 127.0.0.1 --port 5175",
     "build": "vite build && node scripts/release.mjs",
     "test": "node --test tests/*.test.js",
+    "test:cup:board": "node scripts/cup-board.mjs",
     "test:honors": "node scripts/honors.mjs",
     "test:cones": "node scripts/cones.mjs",
     "test:school": "node scripts/school.mjs",

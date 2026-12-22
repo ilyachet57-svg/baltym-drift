@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#09131e" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Статистика" />
+    <title>Зачёт Кубка · Балтым Дрифт</title>
+    <link rel="icon" href="./chart.svg" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <link rel="manifest" href="./app.webmanifest" />
+    <link rel="preconnect" href="https://baltym-drift-results.ilyachet57.chatgpt.site" crossorigin />
+    <link rel="stylesheet" href="./board.css" />
+    <link rel="stylesheet" href="./cup.css" />
+    <script type="module" src="./cup.js"></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+      <symbol id="refresh-icon" viewBox="0 0 24 24">
+        <path d="M20 5v6h-6M4 19v-6h6M4.6 8a8.3 8.3 0 0 1 14.6-1l.8 4M19.4 16a8.3 8.3 0 0 1-14.6 1L4 13" />
+      </symbol>
+      <symbol id="bars" viewBox="0 0 24 24"><path d="M4 20v-6m7.5 6V4M19 20V9" /></symbol>
+    </svg>
+    <header>
+      <div class="brand">
+        <img width="39" height="39" src="../mark.svg" alt="" /><span>Балтым <em>Дрифт</em></span>
+      </div>
+      <h1>Результаты</h1>
+      <div class="tools">
+        <span id="status" role="status">Запрашиваем данные…</span>
+        <a class="otherBoard players" href="./" aria-label="Общая статистика игроков"
+          ><svg aria-hidden="true"><use href="#bars" /></svg><span>Игроки</span></a
+        >
+        <button id="refresh" aria-label="Обновить зачёт Кубка">
+          <svg aria-hidden="true"><use href="#refresh-icon" /></svg><span>Обновить</span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <noscript>Для просмотра зачёта включи JavaScript.</noscript>
+      <section class="summary" aria-label="Сводка выбранного конфига">
+        <div class="lake">
+          <h2>Кубок Балтыма</h2>
+          <p id="routeTitle">Зачёт по конфигам</p>
+          <dl class="cupCounts" aria-label="Опубликованные проезды">
+            <div>
+              <dt>Пилотов</dt>
+              <dd id="pilots">—</dd>
+            </div>
+            <div>
+              <dt>Серий</dt>
+              <dd id="series">—</dd>
+            </div>
+            <div>
+              <dt>Попыток</dt>
+              <dd id="attempts">—</dd>
+            </div>
+          </dl>
+        </div>
+        <div id="courseList" role="group" aria-label="Конфиг"></div>
+      </section>
+      <section class="panel standings" aria-labelledby="heading">
+        <div class="head">
+          <h2 id="heading">Квалификация</h2>
+          <div id="filters" class="switch" role="group" aria-label="Режим">
+            <button data-mode="all" type="button">Все серии</button>
+            <button data-mode="cup" type="button">ТОП-4</button>
+            <button data-mode="live" type="button">С друзьями</button>
+          </div>
+        </div>
+        <div id="problem" role="alert" hidden>
+          <span>Нет свежих данных.</span><button type="button" id="retry">Повторить</button>
+        </div>
+        <div id="pilotList" aria-busy="true">
+          <p id="waiting" role="status">Загружаем зачёт…</p>
+          <div class="legend line" hidden>
+            <span>№</span><span>Пилот</span><span class="race">Серий</span><span>Q1</span><span>Q2</span
+            ><b>Балл</b><span></span>
+          </div>
+          <div id="rankings"></div>
+          <div id="empty" hidden>
+            <h3>Зачётных попыток пока нет</h3>
+            <p>Для зачёта набери от 32 баллов и закрой хотя бы одну зону на 25% за один проезд.</p>
+          </div>
+        </div>
+        <div id="paging" hidden>
+          <button type="button" id="back">Назад</button><span id="range"></span
+          ><button type="button" id="next">Дальше</button>
+        </div>
+        <div class="more">
+          <p id="hint" hidden>
+            Нажми на пилота, чтобы увидеть его машину, подиумы и награды. При равном лучшем балле решает
+            другая попытка в той же серии.
+          </p>
+          <a id="openCup" href="../#cup">На квалу ↗</a>
+        </div>
+      </section>
+      <details id="collection" class="panel">
+        <summary>Как получить награды Кубка</summary>
+        <div id="awards"></div>
+      </details>
+    </main>
+    <footer>
+      <span>В зачёте только опубликованные результаты. Время по Екатеринбургу.</span
+      ><a href="./">Статистика игроков</a>
+    </footer>
+  </body>
+</html>

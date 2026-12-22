@@ -2,6 +2,7 @@ import { readFile, writeFile, readdir, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
+import { kit } from '../stats/cup-info.js';
 
 const output = 'dist';
 const mark = await readFile('public/mark.svg');
@@ -18,6 +19,7 @@ for (const size of [180, 192, 512]) {
 
 // The independent statistics shortcut has no game entry point or offline game assets.
 const board = join(output, 'stats');
+await writeFile(join(board, 'cup-info.js'), 'export const kit = ' + JSON.stringify(kit) + ';\n');
 for (const size of [180, 192, 512]) {
   await sharp('public/stats/chart.svg', { density: 480 })
     .resize(size)
