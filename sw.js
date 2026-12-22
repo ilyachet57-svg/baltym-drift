@@ -1,13 +1,13 @@
 // Built by scripts/release.mjs. Only cache files that ship with this game,
 // and keep other GitHub Pages projects on the same origin untouched.
 const prefix = 'baltym-drift:' + self.registration.scope + ':';
-const version = prefix + "d4b40709f3373f";
-const files = ["assets/bundler-CyCwMtg6.js","assets/coachwork-DSZ_p074.bin","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-BupG75ES.js","assets/index-DvONdoqP.css","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/rolldown-runtime-BLXQ4ufn.js","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/service-C4DBhHJ2.js","assets/service-bay-DdKjg32d.bin","assets/three-8xB4Fd5P.js","assets/world-CG3Ky5gQ.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
+const version = prefix + "8a74a8e6fc7244";
+const files = ["assets/bundler-CyCwMtg6.js","assets/coachwork-at4IzDDx.bin","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-COwzAT2p.js","assets/index-ZIqW3NPe.css","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/rolldown-runtime-BLXQ4ufn.js","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/service-DSGOvh6b.js","assets/service-bay-C8p_0K9s.bin","assets/three-B6bvZCH6.js","assets/world-D0gyl9tY.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
 const urls = new Set(files.map((path) => new URL(path, self.registration.scope).href));
 const index = new URL('index.html', self.registration.scope).href;
 // Detailed under-bonnet geometry is requested only by the showroom.
-const kitBytes = Number(375652);
-const panelBytes = Number(202203);
+const kitBytes = Number(376263);
+const panelBytes = Number(204628);
 const onDemand = (url) => /\/assets\/service-bay-[\w-]+\.bin$/.test(url);
 
 self.addEventListener('install', (event) => {
