@@ -9,6 +9,8 @@ import './repairs.css';
 import './graphics.css';
 import './tilt.css';
 import './driver.css';
+import './connection-status.css';
+import { linkReadout } from './connection-status.js';
 import { DriverOptions } from './driver-options.js';
 import { QUALITIES, SIZES, DETAIL, usePreset } from './graphics.js';
 import { recordBody, repair } from './damage.js';
@@ -185,6 +187,7 @@ function changeScreen(next) {
   }
   worldDirty = true;
 }
+let stopReadout;
 function openDialog(kind, html) {
   if (kind !== 'clips' && gallery.shown) gallery.close();
   if (popup === 'directory' && kind !== 'directory') network.directory.stop();
@@ -201,7 +204,9 @@ function openDialog(kind, html) {
   hud.root.inert = !!kind;
   pad.inert = !!kind;
   if (screen === 'drive' && controls.active === !!kind) controls.enable(!kind);
+  stopReadout?.();
   overlay.innerHTML = html || '';
+  stopReadout = kind === 'exit' && network.ready ? linkReadout(overlay, network) : undefined;
   controls.setupTilt(kind === 'settings');
   if (network.ready && kind === 'result') {
     overlay.querySelector('header h2')?.insertAdjacentHTML('afterend', network.voice.markup(true));

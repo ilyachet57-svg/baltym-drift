@@ -1,5 +1,6 @@
 // Start the local room service on :8796 first. Isolated, private rooms only.
 // We record the other car's actual frame-to-frame motion, not just local FPS.
+import { mkdir } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { roomCode } from '../src/netcode.js';
@@ -7,6 +8,7 @@ import assert from 'node:assert/strict';
 const arg = (flag) => process.argv.includes('--' + flag);
 const count = arg('four') ? 4 : 2;
 const slow = arg('relay');
+const reconnect = arg('reconnect') || arg('silent');
 const direct = arg('direct');
 const meet = arg('meet');
 const server = await createServer({ server: { host: '127.0.0.1', port: 4216, open: false, hmr: false } });
@@ -147,7 +149,7 @@ try {
   const result = await Promise.all(
     pages.map((page, ix) =>
       page.evaluate(
-        async ({ ix, breakLink }) => {
+        async ({ ix, breakLink, recover, silent }) => {
           const { network: n, run: r, controls, world } = window.baltym;
           // Measure where the interpolated car is presented to the renderer. A
           // raw pose is quantized to 120 Hz, even when a frame ends mid-step.
@@ -169,11 +171,28 @@ try {
             drops = 0,
             steps = 0,
             maxSpeed = 0,
-            cut = false;
+            cut = false,
+            switched = false,
+            opened = 0;
+          const first = n.isHost ? [...n.connections.values()][0] : n.hostConn;
+          const link = first?.drive;
+          const originalGeneration = link?.generation;
           await new Promise((resolve) => {
             let start = performance.now();
             function frame(t) {
               const elapsed = t - start;
+              if (recover && !cut && elapsed > 3400) {
+                cut = true;
+                if (n.isHost && link?.channel) {
+                  // Emulate both an explicit SCTP shutdown and an unresponsive
+                  // mobile path whose channel still reports "open".
+                  if (silent) link.channel.onmessage = () => {};
+                  else link.channel.close();
+                }
+              }
+              if (recover && cut && !link?.active) switched = true;
+              if (recover && switched && link?.active && link.generation > originalGeneration && !opened)
+                opened = elapsed;
               if (breakLink && !cut && elapsed > 6100) {
                 cut = true;
                 if (n.isHost) for (const link of n.connections.values()) link.drive?.close();
@@ -247,9 +266,10 @@ try {
             before: q(before),
             after: q(after),
             touch: r.touches,
+            restoredMs: recover ? (opened ? Math.round(opened - 3400) : 0) : undefined,
           };
         },
-        { ix, breakLink: arg('cut') }
+        { ix, breakLink: arg('cut'), recover: reconnect, silent: arg('silent') }
       )
     )
   );
@@ -258,6 +278,11 @@ try {
   assert.deepEqual(errors, []);
   for (const row of result) {
     assert.equal(row.peers, count - 1);
+    if (reconnect)
+      assert.ok(
+        row.restoredMs > 0 && row.restoredMs < 6800,
+        'A dropped motion path should recover without a new room'
+      );
     assert.ok(row.events > (count - 1) * (slow ? 26 : arg('cut') ? 75 : 126));
     assert.ok(row.kmh > 27);
     assert.ok(row.drops < row.steps * (count - 1) * 0.025);
@@ -266,6 +291,37 @@ try {
   if (!slow && !arg('cut'))
     for (const row of await quick())
       for (const link of row.links) assert.ok(link.up && link.sent > 90 && link.got > 90);
+  if (arg('menu')) {
+    if (arg('shots')) await mkdir('qa', { recursive: true });
+    for (const [i, p] of pages.slice(0, 2).entries()) {
+      await p.keyboard.up('w');
+      await p.locator('#hud [data-action=exit]').click();
+      const card = p.locator('#overlay .motionStatus');
+      await card.waitFor();
+      const note = await card.innerText();
+      console.log('motion', i, note.replaceAll('\n', ' '));
+      assert.ok(note.includes(i === 0 ? 'Движение' : 'К ведущему'));
+      assert.ok(note.includes(slow || arg('cut') ? 'Через сервер' : 'Напрямую'));
+      if (arg('shots')) {
+        for (const [width, height] of [
+          [932, 347],
+          [390, 844],
+          [568, 320],
+        ]) {
+          await p.setViewportSize({ width, height });
+          await p.waitForTimeout(300);
+          await p.screenshot({
+            path: 'qa/signal-' + (meet ? 'meet' : 'race') + '-' + i + '-' + width + '.jpg',
+            quality: 92,
+            scale: 'css',
+          });
+        }
+      }
+      await p.locator('#overlay [data-action=continue-online]').first().click();
+      await card.waitFor({ state: 'detached' });
+    }
+    assert.deepEqual(errors, []);
+  }
 } catch (e) {
   console.log('state', JSON.stringify(await quick().catch(() => null)));
   for (const p of pages) console.log((await p.locator('body').innerText()).slice(-255));

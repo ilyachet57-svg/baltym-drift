@@ -120,7 +120,7 @@ function motion(previous, a, time) {
     Math.hypot(a[1] - p[1] - (p[4] + a[4]) * d * 0.5, a[2] - p[2] - (p[5] + a[5]) * d * 0.5) > 35
   )
     return;
-  return { ax, az, ar };
+  return { ax, az, ar, span: d };
 }
 
 // Integrate acceleration only for the reliable part of the prediction,
@@ -267,25 +267,39 @@ export class RemoteDriver {
       const vx = value(4),
         vz = value(5);
       const yawRate = this.done ? 0 : value(6, 1000);
-      const arc = roll ? 0.38 : 0.19;
+      const arc = roll ? 0.41 : 0.19;
       const drift = travel(f, arc);
       let x = value(1) + vx * f + ax * drift;
       let z = value(2) + vz * f + az * drift;
       // In a transition the body can cross zero yaw rate while the car
       // keeps moving on the same arc. Continue the arc, not a spin.
       const course = roll ? clamp((vx * az - vz * ax) / Math.max(25, vx * vx + vz * vz), -0.75, 0.75) : 0;
-      const fade = roll && f > 0.24 ? Math.exp((0.24 - f) / 0.21) : 1;
-      const turnTime = fade === 1 ? f : 0.24 + 0.21 * (1 - fade);
+      const fade = roll && f > 0.24 ? Math.exp((0.24 - f) / 0.14) : 1;
+      const turnTime = fade === 1 ? f : 0.24 + 0.14 * (1 - fade);
+      const turnLimit = roll ? 0.24 : 0.074;
       const angle = wrap(
         a[3] / 1000 +
           wrap((b[3] - a[3]) / 1000) * ratio +
           yawRate * turnTime +
-          ar * travel(turnTime, 0.074) +
+          ar * travel(turnTime, turnLimit) +
           course * (f - turnTime)
       );
       let forwardX = (vx + ax * Math.min(f, arc)) * (1 - tail);
       let forwardZ = (vz + az * Math.min(f, arc)) * (1 - tail);
-      const r = (course + (yawRate + ar * Math.min(f, 0.074) - course) * fade) * (1 - tail);
+      if (roll && change) {
+        // The measured acceleration belongs to the middle of the previous
+        // sample interval. On a long arc its direction turns with the path.
+        // Integrate the first-order rotation for the same bounded interval
+        // as the acceleration. A missing update can't keep bending the car.
+        const dur = Math.min(f, arc);
+        const delta = dur * (change.span + dur) * 0.5;
+        const path = dur * dur * (dur / 6 + change.span * 0.25) + delta * (f - dur);
+        x -= course * az * path;
+        z += course * ax * path;
+        forwardX -= course * az * delta * (1 - tail);
+        forwardZ += course * ax * delta * (1 - tail);
+      }
+      const r = (course + (yawRate + ar * Math.min(f, turnLimit) - course) * fade) * (1 - tail);
       if (roll && this.track) {
         const bank = border(this.track, s, x, z, angle, forwardX, forwardZ);
         if (bank) {
@@ -308,11 +322,11 @@ export class RemoteDriver {
         if (err > 3.24 || Math.abs(da) > 0.96) s.stale = s.holdVisible = true;
         // Steer the estimated velocity over several physics steps instead of
         // applying a whole position error on receipt of a late update.
-        const k = Math.min(7.5, 5.5 / Math.max(0.001, Math.sqrt(err)));
+        const k = Math.min(9.5, 5.5 / Math.max(0.001, Math.sqrt(err)));
         const ux = forwardX + dx * k - s.vx,
           uz = forwardZ + dz * k - s.vz;
-        const amount = Math.min(1 - Math.exp(-dt * 22), (dt * 56) / Math.max(0.001, Math.hypot(ux, uz)));
-        const omega = (clamp(r + da * 8.5, -2.35, 2.35) - s.r) * (1 - Math.exp(-dt * 20));
+        const amount = Math.min(1 - Math.exp(-dt * 19), (dt * 56) / Math.max(0.001, Math.hypot(ux, uz)));
+        const omega = (clamp(r + da * 11, -2.35, 2.35) - s.r) * (1 - Math.exp(-dt * 22));
         s.x = px + ux * amount * 0.5 * dt;
         s.z = pz + uz * amount * 0.5 * dt;
         s.yaw = wrap(pyaw + omega * 0.5 * dt);

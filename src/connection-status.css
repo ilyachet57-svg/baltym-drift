@@ -1,0 +1,82 @@
+.window .motionStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  grid-column: 1/-1;
+  font-size: clamp(11px, 1.65vw, 14px);
+  font-weight: 580;
+  color: #bed1e3;
+  font-variant-numeric: tabular-nums;
+}
+.motionStatus span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+}
+.motionStatus span:first-child::before {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: #ffb36b;
+  border-radius: 50%;
+}
+.motionStatus.allDirect span:first-child::before {
+  background: #83e5e3;
+}
+.window.short .motionStatus button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid #9ed5ea48;
+  border-radius: 9px;
+  color: #fff;
+  background: #26405a;
+  font-weight: 700;
+  font-size: 12px;
+}
+@media (max-width: 380px) {
+  .window .motionStatus {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+}
+@media (orientation: landscape) and (min-width: 510px) and (max-height: 520px) {
+  .window.short.networkMenu:not(.meetPause) {
+    display: grid;
+    width: min(716px, 100%);
+    gap: 8px 18px;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .window.short.networkMenu:not(.meetPause) :is(header, .helpText) {
+    grid-column: 1/-1;
+  }
+  .window.short.networkMenu > .motionStatus {
+    grid-column: auto;
+    padding: 6px 10px;
+    background: #08203796;
+    border-radius: 10px;
+    min-height: 40px;
+    font-size: clamp(11px, 1.65vw, 14px);
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .window.short.networkMenu:not(.meetPause) > .radioBar {
+    margin: 0;
+  }
+  .window.short.networkMenu:not(.meetPause) > [data-action='finish'] ~ .leaveBtn {
+    grid-column: 1/-1;
+  }
+  .window.short.networkMenu:not(.meetPause) .actions {
+    gap: 8px;
+  }
+  .window.short.networkMenu:not(.meetPause) .actions button {
+    padding-inline: 10px;
+  }
+  .window.short.networkMenu .radioBar .radioLabel {
+    font-size: clamp(11px, 1.7vw, 14px);
+  }
+}

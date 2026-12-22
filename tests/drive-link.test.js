@@ -143,6 +143,7 @@ function route(meet, interval, latency, jitter, loss) {
   }
   queue.sort((a, b) => a.at - b.at);
   const motion = [],
+    heading = [],
     angle = [],
     distance = [];
   let previous;
@@ -161,6 +162,7 @@ function route(meet, interval, latency, jitter, loss) {
       a = wrap(s.yaw - u.yaw);
     if (previous && now >= 1000) {
       motion.push(Math.hypot(x - previous.x, z - previous.z));
+      heading.push(Math.abs(a) / DEG);
       angle.push(Math.abs(wrap(a - previous.a)) / DEG);
       distance.push(Math.hypot(x, z));
     }
@@ -168,7 +170,7 @@ function route(meet, interval, latency, jitter, loss) {
     advancePose(s, STEP);
     advancePose(s, STEP);
   }
-  return { motion: pct(motion), distance: pct(distance), yaw: pct(angle) };
+  return { heading: pct(heading), motion: pct(motion), distance: pct(distance), yaw: pct(angle) };
 }
 for (const meet of [false, true])
   test((meet ? 'Plaza' : 'Race') + ': phone jitter, dropped and bunched updates stay drivable', () => {
@@ -178,4 +180,9 @@ for (const meet of [false, true])
     assert.ok(backup.motion < 0.025 && backup.distance < 0.19 && backup.yaw < 0.6);
     const slow = route(meet, 9, 210, 93, 0.035);
     assert.ok(slow.motion < 0.034 && slow.distance < 0.35 && slow.yaw < 0.86);
+    // 10 Hz snapshots, roughly 300 ms old on arrival. A smooth car must still
+    // face in the same direction as the driver during a transition.
+    const delayed = route(meet, 6, 280, 52, 0.025);
+    assert.ok(delayed.heading < 6.4 && delayed.distance < 0.31);
+    assert.ok(delayed.motion < 0.03 && delayed.yaw < 0.6);
   });
