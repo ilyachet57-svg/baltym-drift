@@ -85,30 +85,52 @@ export function mechanicalSetup(cfg, tune) {
     tune: tuneValues(tune),
   };
 }
-export const BUILDS = [
-  { name: 'Завод', ...mechanicalSetup() },
+// The models differ in mass, axle loads and yaw inertia. Match the useful
+// throttle range with real garage parameters. Applying a preset simply copies
+// these values. No drive mode reads a preset ID or a target drift angle.
+const drivingPresets = [
   {
     name: 'Парный',
-    ...mechanicalSetup(
-      { tires: 2, rack: 2, engine: 1, springs: 1 },
-      { trail: 75, pedal: 30, finalDrive: 405, diff: 85, rearGrip: 4, brakes: 62 }
-    ),
+    parts: { tires: 2, rack: 2, engine: 1, springs: 1 },
+    brakes: 62,
+    byCar: [
+      { trail: 70, pedal: 50, finalDrive: 355, diff: 95, rearGrip: -5 }, // 2105
+      { trail: 65, pedal: 50, finalDrive: 350, diff: 75, rearGrip: -1 }, // 2106
+      { trail: 60, pedal: 50, finalDrive: 360, diff: 85, rearGrip: -6 }, // 2104
+    ],
   },
   {
     name: 'Угол',
-    ...mechanicalSetup(
-      { tires: 2, rack: 3, engine: 2, springs: 2 },
-      { trail: 55, pedal: 60, finalDrive: 435, diff: 100, rearGrip: -3, brakes: 57 }
-    ),
+    parts: { tires: 2, rack: 3, engine: 2, springs: 2 },
+    brakes: 57,
+    byCar: [
+      { trail: 65, pedal: 25, finalDrive: 350, diff: 100, rearGrip: -4 }, // 2105
+      { trail: 65, pedal: 25, finalDrive: 350, diff: 100, rearGrip: -4 }, // 2106
+      { trail: 55, pedal: 35, finalDrive: 350, diff: 85, rearGrip: -4 }, // 2104
+    ],
   },
   {
     name: 'Перекладки',
-    ...mechanicalSetup(
-      { tires: 3, rack: 2, engine: 2, springs: 3 },
-      { trail: 45, pedal: 50, finalDrive: 425, diff: 65, rearGrip: 1, brakes: 54 }
-    ),
+    parts: { tires: 3, rack: 2, engine: 2, springs: 3 },
+    brakes: 54,
+    byCar: [
+      { trail: 60, pedal: 45, finalDrive: 365, diff: 70, rearGrip: 3 }, // 2105
+      { trail: 60, pedal: 40, finalDrive: 360, diff: 60, rearGrip: 4 }, // 2106
+      { trail: 60, pedal: 40, finalDrive: 365, diff: 70, rearGrip: -3 }, // 2104
+    ],
   },
 ];
+const carBuilds = [0, 1, 2].map((model) => [
+  { name: 'Завод', ...mechanicalSetup() },
+  ...drivingPresets.map(({ name, parts, brakes, byCar }) => ({
+    name,
+    ...mechanicalSetup(parts, { ...byCar[model], brakes }),
+  })),
+]);
+export const BUILDS = carBuilds[0];
+export function buildsFor(model) {
+  return carBuilds[model] ?? BUILDS;
+}
 export function matchesSetup(value, other) {
   return (
     !!other &&

@@ -156,7 +156,7 @@ export function garage(p, style, preview, selected) {
   </section>`;
 }
 
-export function help() {
+export function help(assist = 2) {
   return panel(
     'Как играть',
     `
@@ -164,7 +164,7 @@ export function help() {
     <div>${icon('steer')}<p><b>Руль и педали</b>На 40–55 км/ч добавь газ и поверни. На плавной педали середина даёт 50%, верх — 100%. Веди палец вниз для сброса. На клавиатуре W даёт полный газ, цифры 1–9 дают от 10 до 90%.</p></div>
     <div>${icon('hand')}<p><b>Режим «Сам»</b>С началом заноса поверни руль в сторону скольжения задней оси. Пробуй держать газ около 60%. Добавляй тягу для увеличения угла или приотпусти педаль, чтобы выровняться. Резкий сброс меняет баланс.</p></div>
     <div>${icon('engine')}<p><b>КПП и сцепление</b>Включаются отдельно в «Педали и КПП». На механике меняй передачи кнопками «−» и «+» или Q и E. Задняя идёт после нейтрали. Для срыва колёс выжми сцепление (X), добавь газ и отпусти сцепление.</p></div>
-    <div>${icon('tune')}<p><b>Настройка машины</b>В настройках выбери «Машина». Начни с «Парного» для мягкого газа или с «Угла» для большей тяги. «Запомнить» сохранит твой вариант для этой машины. Детали и настройка бесплатны.</p></div>
+    <div>${icon('tune')}<p><b>Настройка машины</b>В настройках выбери «Машина». Для точных поправок газом выбери «Парный», для большего выворота — «Угол». «Запомнить» сохранит твой вариант для этой машины. Детали и настройка бесплатны.</p></div>
     <div>${icon('trophy')}<p><b>Очки</b>Нужны скорость от 17 км/ч и угол от 9°. Связывай дуги и проходи у жёлтых вешек. Касание вала или разворот обрывает серию.</p></div>
     <div>${icon('users')}<p><b>Парный дрифт</b>Скользите в одну сторону с зазором до 1,75 м. Через 4 с зазор до 75 см даёт ×8. Лёгкое касание и быстрая перекладка сохраняют серию.</p></div>
     <div>${icon('flag')}<p><b>Свободный заезд</b>Выбери ∞ в разделе «Трассы». Награды сохраняются каждый круг. В паузе можно завершить заезд и забрать очки текущего круга.</p></div>
@@ -176,7 +176,7 @@ export function help() {
     <div>${icon('reset')}<p><b>Если застрял</b>На автомате держи тормоз до включения заднего хода. На механике остановись, выбери R и нажми газ. Кнопка возврата вернёт тебя на трассу. Возврат прибавляет 2 секунды.</p></div>
   </div>
   <p class="keysText">WASD или стрелки · Пробел — ручник · C — камера · R — возврат · Esc — пауза · F — полный экран</p>
-  ${action('practice', 'Попробовать перекладку', 'play')}`,
+  ${action('practice', assist === 0 ? 'Поймать занос газом' : 'Попробовать перекладку', 'play')}`,
     'help'
   );
 }
@@ -254,7 +254,7 @@ export function graphics(p, world, fps = 0) {
     'graphics'
   );
 }
-export function settings(p) {
+export function settings(p, canPractice = false) {
   const s = p.settings;
   return panel(
     'Настройки',
@@ -270,7 +270,7 @@ export function settings(p) {
       <div><label>Управление</label>${tabs('steering', ['Кнопки', 'Ползунок', 'Наклон'], ['keys', 'slider', 'tilt'].indexOf(s.controls))}</div>
       <div><label>Отклик руля</label>${tabs('response', ['Мягкий', 'Средний', 'Быстрый'], s.response)}</div>
       <div><label>Помощники</label>${tabs('assist', ['Сам', 'Спорт', 'Помощь'], s.assist)}</div>
-      <p class="helpText">${['Ты задаёшь тягу и направление колёс. Лови занос контррулением. Возврат руля регулируется в «Машине».', 'Руль помогает поймать занос и смягчает перекладку. Угол меняй газом, тормози сам.', 'Контрруление и плавное торможение перед крутыми поворотами и при сближении в паре.'][s.assist]}</p>
+      <p class="helpText">${['Лови занос контррулением, угол меняй газом. Возврат руля регулируется в «Машине».', 'Руль помогает поймать занос и смягчает перекладку. Угол меняй газом, тормози сам.', 'Контрруление и плавное торможение перед крутыми поворотами и при сближении в паре.'][s.assist]}${canPractice && s.assist === 0 ? ' <button class="tryControl" type="button" data-action="practice">Попробовать на льду</button>' : ''}</p>
       ${
         s.controls === 'tilt'
           ? `<section class="tiltBox">
@@ -307,9 +307,19 @@ export function cabinSettings(p, view) {
     'settings cabinOptions'
   );
 }
-export function lessonResult(run) {
-  const title = run.success ? 'Перекладка!' : 'Ещё попытка';
-  const tip = run.success
+function gasAdvice(run) {
+  if (run.success)
+    return 'Попробуй ещё раз. Добавь немного газа для большего угла или приотпусти педаль, чтобы выровняться.';
+  if (run.entry < 15)
+    return 'Нажми верх педали и поверни вправо. Когда задняя ось пойдёт в сторону, коротко поверни влево.';
+  if (run.crashed || run.entry > 45)
+    return 'Начни ловить машину чуть раньше. Коротко поверни влево и приотпусти газ до 60%.';
+  if (!run.releasedAt)
+    return 'После входа отпусти правую стрелку или верни руль. Попробуй удержать 15–45° в течение 0,8 секунды.';
+  return 'Если машина выпрямляется, плавно добавь газ. Удерживай 15–45° в течение 0,8 секунды.';
+}
+function transferAdvice(run) {
+  return run.success
     ? run.countered
       ? 'Ты помог рулём. Попробуй ещё раз и после первого заноса оставь только газ.'
       : 'Машину переложило по инерции. Чтобы увеличить угол, коротко нажми влево, когда отпускаешь правую стрелку.'
@@ -320,10 +330,17 @@ export function lessonResult(run) {
         : run.entry < 22
           ? 'Дольше держи газ и вправо. Для перекладки нужен угол хотя бы 25°.'
           : 'На 26° отпусти поворот и держи только газ.';
+}
+export function lessonResult(run) {
+  const title = run.success ? (run.gasLesson ? 'Угол удержан!' : 'Перекладка!') : 'Ещё попытка';
+  const tip = run.gasLesson ? gasAdvice(run) : transferAdvice(run);
+  const stats = run.gasLesson
+    ? `<div><small>Без перерыва</small><b>${run.longest.toFixed(2).replace('.', ',')} с</b></div>${icon('steer')}<div><small>Средний газ</small><b>${run.longest ? Math.round(run.meanGas * 100) + '%' : '—'}</b></div>`
+    : `<div><small>Вход вправо</small><b>${Math.round(run.entry)}°</b></div>${icon('go')}<div><small>Выход влево</small><b>${Math.round(run.exit)}°</b></div>`;
   return panel(
     title,
     `
-   <div class="lessonStats"><div><small>Вход вправо</small><b>${Math.round(run.entry)}°</b></div>${icon('go')}<div><small>Выход влево</small><b>${Math.round(run.exit)}°</b></div></div>
+   <div class="lessonStats">${stats}</div>
    <p class="helpText">${tip}</p>
    <div class="buttonStack">
     ${action('practice', 'Ещё раз', 'reset')}
@@ -334,7 +351,9 @@ export function lessonResult(run) {
     'short lessonResult'
   );
 }
-export function paused(run, world, fps = 0) {
+export function paused(run, world, fps = 0, assist = run.assist) {
+  const newLesson = run.mode === 'practice' && run.assist !== assist;
+  const practiceLabel = 'Тренировка · ' + ['Сам', 'Спорт', 'Помощь'][assist];
   const detail = world?.lite ? '2D' : ['Низкая', 'Средняя', 'Высокая'][world?.performance];
   const automatic = world?.quality === 'auto' && !world.lite ? 'Авто · ' : '';
   const pace =
@@ -343,11 +362,11 @@ export function paused(run, world, fps = 0) {
       : '';
   return panel(
     'Пауза',
-    `<p class="helpText">${run.mode === 'practice' ? 'Тренировка · Помощь' : (run.convoy ? 'Колонна' : run.track.name) + ' · ' + formatTime(run.track.arena ? run.drivingTime : run.time) + ' · ' + number(run.total) + ' очк.'}${pace}</p>
+    `<p class="helpText">${run.mode === 'practice' ? practiceLabel : (run.convoy ? 'Колонна' : run.track.name) + ' · ' + formatTime(run.track.arena ? run.drivingTime : run.time) + ' · ' + number(run.total) + ' очк.'}${pace}</p>
     <div class="buttonStack">
-    ${action('resume', 'Продолжить', 'play')}
+    ${action('resume', newLesson ? 'Начать упражнение' : 'Продолжить', 'play')}
     ${run.mode !== 'practice' && run.lapLimit !== 1 ? action('finish', 'Завершить заезд', 'flag', 'secondary') : ''}
-    ${action('restart', run.practice66 ? 'С того же момента' : 'Заново', 'reset', 'secondary')}
+    ${newLesson ? '' : action('restart', run.practice66 ? 'С того же момента' : 'Заново', 'reset', 'secondary')}
     ${run.practice66 ? action('preview-66', 'Выбрать другой момент', 'film', 'secondary') : ''}
     <div class="actions">${action('settings', 'Настройки', 'settings', 'secondary')}${action('music', 'Музыка', 'music', 'secondary')}</div>
     <div class="actions">${action('clips', 'Записи', 'film', 'secondary')}${action('home', 'В меню', 'home', 'secondary')}</div></div>`,

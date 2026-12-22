@@ -116,6 +116,47 @@ test('A burst of reordered packets cannot rewind a moving car, duplicate its sco
   assert.ok(old.stale && old.holdVisible && !old.speed);
   assert.equal(d.sample(3000, true), null);
 });
+test('Returning to a direct link after a contact settles the lateral error without a jolt', () => {
+  // The relay is 11 frames behind and is replaced by a fresh direct feed.
+  // Its first pose differs by 62 cm, with no remaining lateral velocity.
+  const d = new RemoteDriver({ slot: 2 });
+  d.viaServer = true;
+  let largest = 0,
+    distance = 0,
+    maxV = 0,
+    lateralStep = 0,
+    prev;
+  for (let frame = 0; frame < 138; frame++) {
+    const now = (1000 * frame) / 60,
+      fast = frame >= 102;
+    if (frame % (fast ? 2 : 6) === 0) {
+      const n = frame - (fast ? 1 : 11);
+      const a = Array(21).fill(0);
+      a[0] = n + 12;
+      a[1] = n * 25;
+      a[2] = fast ? 62 : 0;
+      a[4] = 1500;
+      a[15] = 2;
+      assert.ok(d.receive(a, now, (n * 1000) / 60));
+    }
+    const s = d.sample(now, true);
+    assert.ok(s && !s.stale);
+    if (fast && prev) {
+      const delta = s.z - prev.z;
+      const step = Math.abs(delta - (s.vz + prev.vz) / 120);
+      largest = Math.max(largest, step);
+      maxV = Math.max(maxV, Math.abs(s.vz));
+      lateralStep = Math.max(lateralStep, Math.abs(delta));
+      distance = Math.abs(s.z - 0.62);
+    }
+    prev = { z: s.z, vz: s.vz };
+    advancePose(s, STEP);
+    advancePose(s, STEP);
+  }
+
+  assert.ok(largest < 0.008 && lateralStep < 0.05 && maxV < 3);
+  assert.ok(distance < 0.015);
+});
 const pct = (items) => items.sort((a, b) => a - b)[Math.floor(items.length * 0.95)];
 // A real 24 second drift under load. Vary delivery time, skip packets and
 // compare frame motion to an independent, undelayed 120 Hz simulation.

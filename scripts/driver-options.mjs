@@ -128,7 +128,7 @@ try {
   await rear.focus();
   await p.keyboard.press('ArrowRight');
   const grip = +(await rear.inputValue());
-  assert.equal(grip, 5);
+  assert.equal(grip, -4);
   await tap('part-tab');
   await tap('part-higher', 0);
   await tap('remember-setup');
@@ -142,7 +142,7 @@ try {
   await p.locator('.home').waitFor();
   const saved = await read();
   assert.equal(saved.credits, 0);
-  assert.equal(saved.tuning[0].rearGrip, 5);
+  assert.equal(saved.tuning[0].rearGrip, -4);
   assert.equal(saved.garage[0].tires, 3);
   assert.equal(saved.savedSetups[0].tires, 3);
   assert.deepEqual(saved.settings.layouts, settings.layouts);

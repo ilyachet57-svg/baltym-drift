@@ -280,11 +280,12 @@ function switchMenu(dest = 'home') {
 function dialog(kind) {
   if (kind === 'tracks') openDialog(kind, menu.routes(p, network.configuring));
   else if (kind === 'profile') openDialog(kind, menu.profile(p, stats.state.policy));
-  else if (kind === 'settings') openDialog(kind, menu.settings(p));
+  else if (kind === 'settings')
+    openDialog(kind, menu.settings(p, (screen === 'home' || screen === 'garage') && !network.active));
   else if (kind === 'graphics') openDialog(kind, menu.graphics(p, world, cadence.fps));
   else if (kind === 'cabin') openDialog(kind, menu.cabinSettings(p, run?.view));
-  else if (kind === 'how') openDialog(kind, menu.help());
-  else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps));
+  else if (kind === 'how') openDialog(kind, menu.help(p.settings.assist));
+  else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps, p.settings.assist));
 }
 function closeDialog() {
   if (popup === 'settings' && ['#tilt', '#controls'].includes(location.hash))
@@ -404,7 +405,7 @@ function start(
   else
     run =
       mode === 'practice'
-        ? new Lesson(track, current(p))
+        ? new Lesson(track, localConfig(), p.settings.assist)
         : new Run(track, localConfig(), slot, mode, course.lead, course.lapLimit);
   run.car.noDamage = mode === 'practice' || !!run.practice66;
   run.model = p.model;
@@ -480,6 +481,7 @@ function pause() {
 }
 function resume() {
   if (screen !== 'pause') return;
+  if (run?.mode === 'practice' && run.assist !== p.settings.assist) return start('practice', 1);
   changeScreen('drive');
   openDialog('', '');
   recorder.resume();

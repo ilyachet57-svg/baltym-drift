@@ -167,6 +167,7 @@ export class RemoteDriver {
       off: 0,
     };
     this.last = 0;
+    this.relayUntil = -Infinity;
   }
   // time is the timestamp in the local simulation clock. Older plaza clients
   // didn't transmit one. In that case recover short intervals from travel,
@@ -205,6 +206,10 @@ export class RemoteDriver {
     // the shared simulation clock, separately from the gap between arrivals.
     const lag = clamp(received - stamp, 0, 900);
     this.transit = previous ? mix(this.transit, lag, 0.22) : lag;
+    // A gap can end with a direct packet followed by a late relay reply.
+    // Stay on the same reconciliation path for a short run of fresh packets
+    // so a change of route cannot also change the correction in mid-contact.
+    if (this.transit > 120 || lag > 190) this.relayUntil = received + 320;
     this.list.push({ a, time: stamp, received, change });
     if (this.list.length > 8) this.list.shift();
     this.score = a[16];
@@ -251,7 +256,8 @@ export class RemoteDriver {
     s.stale = age > (s.parked ? 1900 : this.meet ? 650 : this.viaServer ? 475 : 350);
     if (!s.parked && now - latest.time > 760) s.stale = true;
     s.holdVisible = !!(s.stale && age <= (this.viaServer ? 1150 : 830));
-    const roll = slowLink && !s.parked;
+    const recovering = live && this.viaServer && !this.done && !s.stale && latest.received < this.relayUntil;
+    const roll = (slowLink || recovering) && !s.parked;
     if (!pending) {
       // Keep stale prediction strictly visual. On a slow relay a packet may
       // already be 500 ms old when it arrives. Coast, then let speed decay
@@ -315,17 +321,24 @@ export class RemoteDriver {
       const err = dx * dx + dz * dz;
       const blend =
         smooth &&
-        (roll
+        (slowLink && !s.parked
           ? err < 225
           : !s.stale && err < (this.viaServer || this.meet ? 30.25 : 7.84) && Math.abs(da) < 1.02);
       if (blend && roll) {
         if (err > 3.24 || Math.abs(da) > 0.96) s.stale = s.holdVisible = true;
         // Steer the estimated velocity over several physics steps instead of
         // applying a whole position error on receipt of a late update.
-        const k = Math.min(9.5, 5.5 / Math.max(0.001, Math.sqrt(err)));
+        const fresh = clamp((225 - this.transit) / 45);
+        // With a fresh route, remove the leftover offset without a sudden
+        // sideways velocity spike next to the other car.
+        const cap = mix(5.5, 2.75 + Math.min(2.75, err * 0.65), fresh);
+        const k = Math.min(mix(9.5, 12.5, fresh), cap / Math.max(0.001, Math.sqrt(err)));
         const ux = forwardX + dx * k - s.vx,
           uz = forwardZ + dz * k - s.vz;
-        const amount = Math.min(1 - Math.exp(-dt * 19), (dt * 56) / Math.max(0.001, Math.hypot(ux, uz)));
+        const amount = Math.min(
+          1 - Math.exp(-dt * mix(19, 26, fresh)),
+          (dt * mix(56, 40, fresh)) / Math.max(0.001, Math.hypot(ux, uz))
+        );
         const omega = (clamp(r + da * 11, -2.35, 2.35) - s.r) * (1 - Math.exp(-dt * 22));
         s.x = px + ux * amount * 0.5 * dt;
         s.z = pz + uz * amount * 0.5 * dt;

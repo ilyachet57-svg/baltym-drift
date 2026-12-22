@@ -10,7 +10,8 @@ export const STEP = 1 / 120,
   WB = BASE,
   TRACK = 1.44;
 const g = 9.81,
-  wheelRadius = 0.298;
+  wheelRadius = 0.298,
+  efficiency = 0.9;
 const ratios = [3.67, 2.1, 1.36, 1, 0.82];
 const shaftRpm = (velocity, ratio) => (velocity * ratio * 60) / (wheelRadius * 2 * Math.PI);
 const sign = Math.sign,
@@ -35,6 +36,14 @@ export class Car {
     this.a = WB * (1 - this.spec.front);
     this.b = WB - this.a;
     this.ratios = ratios.map((v) => v * (this.spec.tune.finalDrive / 100));
+    // A taller third gear may not have enough wheel torque to keep the rear
+    // tyres sliding. In manual steering with the automatic gearbox, let
+    // second run longer on those combinations of engine, tyres and gearing.
+    const { hp, mass, front, mu, tune } = this.spec;
+    this.peakTorque = hp * 1.245;
+    const thrust = (this.peakTorque * this.ratios[2] * efficiency) / wheelRadius;
+    const grip = mass * g * (1 - front) * mu * (1 + tune.rearGrip * 0.01);
+    this.upshiftSlip = mix(1.34, 1.55, smooth(0.83, 1.02, thrust / grip));
     this.split = 0;
   }
   reset(p, speed = 0) {
@@ -216,11 +225,10 @@ export class Car {
       shift = (this.shift = Math.max(0, this.shift - dt));
     const rpmAt = (gear) => shaftRpm(driveSpeed, ratios[gear - 1]);
     if (!manual && !rev && !shift && hand < 0.2 && this.clutch < 0.1) {
-      if (
-        this.gear < 5 &&
-        rpmAt(this.gear) > 6940 &&
-        driveSpeed < Math.max(14, speed * (assist === 0 && abs(beta) > 0.18 ? 1.2 : 1.55))
-      ) {
+      // A spinning driven wheel alone is not a request for the next gear.
+      const ratio = assist === 0 && this.gear === 2 ? this.upshiftSlip : 1.55;
+      const limit = assist === 0 && abs(beta) > 0.18 ? 1.2 : ratio;
+      if (this.gear < 5 && rpmAt(this.gear) > 6940 && driveSpeed < Math.max(14, speed * limit)) {
         this.gear++;
         this.shift = 0.13;
       } else if (this.gear > 1 && rpmAt(this.gear) < 2760 && rpmAt(this.gear - 1) < 6520) {
@@ -241,9 +249,9 @@ export class Car {
         ? clamp(((this.rpm - shaft) * (Math.PI / 30) * 0.145) / 0.155, -62, 165)
         : 0;
     this.rpm = damp(this.rpm, coupled === 1 ? shaft : mix(free, shaft, coupled), coupled === 1 ? 15 : 7, dt);
-    const torque = c.hp * 1.245 * (1 - 0.28 * ((this.rpm - 4400) / 3800) ** 2);
+    const torque = this.peakTorque * (1 - 0.28 * ((this.rpm - 4400) / 3800) ** 2);
     let drive =
-      (((t * torque + extra) * ratios[gearIndex - 1] * 0.9) / wheelRadius) *
+      (((t * torque + extra) * ratios[gearIndex - 1] * efficiency) / wheelRadius) *
       (this.shift ? (manual ? 0.12 : 0.18) : 1) *
       coupled;
     // A progressive throttle map keeps a phone's digital pedal usable on ice.

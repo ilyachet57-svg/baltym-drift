@@ -16,6 +16,13 @@ const cues = {
   swing: ['Только газ', 'Дай машине переложиться'],
   caught: ['Получилось!', 'Выход влево'],
 };
+const gasCues = {
+  ready: ['Газ и вправо', 'Старт со второй · 45 км/ч'],
+  build: ['Газ и вправо', 'Готовься поймать занос'],
+  release: ['Коротко влево', 'Оставь 60% газа'],
+  swing: ['Держи 15–45°', 'Меняй угол газом · 0,8 с'],
+  caught: ['Угол удержан!', 'Средний газ'],
+};
 const setText = (el, str) => {
   if (el.textContent !== String(str)) el.textContent = str;
 };
@@ -180,15 +187,23 @@ export class Hud {
     if (run.mode === 'practice') {
       const cue = run.cue,
         n = cue === 'ready' || cue === 'build' ? 1 : cue === 'release' ? 2 : 3;
-      setText(this.cue, cues[cue][0]);
-      setText(
-        this.cueText,
-        cue === 'caught' ? cues[cue][1] + ' · ' + Math.round(run.exit) + '°' : cues[cue][1]
-      );
+      const [headline, hint] = (run.gasLesson ? gasCues : cues)[cue];
+      setText(this.cue, headline);
+      let help = hint;
+      if (cue === 'caught')
+        help += run.gasLesson
+          ? ' · ' + Math.round(run.meanGas * 100) + '%'
+          : ' · ' + Math.round(run.exit) + '°';
+      setText(this.cueText, help);
       if (el.raceHint.dataset.cue !== cue) el.raceHint.dataset.cue = cue;
-      setText(el.progress, n + ' / 3');
-      setText(el.gate, 'Помощь');
-      el.lapFill.style.transform = 'scaleX(' + n / 3 + ')';
+      setText(
+        el.progress,
+        run.gasLesson
+          ? decimal(run.success ? run.longest : Math.floor(run.holding * 10) / 10) + ' с'
+          : n + ' / 3'
+      );
+      setText(el.gate, run.modeLabel);
+      el.lapFill.style.transform = 'scaleX(' + (run.gasLesson ? clamp(run.longest / 0.8) : n / 3) + ')';
       this.scorePanel.hidden = true;
       return;
     }

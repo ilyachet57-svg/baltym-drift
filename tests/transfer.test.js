@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Car, STEP } from '../src/physics.js';
 import { DEG } from '../src/math.js';
+import { buildsFor } from '../src/tuning.js';
 import { Lesson } from '../src/lesson.js';
 import { TRACKS } from '../src/tracks.js';
 
@@ -117,4 +118,68 @@ test('Practice waits for both inputs and measures the real lift-off arc on each 
         assert.equal(r.exit, -minimum);
         assert.equal(r.entry, maximum);
       }
+});
+
+test('Сам measures real pedal control on the current build without applying steering or speed help', () => {
+  for (let model = 0; model < 3; model++)
+    for (const setup of buildsFor(model))
+      for (const analog of [false, true]) {
+        const run = new Lesson(TRACKS[1], { ...setup, model }, 0);
+        assert.equal(run.modeLabel, 'Сам');
+        assert.equal(run.car.spec.tune.finalDrive, setup.tune.finalDrive);
+        assert.equal(run.car.gear, 2);
+        run.step({ gas: 1 }, 0);
+        run.step({ steer: 1 }, 0);
+        assert.equal(run.cue, 'ready');
+        let catchAt = Infinity,
+          held = 0,
+          longest = 0;
+        for (let i = 0; i < 620 && !run.done; i++) {
+          if (run.cue === 'release' && !Number.isFinite(catchAt)) catchAt = i + 22;
+          const steer = i < catchAt ? 1 : i < catchAt + 30 ? -1 : 0;
+          const gas = i < catchAt ? 1 : 0.6;
+          run.step({ steer, gas, analog, manual: true }, 0);
+          assert.equal(run.car.gear, 2);
+          assert.equal(run.car.paceBrake, 0);
+          assert.equal(run.car.hang, 0);
+          assert.equal(run.car.swingLoad, 0);
+          const angle = run.car.beta / DEG;
+          if (i >= catchAt && angle >= 15 && angle <= 45 && run.car.u > 4 && !run.onEdge) held += STEP;
+          else held = 0;
+          longest = Math.max(longest, held);
+        }
+        assert.ok(run.done && run.success && run.longest >= 0.799, model + ' ' + setup.name + ' ' + analog);
+        assert.equal(run.cue, 'caught');
+        assert.ok(Math.abs(run.meanGas - 0.6) < 1e-5);
+        assert.equal(run.longest, longest);
+      }
+});
+test('Сам never credits a spin, or adds separated intervals into a hold', () => {
+  const run = new Lesson(TRACKS[1], {}, 0);
+  for (let i = 0; i < 620 && !run.done; i++) run.step({ gas: 1, steer: 1 }, 0);
+  assert.ok(run.done && !run.success);
+  assert.equal(run.longest, 0);
+  const arc = new Lesson(TRACKS[1], {}, 0);
+  arc.entry = 18;
+  for (const angle of [18, 55, 33]) {
+    for (let i = 0; i < 60; i++) {
+      arc.time += STEP;
+      arc.measureGas({ gas: angle === 18 ? 0.33 : 0.72, steer: 0 }, angle, STEP);
+    }
+  }
+  assert.ok(!arc.success && Math.abs(arc.longest - 0.5) < 1e-6);
+});
+test('Sport keeps its own steering and completes the transfer with every preset', () => {
+  for (let model = 0; model < 3; model++)
+    for (const b of buildsFor(model)) {
+      const r = new Lesson(TRACKS[1], { ...b, model }, 1);
+      let caught = false;
+      for (let i = 0; i < 620 && !r.done; i++) {
+        if (r.cue === 'release') caught = true;
+        r.step({ gas: 1, steer: caught ? 0 : 1 }, 1);
+      }
+      assert.ok(r.success && r.done && !r.gasLesson);
+      assert.equal(r.modeLabel, 'Спорт');
+      assert.ok(r.exit >= 10);
+    }
 });

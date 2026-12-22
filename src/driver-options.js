@@ -4,7 +4,7 @@ import { CARS, PARTS, vehicleSpec } from './specs.js';
 import { current } from './profile.js';
 import {
   ADJUSTMENTS,
-  BUILDS,
+  buildsFor,
   matchesSetup,
   applySetup,
   personalSetup,
@@ -96,10 +96,11 @@ function tryPedal(settings) {
 }
 
 function presetID(p) {
-  const active = personalSetup(p);
+  const active = personalSetup(p),
+    builds = buildsFor(p.model);
   return matchesSetup(active, p.savedSetups[p.model])
-    ? BUILDS.length
-    : BUILDS.findIndex((b) => matchesSetup(active, b));
+    ? builds.length
+    : builds.findIndex((b) => matchesSetup(active, b));
 }
 
 function tuning(p, parts) {
@@ -108,10 +109,11 @@ function tuning(p, parts) {
     setup = p.tuning[p.model],
     favourite = p.savedSetups[p.model];
   const active = presetID(p);
-  const selectors = [...BUILDS, { name: 'Мой' }]
+  const builds = buildsFor(p.model);
+  const selectors = [...builds, { name: 'Мой' }]
     .map(
       ({ name }, i) =>
-        `<button class="${i === active ? 'active' : ''}" aria-pressed="${i === active}" data-action="build" data-value="${i}" ${i === 4 && !favourite ? 'disabled' : ''}>${name}</button>`
+        `<button class="${i === active ? 'active' : ''}" aria-pressed="${i === active}" data-action="build" data-value="${i}" ${i === builds.length && !favourite ? 'disabled' : ''}>${name}</button>`
     )
     .join('');
   const rows = parts
@@ -129,9 +131,17 @@ function tuning(p, parts) {
         return `<label class="setupParam"><span>${label}</span><output>${tuneLabel(item, value)}</output>
     <input type="range" min="${low}" max="${high}" step="${step}" data-tune="${i}" value="${value}" aria-label="${label}" aria-valuetext="${tuneLabel(item, value)}"></label>`;
       }).join('');
+  const guide = [
+    null,
+    p.settings.assist === 0
+      ? 'Попробуй на второй при 45–60 км/ч. Начни с 60% газа и меняй угол педалью.'
+      : 'Длинная вторая передача для плавных поправок газом в паре.',
+    'Выворот до 61°. Удерживай угол газом и контррулением.',
+    'Жёсткая подвеска и меньше блокировки. Перед сменой дуги чуть отпусти газ.',
+  ];
   const note = parts
     ? 'Все детали бесплатны. Они сохраняются для этой машины.'
-    : 'Двигай ползунки. «Запомнить» сохранит настройки и детали в слоте «Мой».';
+    : guide[active] || 'Двигай ползунки. «Запомнить» сохранит настройки и детали в слоте «Мой».';
   return panel(
     'ВАЗ-' + CARS[p.model].id,
     `
@@ -375,7 +385,8 @@ export class DriverOptions {
       controls.render();
     } else {
       if (id === 'build') {
-        applySetup(p, n === 4 ? p.savedSetups[p.model] : BUILDS[n]);
+        const builds = buildsFor(p.model);
+        applySetup(p, n === builds.length ? p.savedSetups[p.model] : builds[n]);
       } else if (id === 'part-tab') this.parts = !this.parts;
       else if (id === 'remember-setup') rememberSetup(p);
       else if ((id === 'part-higher' || id === 'part-lower') && PARTS[n]) {
