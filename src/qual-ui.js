@@ -1,3 +1,5 @@
+import { ceremony } from './cup-board.js';
+import { avatar } from './avatars.js';
 import { panel, action } from './menu.js';
 import { icon } from './icons.js';
 import { LIGHTS, themeFor } from './rules.js';
@@ -95,7 +97,7 @@ export function lobby(room, fallback) {
       const p = t.drivers.find((v) => v.slot === slot);
       const title = !p ? 'Свободно' : p.name + (room.slot === slot ? ' · ты' : '');
       return `<div class="qualSeat ${p ? 'occupied' : ''}">
-   <span>0${slot + 1}</span><b>${title}</b><span>${!p ? '—' : !slot ? 'Организатор' : p.ready ? 'Готов' : 'В комнате'}</span>
+   ${p ? avatar(p.avatar) : '<span>0' + (slot + 1) + '</span>'}<b>${title}</b><span>${!p ? '—' : !slot ? 'Организатор' : p.ready ? 'Готов' : 'В комнате'}</span>
    </div>`;
     })
     .join('');
@@ -116,7 +118,7 @@ export function lobby(room, fallback) {
 function table(room, rows, view) {
   const cells = rows
     .map((p) => {
-      const name = `<span class="qualDriver"><i>${p.place || '–'}</i><span>${p.name}</span>${!p.here ? '<small>вышел</small>' : p.ready ? '<b>✓</b>' : ''}</span>`;
+      const name = `<span class="qualDriver"><i>${p.place || '–'}</i>${avatar(p.avatar)}<span>${p.name}</span>${!p.here ? '<small>вышел</small>' : p.ready ? '<b>✓</b>' : ''}</span>`;
       const tries = p.scores
         .map((n, i) => {
           if (!n) return `<span>${n === 0 ? '0,0' : room.grid.attempt === i + 1 ? '…' : '—'}</span>`;
@@ -187,7 +189,7 @@ export function board(room, last, view, issue) {
     : rows.some((p) => p.best)
       ? '<small>Нажми на оценку Q1 или Q2 для разбора</small>'
       : '';
-  const right = `<div class="cupSummary">${table(room, rows, view)}${hint}
+  const right = `<div class="cupSummary">${table(room, rows, view)}${ceremony(last.earned, false)}${hint}
  <div class="cupGo">${issue ? note(issue) : ''}${buttons}</div></div>`;
   return panel(
     header,

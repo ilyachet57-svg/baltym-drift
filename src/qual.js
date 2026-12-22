@@ -54,6 +54,7 @@ export class QualDesk {
     this.open('qual', display.linking(!code));
     const room = (this.room = new QualRoom({
       name: this.profile.name,
+      avatar: this.profile.avatar,
       code,
       reopen,
       id: this.desk.id,
@@ -64,6 +65,10 @@ export class QualDesk {
         this.driving = true;
         this.last = null;
         this.view = -1;
+        if (cup.attempt === 1) {
+          this.round = this.desk.stats?.newCup(id, 'live');
+          this.passes = [];
+        }
         this.desk.id = id;
         this.desk.zone = 0;
         this.start(id, light, when, cup);
@@ -118,7 +123,12 @@ export class QualDesk {
     if (!this.room || !this.driving) return;
     const self = run.result().self;
     this.last = { run, self, pb: this.desk.records.save(run.track.id, qualifyingMark(self)) };
-    this.room.finish(run.cup, sheet(self));
+    const report = sheet(self);
+    this.room.finish(run.cup, report);
+    if (this.round && this.passes.length === run.cup.attempt - 1) {
+      this.passes.push(report);
+      this.last.earned = this.desk.stats.cupResult(this.round, this.passes);
+    }
     this.driving = false;
     this.update();
   }
@@ -191,6 +201,7 @@ export class QualDesk {
     this.cancel = null;
     this.room?.close(true);
     this.room = null;
+    this.round = null;
     this.active = this.driving = this.fallback = false;
     this.last = null;
     this.issue = this.dialog = '';

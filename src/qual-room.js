@@ -1,4 +1,5 @@
 import { CODE, roomCode } from './netcode.js';
+import { avatarId } from './avatars.js';
 import { nickname } from './profile.js';
 import { radioEndpoint, RadioRoom } from './radio.js';
 import {
@@ -22,12 +23,13 @@ const SEND = (link, packet) => link.send({ ...packet, cup: CUP });
 // Each driver has a clear piece of ice. Only start stamps, readiness and
 // judging sheets use the reliable game channel. There is no pose stream.
 export class QualRoom {
-  constructor({ name, code, reopen, id, light, update, start, timeout, lost }) {
+  constructor({ name, avatar, code, reopen, id, light, update, start, timeout, lost }) {
     this.host = !code;
     this.code = code || reopen || roomCode();
     this.name = nickname(name);
+    this.avatar = avatarId(avatar);
     this.slot = this.host ? 0 : -1;
-    this.grid = this.host ? newGrid(id, light, this.name) : null;
+    this.grid = this.host ? newGrid(id, light, this.name, this.avatar) : null;
     this.update = update;
     this.start = start;
     this.timeout = timeout;
@@ -50,7 +52,7 @@ export class QualRoom {
       accept: (link) => this.accept(link),
       lost: (reason) => this.fail(reason),
     }));
-    const error = await radio.begin({ op: 'hi', cup: CUP, name: this.name });
+    const error = await radio.begin({ op: 'hi', cup: CUP, name: this.name, avatar: this.avatar });
     if (this.closed) return;
     if (error) return this.fail(error);
     if (!this.host) {
@@ -75,7 +77,7 @@ export class QualRoom {
       if (slot === undefined) {
         if (msg.op !== 'hi') return;
         const invited = msg.cup === CUP;
-        if (invited) slot = admit(t, msg.name);
+        if (invited) slot = admit(t, msg.name, msg.avatar);
         if (!slot) {
           slot = -1;
           SEND(link, { op: 'refuse', reason: !invited ? 'format' : t.attempt ? 'running' : 'full' });

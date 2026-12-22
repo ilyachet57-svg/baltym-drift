@@ -1,0 +1,186 @@
+.how [data-action='shop'] {
+  color: #ffd881;
+}
+.how [data-action='shop'] .icon {
+  color: inherit;
+}
+.shopBanner {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  width: 100%;
+  margin-block: 5px;
+  color: #ffe3a2;
+  font-size: clamp(12px, 1.3vw, 15px);
+  background: #e380181a;
+  border: 1px solid #e8ab5944;
+  border-radius: 9px;
+  padding: 0.65em 0.5em;
+  font-weight: 650;
+}
+.shopBanner b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.shopBanner .icon {
+  width: 1.15em;
+  height: 1.15em;
+}
+@media (min-aspect-ratio: 19/20) {
+  body[data-screen='garage'].shopView .shade {
+    justify-content: flex-end;
+    background: linear-gradient(-90deg, #0616298f, transparent 71%);
+  }
+}
+.shopView #ui {
+  visibility: hidden;
+}
+.shopView .shade {
+  justify-content: flex-start;
+  padding-inline: max(16px, var(--l)) var(--r);
+  background: linear-gradient(90deg, #0616298f, transparent 71%);
+  backdrop-filter: none;
+}
+.window.shopWindow {
+  width: min(423px, 44vw);
+  gap: 17px;
+  padding: 25px;
+  background: linear-gradient(149deg, #1d344cfa 0, #091626f7 88%);
+}
+.shopWindow h2 {
+  color: var(--gray);
+  font-size: 17px;
+}
+.shopWindow .orderHeadline,
+.orderModel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.shopWindow h3,
+.orderHeadline b {
+  margin: 0;
+  font: 400 clamp(18px, 2.5vw, 28px)/1 var(--display);
+}
+.shopWindow h3 {
+  text-transform: uppercase;
+  transform: skew(-9deg);
+}
+.orderHeadline b {
+  color: #ffd274;
+  white-space: nowrap;
+}
+.shopWindow p {
+  margin: 0;
+  color: #e3effb;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.shopWindow label.orderModel {
+  flex-direction: row;
+  font-weight: 650;
+}
+.orderModel select {
+  pointer-events: auto;
+  background: #0b1828;
+  border: 1px solid var(--hair);
+  border-radius: 9px;
+  height: 42px;
+  width: 62%;
+  font-size: 16px;
+  padding: 0 10px;
+}
+.orderLinks {
+  display: grid;
+  gap: 4px;
+}
+.shopWindow a.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  gap: 0.6em;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #1276b8, #0e8acb);
+  font: 400 16px/1.1 var(--display);
+  padding: 12px 9px;
+  min-height: 50px;
+  text-align: center;
+}
+.orderCopy {
+  font-size: 15px;
+  font-weight: 690;
+  color: #8edfff;
+  min-height: 36px;
+}
+.orderCopy .icon {
+  width: 1em;
+  height: 1em;
+}
+.shopWindow .orderNote {
+  font-size: 13px;
+  color: var(--gray);
+}
+@media (min-aspect-ratio: 19/20) and (max-height: 590px) {
+  .shopView .shade {
+    padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
+  }
+  .window.shopWindow {
+    gap: 9px;
+    width: min(412px, 51vw);
+    padding: 13px 17px;
+  }
+  .shopWindow p {
+    font-size: 13px;
+    line-height: 1.36;
+  }
+  .shopWindow .orderNote {
+    font-size: 12px;
+  }
+  .shopWindow a.primary {
+    font-size: 14px;
+    min-height: 41px;
+    padding: 9px;
+  }
+  .orderCopy {
+    min-height: 30px;
+    font-size: 13px;
+  }
+  .orderModel select {
+    height: 34px;
+  }
+}
+@media (max-aspect-ratio: 19/20) {
+  .shopView .shade {
+    justify-content: center;
+    align-items: flex-end;
+    padding-bottom: max(var(--b), 18px);
+    background: linear-gradient(0deg, #071521a8, transparent 63%);
+  }
+  .window.shopWindow {
+    width: min(440px, 100%);
+    gap: 13px;
+    padding: 20px;
+  }
+  .shopWindow h3,
+  .orderHeadline b {
+    font-size: clamp(20px, 5.3vw, 26px);
+  }
+  .shopWindow a.primary {
+    font-size: 14px;
+  }
+}
+@media (max-width: 365px), (max-height: 330px) {
+  .window.shopWindow {
+    gap: 6px;
+    padding: 11px 14px;
+  }
+  .shopWindow p {
+    font-size: 12px;
+  }
+  .shopWindow a.primary {
+    padding: 10px 6px;
+    font-size: 13px;
+  }
+}

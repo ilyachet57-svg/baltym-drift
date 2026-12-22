@@ -13,6 +13,7 @@ import {
 import { ROOM_SIZE, CODE, roomCode, validRoster, packet, validState, RemoteDriver } from '../src/netcode.js';
 import { Run, Coach } from '../src/session.js';
 import { TRACKS } from '../src/tracks.js';
+import { PAINT } from '../src/specs.js';
 
 test('garage, role, cockpit and personal bests survive saving', () => {
   const p = newProfile();
@@ -78,13 +79,14 @@ test('rosters are bounded and player names and car indices are normalized', () =
   assert.equal(nickname('  Саша   Жигули<>!  '), 'Саша Жигули');
   const members = Array.from({ length: ROOM_SIZE }, (_, slot) => ({
     slot,
-    cfg: { model: -3, paint: 20 },
+    cfg: { model: -3, paint: slot === 1 ? 999 : 20 },
     name: 'Урал' + slot,
   }));
   const valid = validRoster(members);
   assert.equal(valid.length, 4);
   assert.equal(valid[2].cfg.model, 0);
-  assert.equal(valid[1].cfg.paint, 7);
+  assert.equal(valid[1].cfg.paint, PAINT.length - 1);
+  assert.equal(valid[2].cfg.paint, 20);
   assert.equal(validRoster([...members, { slot: 4 }]), null);
   assert.equal(validRoster([{ slot: 1 }, { slot: 1 }]), null);
   assert.equal(validRoster([{}]), null);

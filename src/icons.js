@@ -1,5 +1,8 @@
 const paths = {
-  chassis: '<rect x="2" y="3" width="4" height="6" rx="1"/><rect x="18" y="3" width="4" height="6" rx="1"/><rect x="2" y="15" width="4" height="6" rx="1"/><rect x="18" y="15" width="4" height="6" rx="1"/><path d="M6 6h12M6 18h4m4 0h4M12 7v9"/><circle cx="12" cy="18" r="2"/>',
+  shop: '<path d="M4 8h16l1 13H3z M8 10V7a4 4 0 0 1 8 0v3 M9 15l2 2 4-4"/>',
+  send: '<path d="M3 11 22 3l-5 18-6-5-3 3v-6l9-6-7 8M3 11l5 2"/>',
+  chassis:
+    '<rect x="2" y="3" width="4" height="6" rx="1"/><rect x="18" y="3" width="4" height="6" rx="1"/><rect x="2" y="15" width="4" height="6" rx="1"/><rect x="18" y="15" width="4" height="6" rx="1"/><path d="M6 6h12M6 18h4m4 0h4M12 7v9"/><circle cx="12" cy="18" r="2"/>',
   layers: '<path d="m2.5 7 9.5-4 9.5 4-9.5 4zM2.5 12l9.5 4 9.5-4M2.5 17l9.5 4 9.5-4"/>',
   boot: '<path d="M3 13h2l3-5h8l3 5h2v5H3zM7 13h10m-8 2h6M5 10 3 6l4-3h10l4 3-2 4M5 18v3h2v-3m10 0v3h2v-3"/>',
   bonnet:

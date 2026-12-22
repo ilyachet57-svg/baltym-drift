@@ -85,7 +85,7 @@ async function tab(name, first = false, hash = '#rooms', direct = false, index =
   if (first) {
     await p.locator('#nickname').fill(name);
     await p.locator('#pilotCountry').selectOption('RU');
-    await p.locator('#pilotForm button').click();
+    await p.locator('#pilotForm button[type=submit]').click();
   }
   return p;
 }

@@ -1,4 +1,7 @@
 import { nickname } from './profile.js';
+import { avatarId } from './avatars.js';
+import { CupRecords } from './cup-series.js';
+import { CupJournal } from './cup-honors.js';
 
 import { RESULTS_SITE, sameService } from './hosts.js';
 export { RESULTS_SITE };
@@ -101,6 +104,11 @@ export class Statistics {
       )
         this.state = saved;
     } catch {}
+    this.records = new CupRecords(this.storage);
+    this.journal = new CupJournal(this.storage, this.records.rows);
+    if (!Array.isArray(this.state.cups) || this.state.policy === 'off') this.state.cups = [];
+    this.cupTrack = 0;
+    this.cupMode = 'all';
     this.scope = 0;
     this.track = 'all';
     this.sort = 'best';
@@ -120,7 +128,7 @@ export class Statistics {
   }
   begin(r) {
     this.end();
-    if (!r || r.mode === 'practice') return;
+    if (!r || r.mode === 'practice' || r.cup || r.mode === 'cup') return;
     this.current = { r, id: nonce(12), model: this.profile.model, last: null };
   }
   step(r) {
@@ -153,6 +161,28 @@ export class Statistics {
     this.checkpoint(true);
     this.current = null;
   }
+  newCup(track, mode) {
+    return { race: nonce(12), track, mode, model: this.profile.model, passes: [], place: 0 };
+  }
+  cupResult(series, passes, place = 0) {
+    if (!series) return [];
+    const cup = { ...series, passes: passes.slice(), place };
+    const earned = this.journal.record(cup);
+    if (!earned) return [];
+    const t = this.state;
+    if (t.policy !== 'off' && this.url) {
+      if (!t.key) t.key = nonce(32);
+      const i = t.cups.findIndex((v) => v.race === cup.race);
+      // Replace the object, so a Q1 acknowledgement arriving late cannot
+      // remove an unsent Q2 or final. Only this device's own sheets travel.
+      if (i < 0) t.cups.push(cup);
+      else t.cups[i] = cup;
+      if (t.cups.length > 96) t.cups.shift();
+      this.persist();
+      this.flush();
+    }
+    return earned;
+  }
   // A registration has its own idempotent checkpoint. It should work
   // offline and it must never create a race or a public ranking row.
   ensureKey() {
@@ -169,18 +199,29 @@ export class Statistics {
     this.inflight = (async () => {
       while (t === this.state && !this.erasing) {
         const run = t.pending[0],
+          cup = !run ? t.cups?.[0] : undefined,
           nick = this.name,
+          avatar = nick ? avatarId(this.profile.avatar) : undefined,
           off = t.policy === 'off',
           country = !off && this.profile.enrolled ? this.profile.country || '' : undefined;
-        if (!run && t.lastName === nick && t.lastCountry === country && !t.withdrawal) break;
+        if (
+          !run &&
+          !cup &&
+          t.lastName === nick &&
+          t.lastCountry === country &&
+          t.lastAvatar === avatar &&
+          !t.withdrawal
+        )
+          break;
         try {
           const data = await this.send(
             this.url,
             {
               key: t.key,
-              action: run ? 'score' : 'profile',
+              action: run ? 'score' : cup ? 'cup' : 'profile',
               nick,
-              run,
+              ...(nick ? { avatar } : {}),
+              ...(cup ? { cup } : { run }),
               country,
               ...(off ? { withdraw: true } : {}),
             },
@@ -189,6 +230,8 @@ export class Statistics {
           if (t !== this.state) break;
           if (typeof data.tag === 'string' && /^[0-9a-f]{12}$/.test(data.tag)) t.tag = data.tag;
           if (run && t.pending[0] === run) t.pending.shift();
+          if (cup && t.cups[0] === cup) t.cups.shift();
+          t.lastAvatar = avatar;
           t.lastName = nick;
           t.lastCountry = country;
           if (off) delete t.withdrawal;
@@ -217,6 +260,7 @@ export class Statistics {
     if (!['off', 'alias', 'name'].includes(value) || this.erasing) return;
     if (value === 'off') {
       this.state.pending = [];
+      this.state.cups = [];
       if (this.state.key && this.state.policy !== 'off') this.state.withdrawal = true;
     } else delete this.state.withdrawal;
     this.state.policy = value;
@@ -230,7 +274,7 @@ export class Statistics {
     try {
       await this.inflight;
       if (t.key && this.url) await this.send(this.url, { action: 'erase', key: t.key });
-      this.state = { ...fresh(), policy: 'off', local: t.local };
+      this.state = { ...fresh(), policy: 'off', cups: [], local: t.local };
       this.persist();
       this.offline = false;
       return true;
@@ -248,6 +292,19 @@ export class Statistics {
         all = total(all, null, data);
     }
     return all;
+  }
+  async cupBoard() {
+    if (!this.url) throw Error('local');
+    const q = new URLSearchParams({
+      view: 'cup',
+      track: this.cupTrack,
+      mode: this.cupMode,
+      skip: this.offset,
+      me: this.state.tag || '',
+    });
+    const data = await this.send(this.url + '?' + q);
+    if (data?.cup !== 1 || !data.totals || !Array.isArray(data.rows)) throw Error('unavailable');
+    return data;
   }
   async board() {
     if (!this.url) throw Error('local');

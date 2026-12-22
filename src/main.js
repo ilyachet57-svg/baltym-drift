@@ -12,6 +12,10 @@ import './driver.css';
 import './connection-status.css';
 import './cup.css';
 import './qual.css';
+import './awards.css';
+import './shop.css';
+import { storefront, shopLink, telegram } from './shop.js';
+import { avatarId, chooseAvatar } from './avatars.js';
 import { QualDesk } from './qual.js';
 import { livePause } from './qual-ui.js';
 import { CupRun } from './cup-run.js';
@@ -85,7 +89,7 @@ const recorder = new Recorder(canvas, sound, toast),
 let poses = new PoseSmoother();
 const controls = new Controls(pad, p.settings, dispatch, () => sound.unlock());
 const iceChat = new IceChat(hud.root, controls);
-const cupDesk = new CupDesk(openDialog, startCup, toast);
+const cupDesk = new CupDesk(openDialog, startCup, toast, stats);
 const qual = new QualDesk({
   open: openDialog,
   toast,
@@ -223,12 +227,13 @@ function openDialog(kind, html) {
   if (popup === 'directory' && kind !== 'directory') network.directory.stop();
   const reflow = kind && popup === kind;
   const scroll = reflow ? overlay.querySelector('.window')?.scrollTop : 0;
-  if (kind === 'welcome' || popup === 'welcome') {
-    world.welcoming = kind === 'welcome';
+  if (kind === 'welcome' || popup === 'welcome' || kind === 'shop' || popup === 'shop') {
+    world.welcoming = kind === 'welcome' || kind === 'shop';
     worldDirty = true;
   }
   popup = kind;
   document.body.classList.toggle('newPilot', kind === 'welcome');
+  document.body.classList.toggle('shopView', kind === 'shop');
   document.body.classList.toggle('editingPad', kind === 'layout');
   ui.inert = !!kind;
   hud.root.inert = !!kind;
@@ -287,6 +292,9 @@ function switchMenu(dest = 'home') {
       '#night',
       '#ice',
       '#stats',
+      '#shop',
+      '#cupstats',
+      '#awards',
       '#clips',
       '#salon',
       '#meet',
@@ -320,6 +328,10 @@ function dialog(kind) {
   else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps, p.settings.assist));
 }
 function closeDialog() {
+  if (popup === 'shop') {
+    if (location.hash === '#shop') history.replaceState(null, '', location.pathname + location.search);
+    if (!p.enrolled) return showWelcome();
+  }
   if (popup === 'qual') return qual.handle('escape');
   if (popup === 'cupRules') return cupDesk.show();
   if (popup === 'cupGrid' || popup === 'cupShare') return resultWindow();
@@ -327,7 +339,12 @@ function closeDialog() {
     history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'settings' && ['#tilt', '#controls'].includes(location.hash))
     history.replaceState(null, '', location.pathname + location.search);
-  if (popup === 'stats' && location.hash === '#stats')
+  if (popup === 'stats' && ranking.back) {
+    ranking.back = false;
+    if (screen === 'result') return resultWindow();
+    return cupDesk.show();
+  }
+  if (popup === 'stats' && ['#stats', '#cupstats', '#awards'].includes(location.hash))
     history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'clips') {
     if (location.hash === '#clips') history.replaceState(null, '', location.pathname + location.search);
@@ -394,6 +411,8 @@ function openAddress(manual = false) {
   const live = qualCode(location);
   // Shared workshop views can be inspected without registering. While
   // enrolling, don't consume the URL or a seat, even on a slow phone.
+  if (!code && !live && !popup && location.hash === '#shop' && screen === 'home')
+    return openDialog('shop', storefront());
   if (!p.enrolled && (code || live || !galleryHash(location.hash) || world.lite)) {
     if (screen === 'inspect') {
       changeScreen('home');
@@ -426,6 +445,7 @@ function startLinkedSession() {
   if (location.hash === '#66') return preview66();
   if (['#setup', '#pedals', '#layout', '#handbrake'].includes(location.hash))
     return driverOptions.action(location.hash.slice(1));
+  if (location.hash === '#shop') return openDialog('shop', storefront());
   if (location.hash === '#graphics') return dialog('graphics');
   if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
   if (location.hash === '#repair') return openRepairs();
@@ -434,6 +454,8 @@ function startLinkedSession() {
   else if (location.hash === '#convoy') start('pair', LOT_ID, 0, 0, { lead: true, daylight: 2, lapLimit: 0 });
   else if (location.hash === '#clips') gallery.handle('clips');
   else if (location.hash === '#stats') ranking.handle('stats');
+  else if (['#cupstats', '#awards'].includes(location.hash))
+    ranking.cup(cupDesk.id, false, location.hash === '#awards');
   else if (location.hash === '#practice') start('practice', 1);
   else if (location.hash === '#salon')
     start('pair', 0, 0, 0, { lead: false, lapLimit: 0, daylight: 3, view: 3 });
@@ -623,6 +645,8 @@ async function fullscreen() {
   }
 }
 function dispatch(id, value) {
+  if ((id === 'avatars' || id === 'avatar') && (popup === 'welcome' || popup === 'profile'))
+    return chooseAvatar(id, Number(value));
   if (screen === 'boot' || popup === 'welcome') return;
   if (id === 'mic' && (!network.active || !network.ready)) return;
   const n = Number(value);
@@ -634,6 +658,16 @@ function dispatch(id, value) {
     hud.nodes.demoSpeed.setAttribute('aria-pressed', String(run.slow));
     return;
   }
+  if (id === 'shop' && (screen === 'home' || screen === 'garage') && !popup)
+    return openDialog('shop', storefront());
+  if (id === 'shop-copy' && popup === 'shop') {
+    if (!navigator.clipboard?.writeText) return toast('Ник в Telegram · ' + telegram);
+    return navigator.clipboard.writeText(telegram).then(
+      () => toast('Ник скопирован'),
+      () => toast('Ник в Telegram · ' + telegram)
+    );
+  }
+  if (id === 'cup-stats' || id === 'cup-awards') return ranking.cup(cupDesk.id, true, id === 'cup-awards');
   if (id === 'cup-brief') {
     switchMenu();
     return cupDesk.show();
@@ -944,6 +978,7 @@ document.addEventListener('submit', (e) => {
     if (!field.value) return field.reportValidity();
     const first = popup === 'welcome';
     p.name = nickname(raw);
+    p.avatar = avatarId(Number($('pilotAvatar').value));
     p.country = countryCode(field.value);
     p.enrolled = true;
     // Connection and solo play are independent of the results server.
@@ -989,6 +1024,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'number') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2);
 });
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'shopCar' && popup === 'shop') $('shopTelegram').href = shopLink(e.target.value);
   if (e.target.id === 'pilotPublish') $('pilotHint').textContent = menu.profileHint(e.target.value);
   if (ranking.select(e.target)) return;
   if (e.target.id === 'number') {

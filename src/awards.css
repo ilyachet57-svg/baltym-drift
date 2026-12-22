@@ -1,0 +1,416 @@
+.cupRecord .cupMinor {
+  color: #ffda83;
+  min-height: 2em;
+  font-size: 1em;
+  border: 0;
+  background: none;
+  padding: 0 0.2em;
+}
+.cupRecord .cupPlacing {
+  display: none;
+}
+.cupRecord > span:first-child {
+  margin-right: auto;
+}
+.cupRecord {
+  padding-top: max(0px, 0.1em);
+  gap: 0.5em;
+}
+.cupRecord .cupMinor .icon {
+  width: 1em;
+  height: 1em;
+}
+.cupFilters.boardFilters {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+}
+.cupFilters.boardFilters select:nth-child(2) {
+  grid-area: auto;
+}
+.boardRow .pilotArt {
+  margin-right: 0.5em;
+}
+.awardTitle,
+.awardCard,
+.awardTitle button,
+.cupTally,
+.pilotDetail span {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+}
+.awardTitle {
+  min-width: 0;
+  font-size: 16px;
+}
+.awardTitle .pilotArt {
+  width: 2.6em;
+  height: 2.6em;
+}
+.awardTitle > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.awardTitle small {
+  white-space: nowrap;
+  font-size: 0.8em;
+  color: var(--gray);
+}
+.awardTitle b,
+.cupBoardRow b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.awardTitle button {
+  margin-left: auto;
+  color: var(--amber);
+  font-size: 0.88em;
+  font-weight: 700;
+  min-height: 38px;
+  flex-shrink: 0;
+}
+.awardTitle .icon {
+  width: 1.32em;
+  height: 1.32em;
+}
+.awardTitle .openHonors span {
+  text-align: left;
+}
+.awardTitle .openHonors small {
+  display: block;
+  margin-top: 3px;
+}
+.openHonors .icon:last-child {
+  width: 1em;
+}
+.honorList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.awardCard {
+  min-width: 0;
+  padding: 13px;
+  border-radius: 12px;
+  background: #06111d75;
+  align-items: flex-start;
+}
+.awardCard h4,
+.awardCard p {
+  font-size: 15px;
+  line-height: 1.32;
+  margin: 0;
+}
+.awardCard h4 .icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+  margin-left: 0.5em;
+  color: #7ce6d9;
+}
+.awardCard p {
+  font-size: 13px;
+  color: var(--gray);
+  margin-top: 3px;
+}
+.awardCard > div {
+  flex: 1;
+}
+.awardMeter {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--gray);
+}
+.awardMeter progress {
+  height: 5px;
+  width: 50%;
+  background: #344150;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  accent-color: #7ce6d9;
+}
+.awardMeter progress::-webkit-progress-bar {
+  background: #344150;
+}
+.awardMeter progress::-webkit-progress-value {
+  background: #7ce6d9;
+}
+.awardCard.won {
+  background: linear-gradient(124deg, #2c4b5e, #192937);
+  box-shadow: inset 0 0 0 1px #98e3ff33;
+}
+.awardCard.won h4 {
+  color: #ffe7bd;
+}
+.awardBadge {
+  --rim: #7ae7ed;
+  --core: #0a495e;
+  width: 2.18em;
+  height: 2.38em;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  background: linear-gradient(155deg, white, var(--rim) 48%, var(--core) 50%, var(--rim) 92%);
+  color: var(--rim);
+  clip-path: polygon(50% 0, 97% 23%, 97% 74%, 50% 100%, 3% 74%, 3% 23%);
+}
+.awardBadge::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  clip-path: inherit;
+  background: linear-gradient(155deg, var(--core), #0b1927);
+}
+.awardBadge .icon {
+  position: relative;
+  width: 59%;
+  height: 59%;
+  color: inherit;
+}
+.awardBadge.tier1 {
+  --rim: #ff9c6a;
+  --core: #962f21;
+}
+.awardBadge.tier2 {
+  --rim: #ffd85f;
+  --core: #84502a;
+}
+.awardBadge.tier3 {
+  --rim: #efbbff;
+  --core: #783bd1;
+}
+.awardCard:not(.won) .awardBadge {
+  --rim: #a9bccf;
+  --core: #3b4e63;
+  opacity: 0.72;
+}
+.newAward {
+  color: var(--amber);
+  font-size: 0.94em;
+  line-height: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45em;
+  font-weight: 760;
+}
+.cupResult header:has(.newAward) {
+  gap: 6px;
+  justify-content: space-between;
+}
+.cupResult header .newAward {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+@media (max-width: 430px) {
+  .cupResult header .newAward {
+    font-size: 11px;
+  }
+  .cupResult header .newAward > .icon {
+    display: none;
+  }
+  .cupResult header .newAward span {
+    max-width: 89px;
+  }
+}
+@media (max-height: 380px) and (orientation: landscape) {
+  .qualResults .cupSummary:has(.liveHonors) {
+    gap: 3px;
+  }
+  .qualResults .cupSummary:has(.liveHonors) > small {
+    display: none;
+  }
+}
+.newAward > .icon {
+  width: 1em;
+  height: 1em;
+}
+.newAward .awardBadge,
+.pilotDetail .awardBadge {
+  font-size: 0.83em;
+}
+.cupPilot summary,
+.liveHonors summary {
+  list-style: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cupPilot summary::-webkit-details-marker,
+.liveHonors summary::-webkit-details-marker {
+  display: none;
+}
+.cupPilot[open] summary > .icon,
+.liveHonors[open] summary > .icon {
+  transform: rotate(90deg);
+}
+.cupTally {
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--gray);
+}
+.cupBoardRow {
+  display: grid;
+  grid-template-columns: 2.3em minmax(0, 1fr) 3.8em 3.8em 4.6em 1em;
+  gap: 9px;
+  align-items: center;
+  font-size: 15px;
+  padding: 9px 14px;
+}
+.cupBoardRow.labels {
+  font-size: 15px;
+}
+.cupBoardRow > :nth-child(n + 3) {
+  text-align: right;
+}
+.cupPilot {
+  border-top: 1px solid var(--hair);
+}
+.cupBoardRow .aliasArt,
+.cupBoardRow .pilotArt {
+  width: 2.14em;
+  height: 2.14em;
+}
+.cupBoardRow .aliasArt {
+  color: var(--gray);
+  background: #243d52;
+  padding: 0.45em;
+  border-radius: 32%;
+}
+.cupBoardRow > span:nth-child(2) {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-width: 0;
+}
+.cupBoardRow > span > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.cupBoardRow small {
+  color: var(--amber);
+  font-size: 0.8em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cupBoardRow strong {
+  color: #84f0e2;
+  font-family: var(--display);
+  font-weight: 400;
+}
+.cupBoardRow > .icon {
+  width: 1em;
+  height: 1em;
+  color: var(--gray);
+}
+.cupPilot.myScore {
+  background: #206f7066;
+}
+.pilotDetail {
+  padding: 8px 14px 14px;
+  font-size: 13px;
+}
+.pilotDetail p {
+  color: var(--gray);
+  margin: 7px 0;
+}
+.pilotDetail > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pilotDetail span {
+  color: #fee6bf;
+  background: #0e1e2b;
+  padding: 4px 8px 4px 4px;
+  border-radius: 8px;
+  gap: 5px;
+}
+@media (max-width: 560px) {
+  .honorList {
+    grid-template-columns: 1fr;
+  }
+  .cupBoardRow,
+  .cupBoardRow.labels {
+    font-size: 14px;
+    grid-template-columns: 1.6em minmax(0, 1fr) 3.6em 1em;
+    padding: 8px;
+    gap: 5px;
+  }
+  .cupBoardRow > :nth-child(3),
+  .cupBoardRow > :nth-child(4) {
+    display: none;
+  }
+  .cupBoardRow > span:nth-child(2) {
+    gap: 0.5em;
+  }
+  .awardTitle,
+  .cupTally {
+    font-size: 14px;
+  }
+  .awardTitle .openHonors {
+    gap: 0.4em;
+  }
+  .awardTitle.cupMine small,
+  .cupTally {
+    font-size: 12px;
+  }
+  .rankings .tabs button[data-action='stats-scope'][data-value='2'] {
+    flex-grow: 1.42;
+  }
+  .cupFilters select,
+  .rankings .tabs button {
+    min-width: 0;
+  }
+}
+@media (max-width: 370px) {
+  .rankings .tabs button[data-action='stats-scope'] {
+    font-size: 11px;
+    padding-inline: 0;
+  }
+  .awardTitle .openHonors .icon:last-child {
+    display: none;
+  }
+  .cupRecord .cupMinor {
+    padding: 0;
+  }
+}
+@media (max-height: 490px) {
+  .cupMine {
+    font-size: 14px;
+  }
+  .awardCard {
+    padding: 10px;
+  }
+  .cupBoardRow,
+  .cupBoardRow.labels {
+    padding-block: 6px;
+    font-size: 14px;
+  }
+  .cupTally {
+    font-size: 12px;
+  }
+  .rankings .tabs button {
+    min-height: 34px;
+    padding-block: 6px;
+  }
+  .cupRecord .cupMinor {
+    min-height: 1.6em;
+  }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  .cupSummary:has(.newAward) {
+    gap: 4px;
+  }
+  .cupSummary .newAward {
+    font-size: 0.88em;
+  }
+}

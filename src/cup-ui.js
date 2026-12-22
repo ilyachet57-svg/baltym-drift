@@ -1,3 +1,4 @@
+import { ceremony } from './cup-board.js';
 import { icon } from './icons.js';
 import { panel, action } from './menu.js';
 import { CUP_TRACKS } from './cup-course.js';
@@ -74,9 +75,12 @@ export function briefing(t, selected, record, target) {
     (switches ? switches + (switches === 1 ? ' перекладка' : ' перекладки') : 'Одна дуга') +
     '</span></div></div>';
   const recordLine =
-    '<span>Личный рекорд <b>' +
+    '<span>Рекорд <b>' +
     (record.best ? mark(record.best) : '—') +
-    '</b></span><span>' +
+    '</b></span>' +
+    small('cup-stats', 'Зачёт', 'trophy') +
+    small('cup-awards', 'Награды', 'star') +
+    '<span class="cupPlacing">' +
     (record.wins
       ? 'Побед · ' + record.wins
       : record.place
@@ -405,7 +409,8 @@ export function cupResult(run, series) {
       small('home', 'Меню', 'home') +
       '</div>',
     'cupSheet cupResult',
-    ''
+    '',
+    ceremony(res.earned)
   );
 }
 export function tournament(series) {

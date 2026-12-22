@@ -1,3 +1,5 @@
+import { avatar } from './avatars.js';
+import { classFilters, personalCup, collection, cupRanking } from './cup-board.js';
 import { LOT_ID } from './plaza.js';
 import { PLACES } from './tracks.js';
 import { number, formatTime } from './math.js';
@@ -56,7 +58,7 @@ function standings(s, data) {
     metres: 'Пробег',
   });
   const row = (r, extra = '') =>
-    `<div class="boardRow ${r.tag === s.state.tag ? 'myScore' : ''} ${extra}"><b>${number(r.place)}</b><strong>${nickname(r.nick)}${r.tag === s.state.tag ? ' · ты' : ''}</strong><span>${value(detail, r[detail])}</span><b>${value(s.sort, r[s.sort])}</b></div>`;
+    `<div class="boardRow ${r.tag === s.state.tag ? 'myScore' : ''} ${extra}"><b>${number(r.place)}</b><strong>${Number.isInteger(r.avatar) ? avatar(r.avatar) : ''}${nickname(r.nick)}${r.tag === s.state.tag ? ' · ты' : ''}</strong><span>${value(detail, r[detail])}</span><b>${value(s.sort, r[s.sort])}</b></div>`;
   const mine = data.rows.find(
     (r) => r.tag === s.state.tag && (r.place <= data.skip || r.place > data.skip + data.size)
   );
@@ -119,7 +121,7 @@ function privacy(s) {
  <p class="helpText">Выбери, как показывать результаты в общем зачёте. Для каждой установки игры создаётся свой код пилота. На другом устройстве начнётся отдельный зачёт.</p>
  ${tabs('stats-policy', ['Позывной', 'Мой ник', 'Не отправлять'], choices.indexOf(t.policy))}
  <div class="line"><span>В таблице</span><b>${s.erasing ? 'Удаление…' : t.policy === 'name' ? s.profile.name : t.policy === 'off' ? 'Новые заезды скрыты' : call}</b></div>
- <p class="helpText">В общую таблицу поступают очки, круги, время и пробег, номер трассы, модель машины и режим. Голос, переписка и видео остаются вне таблицы. Ник виден только при выборе «Мой ник». Страна из профиля попадает в сводку без ника.</p>
+ <p class="helpText">В общую таблицу поступают очки, круги, время и пробег, номер трассы, модель машины и режим. Голос, переписка и видео остаются вне таблицы. Кубок публикует отдельную таблицу с оценками, местами и наградами по судейским листам. Ник и аватар видны в таблицах только при выборе «Мой ник». Страна из профиля попадает в сводку без ника.</p>
  ${s.offline ? '<p class="helpText pending">Нет связи. Изменения сохранятся при следующем подключении.</p>' : ''}
  ${t.key ? (s.confirm ? `<p class="helpText">Удалить все отправленные с этого устройства результаты и выключить отправку? Гараж, кредиты и личная статистика сохранятся.</p><div class="actions"><button class="textButton" data-action="stats-cancel">Отмена</button><button class="textButton danger" data-action="stats-erase">Удалить результаты</button></div>` : `<button class="textButton danger" data-action="stats-confirm">Удалить мои результаты из общего зачёта</button>`) : ''}
  </div>`;
@@ -129,6 +131,15 @@ export class BoardPanel {
     this.s = s;
     this.open = open;
     this.toast = toast;
+  }
+  cup(id, back = false, awards = false) {
+    this.s.cupTrack = id;
+    this.s.cupMode = 'all';
+    this.back = back;
+    this.awards = awards;
+    this.s.scope = 3;
+    this.s.offset = 0;
+    this.show();
   }
   show() {
     const s = this.s,
@@ -147,33 +158,40 @@ export class BoardPanel {
       delete sorts.lap;
       if (s.sort === 'lap') s.sort = 'best';
     }
-    const filters =
-      s.scope === 2
+    const cup = s.scope === 3;
+    const medals = cup && this.awards;
+    const filters = cup
+      ? medals
+        ? ''
+        : classFilters(s, list) + personalCup(s)
+      : s.scope === 2
         ? ''
         : `<div class="boardFilters">${list('track', 'Трасса', courses, s.track === 'all' ? 'all' : 't' + s.track)}${list('mode', 'Режим', modeOptions, s.mode)}${s.scope === 0 ? list('sort', 'Зачёт', sorts, s.sort) + btn('reset', 'stats-refresh', 'Обновить таблицу') : ''}</div>`;
     this.open(
       'stats',
       panel(
-        'Статистика',
-        tabs('stats-scope', ['Общий зачёт', 'Моя езда', 'Публикация'], s.scope) +
+        medals ? 'Достижения' : cup ? 'Зачёт Кубка' : 'Статистика',
+        tabs('stats-scope', ['Общий', 'Моя езда', 'Публикация', 'Кубок'], s.scope) +
           filters +
-          `<div id="boardBody">${s.scope === 2 ? privacy(s) : s.scope === 1 ? career(s) : '<p class="boardEmpty">Загружаем результаты…</p>'}</div>`,
+          `<div id="boardBody">${medals ? collection(s) : s.scope === 2 ? privacy(s) : s.scope === 1 ? career(s) : '<p class="boardEmpty">Загружаем результаты…</p>'}</div>`,
         'rankings'
       )
     );
-    if (s.scope !== 0) return;
+    if (medals || (!cup && s.scope !== 0)) return;
     const node = document.getElementById('boardBody');
     const write = (html) => {
       if (s.serial === id && node?.isConnected) node.innerHTML = html;
     };
     const load = async () => {
       try {
-        if (s.state.pending.length && !s.offline) await s.flush();
-        const data = await s.board();
-        write(standings(s, data));
+        if ((s.state.pending.length || s.state.cups?.length || s.inflight) && !s.offline) await s.flush();
+        if (s.serial !== id) return;
+        const data = cup ? await s.cupBoard() : await s.board();
+        if (s.serial !== id) return;
+        write(cup ? cupRanking(s, data) : standings(s, data));
       } catch {
         write(
-          `<p class="boardEmpty">Общий зачёт недоступен. Личные результаты сохраняются на устройстве.</p><button class="textButton" data-action="stats-refresh">Попробовать снова</button>`
+          `<p class="boardEmpty">${cup ? 'Зачёт Кубка' : 'Общий зачёт'} недоступен. Личные результаты сохраняются на устройстве.</p><button class="textButton" data-action="stats-refresh">Попробовать снова</button>`
         );
       }
     };
@@ -181,8 +199,9 @@ export class BoardPanel {
   }
   select(node) {
     const k = node.dataset.stats;
-    if (!['mode', 'track', 'sort'].includes(k)) return false;
-    this.s[k] = k === 'track' ? node.value.replace(/^t/, '') : node.value;
+    if (!['mode', 'track', 'sort', 'cupTrack', 'cupMode'].includes(k)) return false;
+    this.s[k] =
+      k === 'cupTrack' ? Number(node.value) : k === 'track' ? node.value.replace(/^t/, '') : node.value;
     this.s.offset = 0;
     this.show();
     return true;
@@ -190,12 +209,15 @@ export class BoardPanel {
   handle(id, n) {
     if (id !== 'stats' && !id.startsWith('stats-')) return false;
     const s = this.s;
+    if (id === 'stats-awards' || id === 'stats-cup-board') this.awards = id === 'stats-awards';
     if (id === 'stats') {
+      this.back = this.awards = false;
       s.scope = 0;
       s.offset = 0;
       s.confirm = false;
     }
     if (id === 'stats-scope') {
+      this.awards = false;
       s.scope = n;
       s.confirm = false;
       s.offset = 0;

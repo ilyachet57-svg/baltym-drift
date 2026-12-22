@@ -1,13 +1,15 @@
+import { sheet } from './qualifying.js';
 import { CUP_TRACKS } from './cup-course.js';
 import { cupHash, cupLink, CupRecords, CupSeries } from './cup-series.js';
 import { briefing, regulations, cupResult, shareFallback, tournament } from './cup-ui.js';
 
 export class CupDesk {
-  constructor(open, start, toast) {
+  constructor(open, start, toast, stats) {
+    this.stats = stats;
     this.open = open;
     this.start = start;
     this.toast = toast;
-    this.records = new CupRecords();
+    this.records = stats?.records || new CupRecords();
     this.id = 0;
     this.zone = 0;
   }
@@ -47,13 +49,18 @@ export class CupDesk {
       this.start(this.id, { type: action === 'cup-demo' ? 'demo' : 'train' });
     else if (action === 'cup-qual') {
       this.series = new CupSeries(this.id, this.target);
+      this.round = this.stats?.newCup(this.id, 'cup');
       this.start(this.id, this.series.next);
     } else if (action === 'cup-next' && this.series?.next && run?.done) this.start(this.id, this.series.next);
     else return false;
     return true;
   }
   result(run) {
-    if (run.cup.type === 'qual' || run.cup.type === 'battle') this.series.finish(run, this.records);
+    if (run.cup.type === 'qual' || run.cup.type === 'battle') {
+      const result = this.series.finish(run, this.records);
+      if (result && (run.cup.type === 'qual' || this.series.place))
+        result.earned = this.stats?.cupResult(this.round, this.series.attempts.map(sheet), this.series.place);
+    }
     this.open('result', cupResult(run, this.series));
   }
   async share() {

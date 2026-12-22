@@ -1,3 +1,4 @@
+import { avatarId } from './avatars.js';
 import { nickname } from './profile.js';
 import { ROOM_SIZE } from './netcode.js';
 import { daylight } from './rules.js';
@@ -25,12 +26,19 @@ function validSheet(track, row) {
   return Math.abs(line - Math.max(0, (4 * filled) / plan.weight - 20 * hits)) <= 2.501;
 }
 
-function driver(slot, name) {
-  return { slot, name: nickname(name), here: true, ready: false, scores: [null, null] };
+function driver(slot, name, avatar) {
+  return {
+    slot,
+    name: nickname(name),
+    avatar: avatarId(avatar),
+    here: true,
+    ready: false,
+    scores: [null, null],
+  };
 }
 
-export function newGrid(id, light, name) {
-  return { id, light: daylight(light), series: 1, attempt: 0, drivers: [driver(0, name)] };
+export function newGrid(id, light, name, avatar) {
+  return { id, light: daylight(light), series: 1, attempt: 0, drivers: [driver(0, name, avatar)] };
 }
 
 export function readGrid(t, slot) {
@@ -64,7 +72,14 @@ export function readGrid(t, slot) {
     )
       return null;
     seats.add(p.slot);
-    clean.push({ slot: p.slot, name: nickname(p.name), here: p.here, ready: p.ready, scores: p.scores });
+    clean.push({
+      slot: p.slot,
+      name: nickname(p.name),
+      avatar: avatarId(p.avatar),
+      here: p.here,
+      ready: p.ready,
+      scores: p.scores,
+    });
   }
   if (!clean.some((p) => p.slot === 0 && p.here) || !clean.some((p) => p.slot === slot && p.here))
     return null;
@@ -101,11 +116,11 @@ export function order(t) {
 
 // Only the session owner mutates the grid. A report is bound to the link
 // that supplied it, the series and the attempt, and is final once accepted.
-export function admit(t, name) {
+export function admit(t, name, avatar) {
   if (t.attempt || typeof name !== 'string' || t.drivers.length >= ROOM_SIZE) return;
   let slot = 1;
   while (t.drivers.some((p) => p.slot === slot)) slot++;
-  t.drivers.push(driver(slot, name));
+  t.drivers.push(driver(slot, name, avatar));
   return slot;
 }
 export function leaveGrid(t, slot) {
@@ -155,6 +170,6 @@ export function rematch(t, id) {
   t.series++;
   t.attempt = 0;
   t.id = id;
-  t.drivers = t.drivers.filter((p) => p.here).map((p) => driver(p.slot, p.name));
+  t.drivers = t.drivers.filter((p) => p.here).map((p) => driver(p.slot, p.name, p.avatar));
   return true;
 }

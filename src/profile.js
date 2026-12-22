@@ -1,3 +1,4 @@
+import { avatarId } from './avatars.js';
 import { drivingSettings } from './pad-layout.js';
 import { QUALITIES, videoSettings } from './graphics.js';
 import { CARS, STYLES, PARTS, cleanConfig, DEFAULT_CONFIG } from './specs.js';
@@ -22,6 +23,7 @@ export const KEY = 'baltym-drift-v1';
 const int = (v, max, fallback = 0) => (Number.isInteger(v) ? clamp(v, 0, max) : fallback);
 export const newProfile = () => ({
   name: 'Пилот',
+  avatar: 0,
   enrolled: false,
   country: '',
   credits: 650,
@@ -69,6 +71,7 @@ export function readProfile(store) {
     const p = {
       ...init,
       name: nickname(data.name),
+      avatar: avatarId(data.avatar),
       enrolled: data.enrolled === true,
       country: countryCode(data.country),
       credits: int(data.credits, 999999999, 650),

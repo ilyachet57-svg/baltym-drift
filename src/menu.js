@@ -1,3 +1,4 @@
+import { avatar, avatarField } from './avatars.js';
 import { QUALITIES, SIZES, DETAIL } from './graphics.js';
 import { icon, iconButton as btn, credits, stars } from './icons.js';
 import { bodyShop, repairSummary } from './body-shop.js';
@@ -27,7 +28,7 @@ export function home(p) {
   const t = TRACKS[p.track];
   return `<section class="home safe">
     <header class="mainTop">
-      <button class="profile" data-action="profile">${icon('player')}<span>${p.name}</span>${icon('edit')}</button>
+      <button class="profile" data-action="profile">${avatar(p.avatar)}<span>${p.name}</span>${icon('edit')}</button>
       <div class="tools">${credits(p.credits)}${btn('trophy', 'stats', 'Статистика')}${btn('music', 'music', 'Яндекс Музыка')}${sound(p)}${btn('settings', 'settings', 'Настройки')}${full()}</div>
     </header>
     <div class="menuLeft">
@@ -53,13 +54,14 @@ export function home(p) {
     <div class="homeCar">${vehicleSelector(p)}</div>
     <div class="how">
       <button data-action="how" aria-label="Как играть">${icon('help')}<span>Как играть</span></button>
+      <button data-action="shop" aria-label="Магазин · своя Жига">${icon('shop')}<span>Магазин</span></button>
       <button data-action="clips" aria-label="Записи заездов">${icon('film')}<span>Записи</span></button>
     </div>
   </section>`;
 }
-const panel = (title, content, cls = '', close = 'close') => `
+const panel = (title, content, cls = '', close = 'close', accessory = '') => `
   <div class="shade" data-backdrop="${close}"><section class="window ${cls}" role="dialog" aria-label="${title}" aria-modal="true">
-    <header><h2>${title}</h2>${close ? btn('close', close, 'Закрыть') : ''}</header>${content}
+    <header><h2>${title}</h2>${close ? btn('close', close, 'Закрыть') : accessory}</header>${content}
   </section></div>`;
 const tabs = (id, labels, sel) =>
   `<div class="tabs">${labels.map((s, i) => `<button data-action="${id}" data-value="${i}" class="${i === sel ? 'active' : ''}" aria-pressed="${i === sel}">${s}</button>`).join('')}</div>`;
@@ -141,7 +143,8 @@ function visuals(p, preview) {
         <span>${part.levels[v]}</span>
         <button data-action="style-next" data-value="${key}" aria-label="${part.title} дальше">${icon('next')}</button>
        </div></div>`;
-  }).join('')}`;
+  }).join('')}
+  <button class="shopBanner" data-action="shop">${icon('shop')} <span>Своя Жига по фото</span><b>1 000 ₽</b>${icon('next')}</button>`;
 }
 export function garage(p, style, preview, selected) {
   const c = vehicleSpec(current(p));
@@ -194,9 +197,11 @@ export function profile(p, policy, first = false, code = '') {
   ];
   const form = `<form id="pilotForm" class="pilotForm">
     <div class="pilotFields">
+      ${avatarField(p.avatar)}
       <label>Твой ник<input id="nickname" type="text" aria-label="Твой ник" placeholder="Север" required maxlength="14" autocapitalize="off" spellcheck="false" autocomplete="off" value="${field}" enterkeyhint="next"></label>
       <label>Страна<select id="pilotCountry" aria-label="Страна" required>${countryOptions(p.country, first)}</select></label>
     </div>
+    <div id="avatarGrid" class="avatarGrid" role="group" aria-label="Аватары" hidden></div>
     <label class="pilotShare">Общий зачёт<select id="pilotPublish" aria-label="Общий зачёт">${options.map(([v, label]) => '<option value="' + v + '"' + (policy === v ? ' selected' : '') + '>' + label + '</option>').join('')}</select></label>
     <p id="pilotHint" class="helpText">${profileHint(policy)}</p>
     ${first ? '' : '<div class="line"><span>Кругов пройдено</span><b>' + number(p.laps) + '</b></div>'}
@@ -210,10 +215,10 @@ export function profile(p, policy, first = false, code = '') {
 }
 export function profileHint(policy) {
   if (policy === 'off')
-    return 'Ник виден участникам комнаты. Профиль и новые результаты сохранятся только на этом устройстве.';
+    return 'Ник виден в комнате, аватар тоже виден на квале. Профиль и новые результаты сохранятся только на этом устройстве.';
   return (
-    'В комнате виден твой ник. В рейтинг отправим ' +
-    (policy === 'name' ? 'ник' : 'случайный позывной') +
+    'В комнате виден ник, на квале ещё и аватар. В зачёт отправим ' +
+    (policy === 'name' ? 'ник, аватар' : 'позывной') +
     ' и результаты. Страна видна только в общей сводке.'
   );
 }

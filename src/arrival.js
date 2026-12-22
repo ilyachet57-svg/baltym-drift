@@ -39,7 +39,7 @@ const url = qual
       location.pathname +
       (frameTest ||
       cup ||
-      /^#(meet|rooms|graphics|controls|setup|pedals|layout|handbrake|tilt|repair|convoy|night|ice|66|practice|salon|stats|cars|clips)$/.test(
+      /^#(meet|rooms|graphics|controls|setup|pedals|layout|handbrake|tilt|repair|convoy|night|ice|66|practice|salon|stats|cupstats|awards|shop|cars|clips)$/.test(
         location.hash
       )
         ? cup || location.hash
