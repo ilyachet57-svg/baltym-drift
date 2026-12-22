@@ -13,6 +13,7 @@ export function instruction(zone) {
 export function heatName(cup) {
   if (cup.type === 'demo') return 'Показ';
   if (cup.type === 'train') return 'Пристрелка';
+  if (cup.type === 'live') return 'Онлайн · Q' + cup.attempt;
   if (cup.type === 'qual') return 'Квала ' + cup.attempt + '/2';
   return (cup.lead ? 'Лидер' : 'Погоня') + ' ' + cup.heat + '/2';
 }
@@ -53,7 +54,7 @@ export function sampleCourse(t) {
 // thumbnail. Keep the start on the left and the finish on the right.
 export function sectorProjection(t, points, w, h, pad) {
   const a = points[0],
-    b = points.at(-1),
+    b = points[points.length - 1],
     angle = Math.atan2(b.z - a.z, b.x - a.x);
   const c = Math.cos(angle),
     s = Math.sin(angle);

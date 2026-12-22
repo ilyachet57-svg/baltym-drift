@@ -4,6 +4,9 @@ import {
   backupLink,
   readInvite,
   inviteLink,
+  qualCode,
+  qualLink,
+  cupView,
   externalLink,
   browserChoice,
   inviteMode,
@@ -14,6 +17,9 @@ const by = (id) => document.getElementById(id);
 const shell = by('loading');
 const status = by('arrival-status');
 const invite = readInvite(location);
+const qual = qualCode(location);
+const ticket = invite.code || qual;
+const cup = cupView(location);
 const frameTest = /^#fps(?:=[a-f0-9]{32})?$/.test(location.hash);
 const platform = browserChoice(navigator.userAgent, navigator.maxTouchPoints);
 const mode = inviteMode(location, platform, {
@@ -25,22 +31,24 @@ const mode = inviteMode(location, platform, {
   standalone: navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches,
 });
 const handoff = mode === 'handoff' || mode === 'choice';
-const url = invite.code
-  ? inviteLink(location, invite.code, invite.meet)
-  : location.origin +
-    location.pathname +
-    (frameTest ||
-    /^#cup(?:=[0-3](?:\.\d{1,4}\.\d{1,4})?)?$/.test(location.hash) ||
-    /^#(meet|rooms|graphics|controls|setup|pedals|layout|handbrake|tilt|repair|convoy|night|ice|66|practice|salon|stats|cars|clips)$/.test(
-      location.hash
-    )
-      ? location.hash
-      : new URLSearchParams(location.search).get('venue') === '1'
-        ? '#meet'
-        : '');
+const url = qual
+  ? qualLink(location, qual)
+  : invite.code
+    ? inviteLink(location, invite.code, invite.meet)
+    : location.origin +
+      location.pathname +
+      (frameTest ||
+      cup ||
+      /^#(meet|rooms|graphics|controls|setup|pedals|layout|handbrake|tilt|repair|convoy|night|ice|66|practice|salon|stats|cars|clips)$/.test(
+        location.hash
+      )
+        ? cup || location.hash
+        : new URLSearchParams(location.search).get('venue') === '1'
+          ? '#meet'
+          : '');
 const other = externalLink(url, platform);
 // The older mirror does not yet support cup challenges.
-const backup = /^#cup(?:=|$)/.test(location.hash) ? '' : backupLink(location);
+const backup = cup || qual ? '' : backupLink(location);
 const show = (id) => (by(id).hidden = false);
 const slow = (msg) => {
   if (shell.hidden) return;
@@ -67,15 +75,19 @@ function fail(message) {
 function progress(message) {
   if (!shell.classList.contains('blocked')) status.textContent = message;
 }
-if (invite.code) {
-  by('arrival-title').textContent = invite.meet ? 'Встреча на льду' : 'Приглашение в заезд';
-  by('arrival-code').textContent = invite.code;
+if (ticket) {
+  by('arrival-title').textContent = qual
+    ? 'Квала с друзьями'
+    : invite.meet
+      ? 'Встреча на льду'
+      : 'Приглашение в заезд';
+  by('arrival-code').textContent = ticket;
   show('arrival-ticket');
 }
 // Once the external browser has the invitation, avoid offering a second
 // launch. Copy, retry and the light renderer still appear on a slow load.
 if (platform.inside || mode === 'manual') show('arrival-tools');
-if (other && (platform.inside || !invite.code)) {
+if (other && (platform.inside || !ticket)) {
   const open = by('arrival-open');
   open.href = other;
   open.textContent = 'Открыть в ' + platform.name;
@@ -86,7 +98,7 @@ by('arrival-help').textContent =
     ? 'Если открыл в Telegram, нажми ⋯ и выбери «Открыть в браузере» или скопируй ссылку в ' +
       platform.name +
       '.'
-    : invite.code
+    : ticket
       ? 'При повторной загрузке код комнаты сохранится.'
       : 'Скопируй ссылку и открой её в обычном браузере.';
 const copy = by('arrival-copy');
@@ -108,7 +120,7 @@ copy.onclick = async () => {
 function restart(lite) {
   const u = new URL(url);
   u.searchParams.set('refresh', Date.now().toString(36));
-  if (invite.code && platform.inside) u.searchParams.set('play', '1');
+  if (ticket && platform.inside) u.searchParams.set('play', '1');
   if (lite) u.searchParams.set('lite', '1');
   location.replace(u.href);
 }
@@ -214,20 +226,28 @@ function offerBrowser(play) {
 }
 window.baltymArrival = {
   manual: mode === 'manual',
-  start(src, paths, trial, extra = []) {
+  start(src, paths, trial, extra = [], preload = []) {
     if (frameTest) {
       src = trial;
       paths = [...new Set([...paths, ...extra])];
     }
     const play = () => {
       if (entry) return;
-      progress(invite.code ? 'Готовим игру для входа в комнату…' : 'Загружаем игру…');
+      progress(ticket ? 'Готовим игру для входа в комнату…' : 'Загружаем игру…');
       late = setTimeout(
         () => slow('Загрузка идёт дольше обычного. Можно открыть игру в другом браузере.'),
         9500
       );
       window.addEventListener('error', error, true);
       this.ready = Promise.all(paths.map((path) => sheet(path))).then((results) => results.every(Boolean));
+      if (!frameTest)
+        for (const path of preload) {
+          const hint = document.createElement('link');
+          hint.rel = 'modulepreload';
+          hint.crossOrigin = 'anonymous';
+          hint.href = path;
+          document.head.appendChild(hint);
+        }
       entry = document.createElement('script');
       entry.type = 'module';
       entry.crossOrigin = 'anonymous';

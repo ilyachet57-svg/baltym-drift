@@ -2,7 +2,7 @@ import { icon } from './icons.js';
 import { panel, action } from './menu.js';
 import { CUP_TRACKS } from './cup-course.js';
 import { CUP_PILOTS } from './cup-drivers.js';
-import { CUT, FILL, OMT, ROUNDS } from './cup-series.js';
+import { CUT, FILL, OMT, ROUNDS, qualifyingMark } from './cup-series.js';
 import { mark, heatName, instruction, turnName, scheme } from './cup-guide.js';
 
 const pilot = (i) => (i === -1 ? 'Ты' : CUP_PILOTS[i].name);
@@ -111,7 +111,7 @@ export function briefing(t, selected, record, target) {
       '<div class="cupScales">' +
       parts.map((n, i) => '<span><b>' + [40, 40, 20][i] + '</b>' + n + '</span>').join('') +
       '</div>' +
-      '<p>В зачёт идёт лучшая из двух попыток. Для ТОП-4 набери от ' +
+      '<p>В зачёт идёт лучшая из двух попыток. Набери от ' +
       CUT +
       ' баллов и возьми хотя бы ' +
       FILL +
@@ -120,7 +120,10 @@ export function briefing(t, selected, record, target) {
       recordLine +
       '</div>' +
       '<div class="cupGo">' +
+      '<div class="actions cupFormats">' +
       action('cup-qual', 'На квалу', 'flag') +
+      guide('qual-open', 'С друзьями', 'users') +
+      '</div>' +
       '<div class="actions">' +
       guide('cup-demo', 'Показ', 'play') +
       guide('cup-train', 'Тренировка', 'steer') +
@@ -133,6 +136,11 @@ export function regulations() {
   return panel(
     'Судейское задание',
     '<div class="cupRuleText"><h3>Квала · две попытки</h3>' +
+      '<p>В зачёт идёт проезд от ' +
+      CUT +
+      ' баллов с заполнением хотя бы одной зоны от ' +
+      FILL +
+      '%. Незачётная попытка не даёт рекорда и приносит ноль при посеве и в дуэли.</p>' +
       '<p>Разгоняйся от старта. На разметке «3–2–1» ставь машину в занос у последнего конуса. Белый пунктир ведёт центр машины. Синие стрелки показывают, где перекладывать.</p>' +
       '<h3>40 · траектория</h3>' +
       '<p><b class="oz">OZ · внешка.</b> Веди задний бампер по штриховке от входа до выхода. Длинные зоны весят в полтора раза больше точечных.</p>' +
@@ -148,6 +156,8 @@ export function regulations() {
       '<p>Складываем два проезда. Разница до ' +
       OMT +
       ' баллов включительно — ОМТ, ещё одна пара. При полной ничьей после ОМТ решает посев.</p>' +
+      '<h3>С друзьями · онлайн-квала</h3>' +
+      '<p>Пригласи до трёх друзей. Два старта на одном конфиге, у каждого свободный лёд и 90 секунд на попытку. Лучший проезд определяет место, при равенстве решает второй. Два одинаковых результата делят место. Нажми на баллы в таблице, чтобы посмотреть зоны.</p>' +
       '<p>Это правила Кубка Балтыма. Соперники в сетке — боты. Другу можно отправить свою квалу и сравнить два проезда по ссылке. Рекорды хранятся на этом устройстве.</p></div>' +
       guide('cup-back', 'К конфигу', 'prev'),
     'cupSheet cupRules',
@@ -172,6 +182,10 @@ const fixes = {
 };
 function feedback(r, run) {
   if (r.zero) return fixes[r.zero] || r.zero;
+  if (['live', 'qual', 'train'].includes(run.cup.type) && !qualifyingMark(r))
+    return r.score < CUT
+      ? 'Вне зачёта. Набери хотя бы ' + CUT + ' балла и заполни одну зону от ' + FILL + '%.'
+      : 'Вне зачёта. Заполни хотя бы одну зону на ' + FILL + '%.';
   if (!run.lead) return 'У двери ' + mark(r.close) + ' с · лучшая связка ' + mark(r.best) + ' с';
   if (r.late) return 'Поздняя постановка. Задай угол уже у последнего конуса.';
   if (r.hits) return 'Касания бруствера · ' + r.hits + '. Оставь корме чуть больше места.';
@@ -182,7 +196,7 @@ function feedback(r, run) {
     ? 'Клипы собраны. Удерживай ' + run.plan.angle + '° дольше на всей дуге.'
     : 'Чистая линия. Держи темп до самой отсечки.';
 }
-function breakdown(run, r, pb) {
+export function breakdown(run, r, pb) {
   const values = run.lead ? [40, 40, 20] : [40, 30, 20, 10];
   const rows = (run.lead ? parts : chase)
     .map(
@@ -251,8 +265,8 @@ function qualSummary(series) {
   if (first)
     html =
       '<h3>Осталась попытка</h3><p>Первый проезд · ' +
-      mark(attempts[0].score) +
-      '. В зачёт пойдёт лучшая оценка.</p>';
+      mark(qualifyingMark(attempts[0])) +
+      ' в зачёте. Оставим лучший результат.</p>';
   else if (ranking.length)
     html = seeding(series) + '<p class="cupNext">Полуфинал · ' + label(next.rival) + ' · бот</p>';
   else

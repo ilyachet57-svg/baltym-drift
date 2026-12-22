@@ -26,7 +26,12 @@ function arrival() {
         const css = await readFile('src/arrival.css', 'utf8');
         const styles = html.match(/<link [^>]*rel="stylesheet"[^>]*>/g) || [];
         const urls = styles.map((tag) => tag.match(/href="([^"]+)"/)[1]);
-        for (const tag of styles) html = html.replace(tag, '');
+        // Static modulepreload is fetched by the browser's parser before
+        // the messenger can hand off to Safari or Chrome. Restore these
+        // hints only when this document will actually run the game.
+        const hints = html.match(/<link [^>]*rel="modulepreload"[^>]*>/g) || [];
+        const preload = hints.map((tag) => tag.match(/href="([^"]+)"/)[1]);
+        for (const tag of [...styles, ...hints]) html = html.replace(tag, '');
         // Do not start a second game behind Telegram while switching to
         // Safari or Chrome. Leave Vite's development client untouched.
         const entry = html.match(
@@ -55,6 +60,8 @@ function arrival() {
               JSON.stringify(trial) +
               ',' +
               JSON.stringify(extra) +
+              ',' +
+              JSON.stringify(preload) +
               ');</script>'
           );
       },

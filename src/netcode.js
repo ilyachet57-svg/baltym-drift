@@ -174,7 +174,7 @@ export class RemoteDriver {
   // anchoring them to receipt time so the estimate cannot drift away.
   receive(a, received, time) {
     if (!validState(a) || !Number.isFinite(received)) return false;
-    const prev = this.list.at(-1);
+    const prev = this.list[this.list.length - 1];
     if (prev && a[0] <= prev.a[0]) return false;
     if (!Number.isFinite(time)) {
       time = received;

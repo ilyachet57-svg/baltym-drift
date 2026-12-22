@@ -249,6 +249,7 @@ try {
     const link = url + '?room=RACER3&meet=1';
     for (const scenario of [
       'entry',
+      'qual',
       'retry',
       'css',
       'three',
@@ -261,6 +262,25 @@ try {
     ]) {
       if (process.argv.some((s) => s.startsWith('--only=')) && !process.argv.includes('--only=' + scenario))
         continue;
+      if (scenario === 'qual') {
+        const invite = url + '?qual=RACER3';
+        const guest = await open('preview', invite, true, 'canvas');
+        await handoffLink(guest, invite);
+        await guest.locator('#arrival-here').tap();
+        await enrollEmbedded(guest);
+        await guest.locator('#qualCode').waitFor();
+        assert.equal(await guest.locator('#qualCode').inputValue(), 'RACER3');
+        await press(guest, 'qual-back');
+        await guest.locator('.cupBrief').waitFor();
+        await press(guest, 'cup-train');
+        await guest.locator('#hud.isCup #kmh').waitFor();
+        await guest.waitForTimeout(300);
+        assert.equal(await guest.locator('body.lightMode').count(), 1);
+        assert.equal(await guest.locator('#roomForm').count(), 0);
+        console.log('Qual handoff, offline retry code, no storage and training OK');
+        await guest.close();
+        continue;
+      }
       const p = await open(
         'preview',
         scenario === 'old' ? url + '#room=RACER3&meet=1' : link,

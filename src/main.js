@@ -11,6 +11,9 @@ import './tilt.css';
 import './driver.css';
 import './connection-status.css';
 import './cup.css';
+import './qual.css';
+import { QualDesk } from './qual.js';
+import { livePause } from './qual-ui.js';
 import { CupRun } from './cup-run.js';
 import { CUP_TRACKS } from './cup-course.js';
 import { STOCK } from './cup-drivers.js';
@@ -61,7 +64,7 @@ import { damagedPanel } from './body-shop.js';
 import { advancePose } from './netcode.js';
 import { Multiplayer, inviteCode } from './multiplayer.js';
 import { countryCode } from './countries.js';
-import { pastedInvite } from './invites.js';
+import { pastedInvite, qualCode, cupView } from './invites.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = $('ui'),
@@ -83,6 +86,22 @@ let poses = new PoseSmoother();
 const controls = new Controls(pad, p.settings, dispatch, () => sound.unlock());
 const iceChat = new IceChat(hud.root, controls);
 const cupDesk = new CupDesk(openDialog, startCup, toast);
+const qual = new QualDesk({
+  open: openDialog,
+  toast,
+  profile: p,
+  desk: cupDesk,
+  start: (id, daylight, when, cup) => start('cup', id, 0, when, { cup, daylight }),
+  timeout: () => {
+    if (run?.cup?.type !== 'live' || run.done) return;
+    run.withdraw('Время вышло');
+    finish();
+  },
+  back: () => {
+    switchMenu();
+    cupDesk.show();
+  },
+});
 let screen = 'boot',
   popup = '',
   world,
@@ -255,6 +274,7 @@ function saveMeeting(end = true) {
   save();
 }
 function switchMenu(dest = 'home') {
+  if (qual.active) qual.dispose();
   saveMeeting();
   stats.end();
   recorder.end();
@@ -300,6 +320,7 @@ function dialog(kind) {
   else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps, p.settings.assist));
 }
 function closeDialog() {
+  if (popup === 'qual') return qual.handle('escape');
   if (popup === 'cupRules') return cupDesk.show();
   if (popup === 'cupGrid' || popup === 'cupShare') return resultWindow();
   if (popup === 'cup' && cupLink(location.hash))
@@ -364,13 +385,16 @@ function drive66(time) {
   return start('solo', route66.id, 0, 0, { from66: time, view: 0, daylight: theme66 });
 }
 function showWelcome() {
-  if (popup !== 'welcome') openDialog('welcome', menu.profile(p, stats.state.policy, true, inviteCode()));
+  if (popup !== 'welcome')
+    openDialog('welcome', menu.profile(p, stats.state.policy, true, inviteCode() || qualCode(location)));
 }
 function openAddress(manual = false) {
+  if (qual.active) return;
   const code = inviteCode();
+  const live = qualCode(location);
   // Shared workshop views can be inspected without registering. While
   // enrolling, don't consume the URL or a seat, even on a slow phone.
-  if (!p.enrolled && (code || !galleryHash(location.hash) || world.lite)) {
+  if (!p.enrolled && (code || live || !galleryHash(location.hash) || world.lite)) {
     if (screen === 'inspect') {
       changeScreen('home');
       drawSetup();
@@ -378,6 +402,8 @@ function openAddress(manual = false) {
     return showWelcome();
   }
   if (code) network.followInvite(manual);
+  else if (live && !network.active && !popup && ['home', 'garage'].includes(screen))
+    qual.follow(live, manual);
   else startLinkedSession();
 }
 function startLinkedSession() {
@@ -391,6 +417,12 @@ function startLinkedSession() {
   if (screen !== 'home' && screen !== 'garage') return;
   const cup = cupLink(location.hash);
   if (cup) return cupDesk.show(cup);
+  const onlineCup = /^#qual(?:=([0-3]))?$/.exec(location.hash);
+  if (onlineCup) {
+    cupDesk.id = Number(onlineCup[1] || 0);
+    cupDesk.zone = 0;
+    return qual.setup();
+  }
   if (location.hash === '#66') return preview66();
   if (['#setup', '#pedals', '#layout', '#handbrake'].includes(location.hash))
     return driverOptions.action(location.hash.slice(1));
@@ -504,7 +536,8 @@ function pause() {
   stats.checkpoint();
   recorder.pause();
   changeScreen('pause');
-  dialog('pause');
+  if (run?.cup?.type === 'live') openDialog('pause', livePause());
+  else dialog('pause');
 }
 function resume() {
   if (screen !== 'pause') return;
@@ -534,6 +567,7 @@ function finish() {
   if (run.mode === 'online') network.finish(run);
 }
 function resultWindow() {
+  if (run?.cup?.type === 'live') return qual.result(run);
   if (run?.cup) return cupDesk.result(run);
   openDialog(
     'result',
@@ -593,6 +627,7 @@ function dispatch(id, value) {
   if (id === 'mic' && (!network.active || !network.ready)) return;
   const n = Number(value);
   if (screen === 'inspect') return leaveShowroom(world.inspection.act(id, n));
+  if (id.startsWith('qual-') || (popup === 'qual' && id === 'escape')) return qual.handle(id, n);
   if (id === 'cup-speed' && run?.demo && screen === 'drive') {
     run.slow = !run.slow;
     hud.nodes.demoSpeed.textContent = run.slow ? '×0,5' : '×1';
@@ -923,6 +958,8 @@ document.addEventListener('submit', (e) => {
       save();
       closeDialog();
     }
+  } else if (e.target.id === 'qualForm' && popup === 'qual') {
+    qual.join($('qualCode').value);
   } else if (e.target.id === 'roomForm' || e.target.id === 'chatForm') {
     network.submit(e.target.id);
     if (iceChat.input && !iceChat.input.value) iceChat.input.blur();
@@ -1046,7 +1083,8 @@ document.addEventListener('fullscreenchange', () => {
 window.addEventListener('online', () => stats.flush(true));
 let departed = '';
 window.addEventListener('pagehide', () => {
-  departed = network.active ? (network.meet ? 'meet' : 'race') : '';
+  departed = network.active ? (network.meet ? 'meet' : 'race') : qual.active ? 'qual' : '';
+  if (qual.active) qual.dispose(true);
   if (departed) {
     saveMeeting();
     stats.end();
@@ -1063,7 +1101,9 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('pageshow', (e) => {
   if (!e.persisted || !departed) return;
   switchMenu();
-  if (departed === 'meet') network.meeting.open('Выезд сохранён. Для встречи снова подключись к площадке.');
+  if (departed === 'qual') qual.setup('', 'Вкладка закрыла соединение. Войди в комнату ещё раз.');
+  else if (departed === 'meet')
+    network.meeting.open('Выезд сохранён. Для встречи снова подключись к площадке.');
   else network.open('', 'Вкладка закрыла соединение. Войди в комнату ещё раз.');
   departed = '';
 });
@@ -1080,6 +1120,10 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 function tick(dt, now) {
   const online = run.mode === 'online';
+  if (run.cup?.until && now >= run.cup.until) {
+    run.withdraw('Время вышло');
+    return finish();
+  }
   const wait = Math.max(0, (netStart - now) / 1000);
   if (!wait) accumulator += run.demo && run.slow ? dt * 0.5 : dt;
   if (run.track.arena) {
@@ -1247,7 +1291,15 @@ async function boot() {
   const graphics = params.get('lite') !== '1' && window.WebGL2RenderingContext ? loadWorld() : null;
   if (arrival?.ready && !(await arrival.ready))
     return arrival.fail('Не удалось загрузить интерфейс. Попробуй ещё раз или открой ссылку в браузере.');
-  if (params.get('venue') === '1' && !inviteCode()) {
+  if (params.has('view') && cupView(location) && !inviteCode() && !qualCode(location)) {
+    const destination = cupView(location);
+    params.delete('view');
+    const tail = params.toString();
+    try {
+      history.replaceState(null, '', location.pathname + (tail ? '?' + tail : '') + destination);
+    } catch {}
+  }
+  if (params.get('venue') === '1' && !inviteCode() && !qualCode(location)) {
     params.delete('venue');
     const tail = params.toString();
     try {
@@ -1331,6 +1383,7 @@ async function boot() {
       replays,
       stats,
       network,
+      qual,
     };
 }
 boot().catch((err) => {

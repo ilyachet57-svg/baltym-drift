@@ -103,7 +103,7 @@ export class MiniMap {
       }
     } else if (cup) {
       const j = run.lineJudge;
-      dot(this.points.at(-1), '#fff', 6);
+      dot(this.points[this.points.length - 1], '#fff', 6);
       for (const z of cup.zones) {
         const i = z.index;
         const ink = i < j.next ? (j.fills[i] > 0.1 ? '#91ffd1' : '#a2b3c1') : z.color;

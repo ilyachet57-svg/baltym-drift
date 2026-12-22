@@ -28,6 +28,31 @@ export function readInvite(loc) {
   }
   return { code: '', meet: false };
 }
+// A qualifying link never consumes a place in a driving room, or vice versa.
+export function qualCode(loc) {
+  return readInvite(loc).code ? '' : cleanCode(new URLSearchParams(loc.search).get('qual'));
+}
+export function qualLink(loc, code) {
+  const clean = cleanCode(code);
+  return loc.origin + loc.pathname + (clean ? '?qual=' + clean : '');
+}
+export function pastedQual(value) {
+  const text = String(value || '').trim();
+  const link = text.match(/https?:\/\/[^\s<>"']+/i);
+  if (!link) return cleanCode(text);
+  try {
+    return qualCode(new URL(link[0]));
+  } catch {
+    return '';
+  }
+}
+// Use a query during a browser handoff. Android intents reserve the hash.
+export function cupView(loc) {
+  const valid = /^#(?:cup(?:=[0-3](?:\.\d{1,4}\.\d{1,4})?)?|qual(?:=[0-3])?)$/;
+  if (valid.test(loc.hash)) return loc.hash;
+  const requested = '#' + new URLSearchParams(loc.search).get('view');
+  return valid.test(requested) ? requested : '';
+}
 export function pastedInvite(value) {
   const text = String(value || '').trim();
   const link = text.match(/https?:\/\/[^\s<>"']+/i);
@@ -56,7 +81,8 @@ export function backupLink(loc) {
 }
 export function cleanAddress(loc) {
   const url = new URL(loc.href);
-  if (readInvite(loc).code) {
+  if (readInvite(loc).code || qualCode(loc)) {
+    url.searchParams.delete('qual');
     url.searchParams.delete('room');
     url.searchParams.delete('meet');
     url.searchParams.delete('via');
@@ -91,7 +117,7 @@ export function browserChoice(ua, touch = 0, env = typeof window === 'undefined'
 // WebViews may have no storage at all, so a returned intent is marked in
 // its URL. Only an explicit "play here" starts the game in that WebView.
 export function inviteMode(loc, platform, { framed = false, preview = false, standalone = false } = {}) {
-  if (!readInvite(loc).code) return 'none';
+  if (!readInvite(loc).code && !qualCode(loc)) return 'none';
   if (framed || preview) return 'manual';
   const params = new URLSearchParams(loc.search);
   if (
@@ -127,8 +153,11 @@ export function externalLink(link, platform) {
   // tokens or arbitrary intent parameters from the address bar.
   const invite = readInvite(url);
   let safe = inviteLink(url, invite.code, invite.meet);
-  if (invite.code) safe += '&via=browser';
-  if (!invite.code && url.hash === '#meet') safe += '?venue=1';
+  const qual = qualCode(url);
+  if (qual) safe = qualLink(url, qual);
+  if (invite.code || qual) safe += '&via=browser';
+  else if (url.hash === '#meet') safe += '?venue=1';
+  else if (cupView(url)) safe += '?view=' + encodeURIComponent(cupView(url).slice(1));
   if (platform.ios) return 'x-safari-' + safe;
   if (platform.android)
     return (

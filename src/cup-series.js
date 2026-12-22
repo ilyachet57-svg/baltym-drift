@@ -9,6 +9,11 @@ export const ROUNDS = ['Полуфинал', 'За третье место', 'Ф
 const tenth = (n) => Math.round(n * 10) / 10;
 const valid = (n) => Number.isFinite(n) && n >= 0 && n <= 100;
 
+// Both cutoffs apply to a single pass. A good line on one pass must not
+// qualify a higher, entirely off-line mark from the other pass.
+export const qualifyingMark = ({ score, fills }) =>
+  score >= CUT && fills?.some((n) => n >= FILL) ? score : 0;
+
 // A challenge contains the two marks only. No driver info, room tokens
 // or install ID are put in the link, and no server records come from it.
 export function cupLink(hash) {
@@ -20,7 +25,7 @@ export function cupLink(hash) {
   return { id, target };
 }
 export function cupHash(id, attempts) {
-  const scores = attempts.map((v) => v.score);
+  const scores = attempts.map((v) => (v.fills && valid(v.score) ? qualifyingMark(v) : v.score));
   if (scores.length !== 2 || !scores.every(valid) || !Number.isInteger(id) || !CUP_TRACKS[id]) return null;
   return '#cup=' + id + '.' + scores.map((v) => Math.round(v * 10)).join('.');
 }
@@ -106,7 +111,7 @@ export class CupSeries {
     this.result = null;
   }
   get best() {
-    return Math.max(0, ...this.attempts.map((v) => v.score));
+    return Math.max(0, ...this.attempts.map(qualifyingMark));
   }
   get rival() {
     return this.match?.rival;
@@ -123,10 +128,10 @@ export class CupSeries {
       this.next = { type: 'qual', attempt: 2 };
       return;
     }
-    const marks = this.attempts.map((v) => v.score);
+    const marks = this.attempts.map(qualifyingMark);
     this.next = null;
     if (this.target) this.duel = Math.sign(compareMarks(this.target, marks));
-    if (!this.attempts.some((v) => v.score >= CUT && v.fills.some((n) => n >= FILL))) return;
+    if (!marks.some(Boolean)) return;
     this.ranking = [
       ...QUALIFYING[this.id].map((scores, driver) => ({ driver, scores })),
       { driver: -1, scores: marks },
@@ -162,7 +167,7 @@ export class CupSeries {
     else this.battle(result);
     result.pb = records.save(
       this.id,
-      result.self.zero || result.cup.type !== 'qual' ? 0 : result.self.score,
+      result.self.zero || result.cup.type !== 'qual' ? 0 : qualifyingMark(result.self),
       this.place
     );
     return result;

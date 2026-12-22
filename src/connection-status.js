@@ -15,7 +15,7 @@ export function motionStatus(network, now) {
     if (active || (!link.radio && link.peerConnection)) direct++;
     else if (fast?.canRetry) retries.push(fast);
     const d = network.drivers.get(slot);
-    const latest = d?.list.at(-1);
+    const latest = d?.list[d.list.length - 1];
     if (!latest || d.done || d.pose.parked) continue;
     if (now - latest.received > 1100) silent = true;
     else if (Number.isFinite(d.transit)) delay = Math.max(delay, d.transit);

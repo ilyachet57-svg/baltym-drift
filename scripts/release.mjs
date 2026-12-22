@@ -86,6 +86,8 @@ if (workshop.length !== 1) throw new Error('Missing workshop chunk');
 const index = join(output, 'index.html');
 const html = await readFile(index, 'utf8');
 if (!html.includes('<head>')) throw new Error('Missing document head');
+if (/<link [^>]*rel=["'](?:modulepreload|stylesheet)["']/i.test(html))
+  throw new Error('Game assets must wait for the invitation handoff');
 await writeFile(
   index,
   html

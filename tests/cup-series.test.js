@@ -69,6 +69,19 @@ test('advancement needs a clean run with a zone; two incomplete runs cannot be c
   const exact = seed(32, 0);
   assert.equal(exact.next.type, 'battle');
 });
+test('a higher mark without a zone cannot piggyback on a lower qualifying pass, a link or the PB', () => {
+  const s = new CupSeries(0, [48, 0]);
+  const records = new CupRecords(storage());
+  for (const self of [marks(54, 0), marks(47.8, 25)]) {
+    s.finish({ done: true, track: s.track, cup: s.next, result: () => ({ self }) }, records);
+  }
+  assert.equal(s.best, 47.8);
+  assert.equal(s.duel, -1);
+  assert.deepEqual(s.ranking[s.seed].scores, [0, 47.8]);
+  assert.equal(records.rows[0].best, 47.8);
+  assert.equal(cupHash(0, s.attempts), '#cup=0.0.478');
+});
+
 test('top four pairs first vs fourth and second vs third, then a different rival in either medal battle', () => {
   for (let id = 0; id < 4; id++)
     for (const best of [99, 75, 60, 35]) {

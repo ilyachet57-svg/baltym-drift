@@ -1,0 +1,345 @@
+.cupBrief .cupGo .cupFormats {
+  grid-template-columns: 1fr 1fr;
+}
+.cupBrief .cupGo .cupFormats .secondary {
+  color: var(--mint);
+  border-color: #52e0d585;
+  background: #30b9bb1a;
+  font-size: 1em;
+}
+.cupBrief .cupGo .cupFormats .primary {
+  font-size: 1em;
+  padding-inline: 0.7em;
+}
+.qualSheet .cupChart {
+  min-height: 0;
+}
+.qualSheet .cupPlan {
+  height: clamp(128px, 22vh, 184px);
+}
+.qualSheet .cupSummary {
+  justify-content: center;
+}
+.qualSheet .cupSummary > button {
+  flex: none;
+}
+.qualSheet .primary:disabled,
+.qualSheet .secondary:disabled {
+  background: #35485d;
+  box-shadow: none;
+  color: #b1c7d7;
+  cursor: default;
+  opacity: 0.76;
+  filter: none;
+}
+.qualSheet p.qualNote {
+  font-weight: 620;
+  font-size: 0.95em;
+  color: var(--amber);
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.qualSheet .cupFoot span {
+  color: var(--gray);
+  font-size: 0.87em;
+}
+#qualForm {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--hair);
+  padding-top: var(--cupGap);
+}
+#qualForm label {
+  color: #ceddeb;
+  font-weight: 650;
+  font-size: 0.95em;
+}
+#qualForm > div {
+  display: grid;
+  grid-template-columns: 1fr 7.8em;
+  gap: 10px;
+}
+#qualCode,
+#qualCopy {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 38px;
+  max-height: 46px;
+  color: var(--ice);
+  background: #081929;
+  border: 1px solid #54759388;
+  border-radius: 8px;
+  font: 550 16px var(--body);
+  padding: 6px 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#qualCopy {
+  height: 40px;
+}
+#qualCode:focus,
+#qualCopy:focus {
+  border-color: var(--mint);
+}
+.qualShare {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0a1a2c;
+  padding: 6px 14px;
+  border-radius: 9px;
+}
+.qualShare strong {
+  font: 400 1.55em/1 var(--display);
+  letter-spacing: 0.11em;
+}
+.qualShare .cupMinor {
+  color: var(--mint);
+  font-size: 1.02em;
+}
+.qualShare .qualSend {
+  min-height: 34px;
+  min-width: 36px;
+  border-left: 1px solid var(--hair);
+  padding-left: 0.65em;
+}
+.qualSeat {
+  display: grid;
+  grid-template-columns: 2em 1fr auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 2.55em;
+  border-bottom: 1px solid var(--hair);
+  color: #89a5bb;
+}
+.qualSeat span:last-child {
+  font-size: 0.89em;
+}
+.qualSeat.occupied b {
+  color: #f4fdff;
+}
+.qualSeat.occupied span:last-child,
+.qualDriver b {
+  color: var(--mint);
+}
+.qualSeat b,
+.qualDriver span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.qualBoard .cupGridLine {
+  grid-template-columns: minmax(0, 1.9fr) repeat(2, 1fr) 1.07fr;
+  align-items: center;
+  min-height: 2.7em;
+  font-variant-numeric: tabular-nums;
+  padding: 0.14em 0.28em;
+  gap: 2px;
+}
+.qualBoard .cupGridLine:first-child {
+  min-height: 2.05em;
+}
+.qualBoard .cupGridLine > span:not(.qualDriver, :first-child),
+.qualBoard .cupGridLine:first-child > span:not(:first-child) {
+  text-align: center;
+}
+.qualBoard .cupGridLine > button {
+  font-size: 1em;
+  min-height: 2.42em;
+  justify-content: center;
+  font-weight: 650;
+  border-radius: 6px;
+  background: #a5c4db0b;
+}
+.qualBoard .cupGridLine > button[aria-pressed='true'] {
+  color: #102239;
+  background: var(--mint);
+}
+.qualBoard .cupGridLine > button.unrated {
+  text-decoration: line-through;
+  text-decoration-color: #ff916d;
+}
+.qualBoard .cupGridLine > button:hover {
+  box-shadow: inset 0 0 0 1px #8ee4e3;
+}
+.qualBoard .qualDriver {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.qualDriver i {
+  font-style: normal;
+  color: var(--gray);
+}
+.qualResults .cupSummary > small {
+  font-size: 0.88em;
+  color: #bbd1e4;
+}
+.qualResults .cupGo {
+  margin-top: 0;
+}
+.qualResults .cupGo .actions {
+  grid-template-columns: 0.92fr 1.08fr;
+}
+.qualResults .cupGo .actions .primary {
+  font-size: 0.95em;
+}
+.qualResults .cupHeading {
+  flex-wrap: wrap;
+}
+.qualResults .cupHeading > b {
+  font: 550 1.6em/1 var(--numbers);
+  color: var(--mint);
+}
+.qualResults .qualParts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.qualParts > div {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  padding: 8px 0;
+  background: #091b2b;
+  border-radius: 8px;
+  color: #bed3e4;
+  font-size: 0.94em;
+}
+.qualParts b {
+  color: white;
+  font: 570 1.6em/1.1 var(--numbers);
+}
+.qualRead em {
+  font-weight: 640;
+  font-style: normal;
+  color: var(--gray);
+}
+.qualRead em.plus {
+  color: var(--mint);
+}
+.qualRead em.minus {
+  color: #ff9979;
+}
+.qualRead .cupMinor {
+  align-self: flex-start;
+  color: var(--mint);
+}
+@media (max-width: 740px) {
+  .cupBrief .cupGo .cupFormats .skew {
+    font-size: 12px;
+    padding-inline: 0.35em;
+  }
+  .qualSheet .cupGo .actions .icon {
+    display: none;
+  }
+}
+@media (min-width: 546px) and (max-height: 520px) {
+  .qualSheet .cupPlan {
+    height: clamp(82px, 30vh, 141px);
+  }
+  .qualSheet .qualSeat {
+    min-height: 2.02em;
+  }
+  .qualSheet .cupSummary {
+    gap: 7px;
+  }
+  .qualSheet .cupChart {
+    flex: 0 1 auto;
+  }
+  .qualSheet .cupGo {
+    gap: 5px;
+  }
+  .qualShare {
+    padding: 3px 11px;
+  }
+  .qualSheet .cupGridLine {
+    min-height: 2.24em;
+  }
+  .qualSheet .cupGridLine > button {
+    min-height: 2.1em;
+  }
+  .qualParts > div {
+    padding: 5px 0;
+  }
+  .qualSheet .qualRead {
+    gap: 7px;
+  }
+}
+@media (max-width: 655px) and (min-height: 495px), (max-width: 545px) {
+  .qualSheet .cupPlan {
+    height: clamp(75px, 16vh, 135px);
+  }
+  .qualSheet .cupFoot {
+    flex-wrap: wrap;
+  }
+  .qualSheet.qualResults .cupGo .actions .primary {
+    font-size: 12px;
+  }
+  .qualSheet .qualSeat {
+    min-height: 2.3em;
+  }
+  .qualSheet .cupFoot span {
+    font-size: 0.82em;
+  }
+}
+@media (max-width: 545px) and (max-height: 690px) {
+  .qualSheet .cupPlan {
+    height: 78px;
+  }
+  .qualSheet .cupFoot {
+    padding-top: 0;
+  }
+  .qualSheet .cupSummary,
+  .qualSheet.qualResults .cupRead {
+    gap: 6px;
+  }
+  .qualSheet .cupGridLine,
+  .qualSheet .cupGridLine > button {
+    min-height: 2.3em;
+  }
+  .qualSheet .cupGo .actions button,
+  .qualSheet .cupSummary > button {
+    min-height: 36px;
+  }
+  .qualSheet .cupSummary > button {
+    font-size: 12px;
+  }
+  .qualSheet .cupScore strong {
+    font-size: 37px;
+  }
+  .qualSheet .cupRows {
+    gap: 5px;
+  }
+  .qualSheet .cupSummary p,
+  .qualSheet .cupRead p {
+    line-height: 1.26;
+  }
+  .qualSheet .cupSummary > small {
+    font-size: 11px;
+  }
+  .qualSheet .qualParts > div {
+    padding: 4px 0;
+  }
+  .qualSheet .cupMinor {
+    min-height: 30px;
+  }
+  .qualSheet .qualSeat {
+    min-height: 1.94em;
+  }
+  .qualSheet .cupFoot span {
+    font-size: 10px;
+  }
+}
+@media (max-width: 360px) {
+  .cupBrief .cupGo .cupFormats .skew {
+    font-size: 11px;
+  }
+  .qualSheet .cupFoot span {
+    display: none;
+  }
+}

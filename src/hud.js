@@ -190,13 +190,16 @@ export class Hud {
         setText(el.meetAlert, run.unread || '');
       }
     } else if (run.cup) {
+      const remaining = run.cup.until ? Math.ceil((run.cup.until - performance.now()) / 1000) : Infinity;
+      const warn = remaining <= 15;
+      if (warn) setText(el.progress, Math.max(0, remaining) + ' с');
       if (run.time - this.lastCup >= 0.075 || run.done) {
         this.lastCup = run.time;
         const [cue, detail, ink] = callout(run);
         if (el.timer.textContent !== cue) el.timer.style.color = ink;
         setText(el.timer, cue);
         setText(el.gate, !run.lead ? spacing(run.chaseJudge.gap) : detail);
-        setText(el.progress, pct + '%');
+        if (!warn) setText(el.progress, pct + '%');
         setText(el.total, decimal(run.total));
         setText(
           el.combo,
