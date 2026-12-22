@@ -1,10 +1,14 @@
 // Built by scripts/release.mjs. Only cache files that ship with this game,
 // and keep other GitHub Pages projects on the same origin untouched.
 const prefix = 'baltym-drift:' + self.registration.scope + ':';
-const version = prefix + "f68822b31bf4dd";
-const files = ["assets/bundler-BgeIjRUe.js","assets/coachwork-C4llhdIx.bin","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-CLczZXkf.js","assets/index-CW8Um40r.css","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/three-8xB4Fd5P.js","assets/world-Ne5NOVKA.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
+const version = prefix + "d4b40709f3373f";
+const files = ["assets/bundler-CyCwMtg6.js","assets/coachwork-DSZ_p074.bin","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-BupG75ES.js","assets/index-DvONdoqP.css","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/rolldown-runtime-BLXQ4ufn.js","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/service-C4DBhHJ2.js","assets/service-bay-DdKjg32d.bin","assets/three-8xB4Fd5P.js","assets/world-CG3Ky5gQ.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
 const urls = new Set(files.map((path) => new URL(path, self.registration.scope).href));
 const index = new URL('index.html', self.registration.scope).href;
+// Detailed under-bonnet geometry is requested only by the showroom.
+const kitBytes = Number(375652);
+const panelBytes = Number(202203);
+const onDemand = (url) => /\/assets\/service-bay-[\w-]+\.bin$/.test(url);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -38,7 +42,7 @@ self.addEventListener('install', (event) => {
         }
       };
       try {
-        await Promise.all([...urls].map(store));
+        await Promise.all([...urls].filter((url) => !onDemand(url)).map(store));
       } catch (error) {
         await caches.delete(version);
         throw error;
@@ -105,7 +109,35 @@ self.addEventListener('fetch', (event) => {
         .open(version)
         .then((cache) => cache.match(path.href))
         .catch(() => null)
-        .then((asset) => asset || fetch(request))
+        .then(async (asset) => {
+          // A manually repeated inspection can repair a bad base download
+          // without invalidating any other cached part of the game.
+          const retry = path.href.endsWith('.bin') && new URL(request.url).searchParams.has('retry');
+          if (asset && !retry) return asset;
+          const response = await fetch(request).catch((error) => {
+            if (asset) return asset;
+            throw error;
+          });
+          if ((onDemand(path.href) || retry) && response.ok && response.status === 200) {
+            // Do not pin a captive portal or a truncated 200 response
+            // as the workshop kit. A subsequent opening can retry.
+            try {
+              const body = await response.clone().arrayBuffer();
+              const bytes = new Uint8Array(body);
+              if (
+                bytes.length === (onDemand(path.href) ? kitBytes : panelBytes) &&
+                bytes[0] === 31 &&
+                bytes[1] === 139
+              ) {
+                const cache = await caches.open(version);
+                await cache.put(path.href, response.clone());
+              }
+            } catch {
+              /* No cache space or the browser cancelled the download. */
+            }
+          }
+          return response;
+        })
     );
   }
 });
