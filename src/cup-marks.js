@@ -118,7 +118,7 @@ export function markCup(t, { lit, stake, cone }) {
   }
 }
 
-export function paintCup(t) {
+export function paintCup(t, markers) {
   if (!t.cup && !t.school) return null;
   const layers = new Map();
   const path = (ink) => {
@@ -133,7 +133,7 @@ export function paintCup(t) {
   const draw = t.school ? markSchool : markCup;
   draw(t, {
     stake: (x, z, h, ink) => dot(x, z, 0.25, ink),
-    cone: (x, z, h) => dot(x, z, h * 0.33, red),
+    cone: (x, z, scale) => (markers ? markers.push({ x, z, scale }) : dot(x, z, scale * 0.33, red)),
     lit: {
       quad(a, b, c, d, ink) {
         if (a[1] > 0.1) return;

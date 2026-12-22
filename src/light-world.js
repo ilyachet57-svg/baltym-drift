@@ -1,12 +1,13 @@
 // Canvas recovery for in-app browsers without WebGL 2. It consumes the
 // exact same car snapshots, track and remote roster as the full renderer.
+import { ConeField, edgeMarkers, support, FOOT, CENTRE, HEIGHT } from './cones.js';
 import { paintCup } from './cup-marks.js';
 import { dent } from './damage.js';
 import { PAINT } from './specs.js';
 import { ParkingView } from './parking-view.js';
 import { FilmCamera } from './film.js';
 import { WiperMotor } from './wiper.js';
-import { BAYS, RINGS, ISLANDS, SLALOM, GATE_Z, GATE_X } from './plaza.js';
+import { BAYS, RINGS, ISLANDS, GATE_Z, GATE_X } from './plaza.js';
 import { clamp, wrap } from './math.js';
 
 function disc(g, x, z, r, color) {
@@ -125,9 +126,39 @@ function field(g, arena, light, signal) {
     disc(g, p.x, p.z, p.r * 0.71, signal === 5 ? '#55fbb0' : signal ? '#fb3a21' : '#ebfaff');
     disc(g, p.x, p.z, p.r * 0.46, '#21364a');
   }
-  for (const p of SLALOM) {
-    disc(g, p.x, p.z, 0.43, '#fcffff');
-    disc(g, p.x, p.z, 0.34, '#fe4917');
+}
+function drawCones(g, field, car, limit) {
+  for (const q of field.items) {
+    if (Math.abs(q.x - car.x) > limit || Math.abs(q.z - car.z) > limit) continue;
+    const h = Math.max(0, q.y - support(q.tilt, q.k)),
+      r = FOOT * q.k;
+    const reach = Math.sin(q.tilt) * q.k;
+    const dx = Math.sin(q.yaw) * reach,
+      dz = -Math.cos(q.yaw) * reach;
+    disc(g, q.x + 0.45 * h, q.z + 0.23 * h, r * 1.35, '#08152458');
+    const x = q.x - CENTRE * dx,
+      z = q.z - CENTRE * dz;
+    if (Math.abs(reach) < 0.15) {
+      disc(g, x, z, r * 1.42, '#263141');
+      disc(g, x, z, r * 1.26, '#ff5220');
+      disc(g, x, z, r * 0.72, '#fff8e4');
+      disc(g, x, z, r * 0.37, '#ff561b');
+    } else {
+      g.save();
+      g.translate(x, z);
+      g.rotate(q.yaw);
+      stripe(g, 0, 0, r * 2.2, r * 0.66, '#151c2d');
+      g.beginPath();
+      g.moveTo(-r * 0.89, 0);
+      g.lineTo(r * 0.89, 0);
+      g.lineTo(r * 0.22, -HEIGHT * reach);
+      g.lineTo(-r * 0.22, -HEIGHT * reach);
+      g.closePath();
+      g.fillStyle = '#ff4c11';
+      g.fill();
+      stripe(g, 0, -0.23 * reach, r * 1.25, Math.abs(reach) * 0.113, '#ffffee');
+      g.restore();
+    }
   }
 }
 
@@ -171,7 +202,9 @@ export class LightWorld {
     this.theme = theme;
     if (this.track === track) return;
     this.track = track;
-    this.judging = paintCup(track);
+    const markers = edgeMarkers(track);
+    this.judging = paintCup(track, markers);
+    this.route.userData.cones = new ConeField(markers, track);
     const course = (this.course = new Path2D());
     track.path.forEach(({ x, z }, i) => (i ? course.lineTo(x, z) : course.moveTo(x, z)));
     course.closePath();
@@ -332,6 +365,7 @@ export class LightWorld {
     g.stroke();
     this.marks(g, car);
     for (const c of others) this.marks(g, c);
+    drawCones(g, this.route.userData.cones, car, Math.hypot(w, h) / zoom);
     for (const c of others) {
       const v = this.foes.get(c.id);
       if (v) vehicle(g, c, v.cfg, '#10233354', dark, zoom < 6);

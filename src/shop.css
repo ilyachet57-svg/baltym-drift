@@ -4,6 +4,38 @@
 .how [data-action='shop'] .icon {
   color: inherit;
 }
+.home .how button[data-action='shop'] {
+  border-radius: 9px;
+  background: #2b2117aa;
+  border: 1px solid #ffc47570;
+  padding-inline: 8px;
+  font-weight: 720;
+}
+@media (max-aspect-ratio: 19/20), (max-height: 600px) {
+  .home .how {
+    gap: 3px;
+  }
+  .home .how button {
+    border-radius: 9px;
+    background: #0a192a99;
+    border: 1px solid #b1dbff36;
+  }
+  .home .how button[data-action='shop'] {
+    padding-inline: 5px;
+  }
+}
+@media (min-width: 800px) and (max-height: 600px) {
+  .home .how {
+    align-items: flex-end;
+    right: var(--r);
+  }
+  .home .how button[data-action='shop'] {
+    padding-inline: 9px;
+  }
+  .home .how [data-action='shop'] span {
+    display: inline;
+  }
+}
 .shopBanner {
   display: flex;
   gap: 0.45em;

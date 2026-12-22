@@ -5,7 +5,8 @@ import * as T from 'three';
 import { castSun } from './sun-shadow.js';
 import { sectorCull } from './visibility.js';
 import { floodlights } from './floodlights.js';
-import { flexibleCones } from './slalom.js';
+import { movingCones } from './slalom.js';
+import { edgeMarkers } from './cones.js';
 import { lakeCamps } from './ice-camp.js';
 import { receiveLamps } from './lights.js';
 import { Batch, canvasMap, matte, flat } from './geometry.js';
@@ -69,14 +70,15 @@ function gateTexture() {
     word(g, 'ДРИФТ', 1482, 134, 173, 454, '#ff5125');
   });
 }
-function setup(maps, theme, drivable = false) {
+function setup(maps, theme, track) {
+  const drivable = !!track;
   maps.flags ??= flagTexture();
   maps.flags.userData.shared = true;
   maps.gate ??= gateTexture();
   maps.gate.userData.shared = true;
   const root = new T.Group();
   root.userData.lamps = [];
-  const markers = [];
+  const markers = track ? edgeMarkers(track) : [];
   const plain = new Batch(matte()),
     lit = new Batch(flat()),
     flags = new Batch(matte({ map: maps.flags })),
@@ -182,7 +184,6 @@ function setup(maps, theme, drivable = false) {
     plain.box(x, 1.025, z, 0.48, 0.106, 0.48, 0xfefefe);
   }
   const finish = () => {
-    if (markers.length) root.userData.bend = flexibleCones({ root, shade, plain }, maps, markers);
     for (const b of [plain, lit, flags, banner]) {
       const mesh = castSun(b.finish(root));
       if (drivable) sectorCull(mesh);
@@ -191,7 +192,8 @@ function setup(maps, theme, drivable = false) {
     if (drivable) root.userData.snow = new SnowPack(bank.geometry);
     else bank.geometry.attributes.uv.array.fill(0);
     sectorCull(bank, 18, hills.opticalIndices);
-    shadows.finish(root, { renderOrder: 1 });
+    if (markers.length) root.userData.cones = movingCones(root, maps, markers, track, shadows, shade);
+    else shadows.finish(root, { renderOrder: 1 });
     if (!drivable || theme !== 1) floodlights(root, root.userData.lamps, maps.ice);
     return root;
   };
@@ -208,16 +210,15 @@ function setup(maps, theme, drivable = false) {
     stake,
     lamp,
     hills,
-    markers,
     finish,
     wx,
   };
 }
 
 export function course(t, maps, theme = t.theme) {
-  const art = setup(maps, theme, true);
+  const art = setup(maps, theme, t);
   if (t.arena) return meetingGround(t, art, maps);
-  const { plain, lit, banner, shade, cone, flag, stake, tires, lamp, hills } = art;
+  const { plain, lit, banner, shade, flag, stake, tires, lamp, hills } = art;
   const rand = random(136 + t.id);
   const at = (s, side, d = 0) => t.at(s, side * (t.half + d));
   for (let side of [-1, 1]) {
@@ -232,8 +233,7 @@ export function course(t, maps, theme = t.theme) {
       const s = (i * t.length) / Math.ceil(t.length / 10);
       if (s < 6 || s > t.length - 5) continue;
       const p = at(s, side, i % 4 === 1 ? -0.56 : 0.22);
-      if (i % 4 === 1) cone(p.x, p.z, 1.22);
-      else stake(p.x, p.z, 1.24, side < 0 ? 0xff4818 : 0x2377be);
+      if (i % 4 !== 1) stake(p.x, p.z, 1.24, side < 0 ? 0xff4818 : 0x2377be);
     }
     for (let i = 0; i < t.gates; i++) {
       const s = i * t.spacing;
@@ -311,8 +311,6 @@ export function course(t, maps, theme = t.theme) {
     for (let i = 0; i < 4; i++) {
       const p = at(finish - 4.8 - i * 4.63, side, 1.02);
       flag(p.x, p.z, p.yaw + Math.PI * (side < 0 ? 1 : 0), 1.05, i % 2);
-      const q = at(finish + 4 + i * 4, side, -0.46);
-      cone(q.x, q.z, 1.2);
     }
     const q = at(finish - 2, side, -0.14);
     tires(q.x, q.z, 1.28);

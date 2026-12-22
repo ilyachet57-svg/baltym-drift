@@ -1,3 +1,4 @@
+import { ConeFilm } from './cone-film.js';
 import { cleanDents, validDents } from './damage.js';
 import { LESSONS } from './school-track.js';
 import { LOT_ID, PLAZA_SIZE } from './plaza.js';
@@ -70,14 +71,15 @@ export class PoseSmoother {
     if ((before.x - car.x) ** 2 + (before.z - car.z) ** 2 > 4) return car;
     for (const key of fields) view[key] = interpolated(key, before[key], car[key] || 0, fraction);
     view.wheel = mix(before.wheel, car.wheel ?? car.u ?? 0, fraction);
+    view.spec = car.spec;
     view.signal = car.signal;
     view.dents = car.dents || 0;
     return view;
   }
 }
 
-// A circular buffer of three minutes. Even a four-car replay stays below 3.2 MB.
-// It contains motion and livery only, with no audio, nicknames or network IDs.
+// Car channels are circular three-minute buffers. Cone motion is sparse
+// and separate. No audio, nicknames or network IDs are stored.
 function driver(id, cfg) {
   const car = { id, spec: vehicleSpec(cfg) };
   return {
@@ -131,18 +133,29 @@ export class Tape {
   get duration() {
     return Math.max(0, (this.count - 1) / rate);
   }
-  record(car, rivals, metres, motor) {
+  get firstFrame() {
+    return this.step ? Math.ceil(this.step / sampleStep) - this.count : 0;
+  }
+  playCones(field, time) {
+    this.cones?.apply(field, this.firstFrame + clamp(time * rate, 0, this.count - 1));
+  }
+  record(car, rivals, metres, motor, cones) {
     // Keep the last moving sequence while people stay in chat. A friend
     // driving past is enough to keep recording from a parked car.
     if (this.track === LOT_ID) {
-      if (car.signal || !car.parked || rivals.some((p) => p.speed > 0.45)) this.tail = 1.5 / STEP;
+      if (car.signal || !car.parked || cones?.busy || rivals.some((p) => p.speed > 0.45))
+        this.tail = 1.5 / STEP;
       else if (!this.tail) return;
       else this.tail--;
     }
-    this.capture(car, rivals, metres, motor);
+    this.capture(car, rivals, metres, motor, cones);
   }
-  capture(car, rivals, metres = 0, motor = null) {
+  capture(car, rivals, metres = 0, motor = null, cones) {
     if (this.step++ % sampleStep) return;
+    if (cones?.version) {
+      this.cones ??= new ConeFilm();
+      this.cones.capture(cones, (this.step - 1) / sampleStep, slots);
+    }
     const n = this.next;
     this.next = (n + 1) % slots;
     this.count = Math.min(slots, this.count + 1);
@@ -218,6 +231,7 @@ export class Tape {
       ...(Number.isInteger(this.exercise) ? { exercise: this.exercise } : {}),
       count: this.count,
       next: this.next,
+      ...(this.cones ? { cones: this.cones.pack(this.firstFrame) } : {}),
       lights: this.lights?.slice(0, this.count),
       dashboard: this.dashboard?.slice(0, this.count * 3),
       drivers: this.drivers.map(({ id, cfg, data, present, dents }) => ({
@@ -259,6 +273,7 @@ export class Tape {
     t.count = raw.count;
     t.next = raw.next;
     t.drivers = [];
+    t.cones = ConeFilm.restore(raw.cones, t.count);
     if (raw.lights instanceof Uint8Array && raw.lights.length === t.count && raw.lights.every((k) => k <= 5))
       t.lights = raw.lights;
     if (

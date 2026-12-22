@@ -196,6 +196,7 @@ export class Replays {
       w.spray.reset();
       this.needsWake = true;
       w.route.userData.snow.clear();
+      w.route.userData.cones?.reset();
     }
   }
   camera(offset) {
@@ -273,6 +274,7 @@ export class Replays {
       this.needsWake = false;
       this.world.wake?.(t, this.time);
     }
+    t.playCones?.(this.world.route.userData.cones, this.time);
     const { car, others } = t.sample(this.time);
     this.car = car;
     this.world.film.clock = this.time;

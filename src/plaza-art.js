@@ -290,7 +290,7 @@ function markings(art, signs, maps) {
 
 export function meetingGround(t, art, maps) {
   const rand = random(17012);
-  const { plain, lit, flag, tires, stake, lamp, hills, shade, cone } = art;
+  const { plain, lit, flag, tires, stake, lamp, hills, shade } = art;
   const signs = tags(art);
   const rim = [];
   for (let i = 0; i <= t.n * 2; i++) {
@@ -302,7 +302,6 @@ export function meetingGround(t, art, maps) {
   for (let i = 0; i < n; i++) {
     const a = t.at((t.length * i) / n, 0.34);
     stake(a.x, a.z, 1.56, i % 5 ? 0xe24a16 : 0x278bb8);
-    if (i % 4 === 1) cone(a.x, a.z, 1.3);
     const p = t.at((t.length * i) / n, 1.95);
     if (p.z > 136 && Math.abs(p.x) < 82) continue;
     if (i % 5 === 0) lamp(p.x, p.z, 8.4);
@@ -317,8 +316,6 @@ export function meetingGround(t, art, maps) {
     flag(x + 0.66, z, 0, 1.25, x < 0 ? 0 : 1);
     flag(x - 0.66, z, Math.PI, 1.25, x > 0 ? 0 : 1);
   }
-  // Low flexible training cones define the slalom. They are not solid posts.
-  art.markers.push(...SLALOM);
   for (const x of [-95, 0, 95]) {
     const z = -141;
     plain.box(x, 3.88, z, 14.2, 2.31, 0.34, navy);

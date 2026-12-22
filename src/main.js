@@ -543,6 +543,7 @@ function start(
   world.first = true;
   world.traces.clear();
   world.route.userData.snow.clear();
+  world.route.userData.cones?.reset();
   world.spray.reset();
   if (handover) world.wake?.(handover, run.startFrameTime);
   if (mode === 'pair' && track.arena) {
@@ -1253,7 +1254,11 @@ function tick(dt, now) {
       world.parking.touches.clear();
     }
     world.metres = run.odometer + (run.metres || 0);
-    if (run.started) replays.current?.record(run.car, others, world.metres, world.driver.windscreen.motor);
+    if (run.started) {
+      const cones = world.route.userData.cones;
+      cones?.step(run.car, others);
+      replays.current?.record(run.car, others, world.metres, world.driver.windscreen.motor, cones);
+    }
     accumulator -= STEP;
   }
   if (!run.done && run.mode !== 'practice' && !run.practice66 && run.completed > (run.paidLaps || 0)) {

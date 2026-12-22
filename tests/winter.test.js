@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BufferGeometry, Float32BufferAttribute, Scene } from 'three';
 import { SnowPack } from '../src/snowbank.js';
 import { lampUniforms, placeLight, beamShadows } from '../src/lights.js';
-import { Tracks } from '../src/effects.js';
+import { Spray, Tracks } from '../src/effects.js';
 import { Car } from '../src/physics.js';
 
 test('Pressure modifies only snow under the bumpers and leaves a raised rim until restart', () => {
@@ -83,4 +83,102 @@ test('Four tyre ribbons use a bounded buffer and never bridge a recovery jump', 
   tracks.clear();
   assert.equal(tracks.mesh.geometry.drawRange.count, 0);
   assert.equal(tracks.previous.size, 0);
+});
+
+test('Rolling front tyres keep tread on the handbrake. Sideways rear paths stay broad and connected', () => {
+  const tracks = new Tracks(new Scene(), lampUniforms());
+  const c = new Car();
+  c.hand = c.spin = 1;
+  tracks.push(c, 'me');
+  const wheel = tracks.previous.get('me').wheels[2];
+  c.z = -0.42;
+  tracks.push(c, 'me');
+  assert.equal(tracks.fade.getW(0), 0);
+  assert.equal(tracks.fade.getW(8), 1);
+  for (let i = 0; i < 30; i++) {
+    c.x += 0.28;
+    c.z += i % 2 ? 0.014 : -0.014;
+    tracks.push(c, 'me');
+    const end = (tracks.top - 2) * 4;
+    if (i > 0) {
+      assert.ok(Math.abs(tracks.position.getZ(end + 2) - tracks.position.getZ(end + 3)) > 0.35);
+      assert.ok(tracks.position.getZ(end + 2) > tracks.position.getZ(end + 3));
+      assert.equal(tracks.position.getZ(end), tracks.position.getZ(end - 16 + 3));
+    }
+  }
+  assert.equal(tracks.previous.get('me').wheels[2], wheel);
+});
+
+test('A wrapped tyre buffer draws each group exactly once, then drops expired marks on parked ice', () => {
+  const tracks = new Tracks(new Scene(), lampUniforms());
+  const c = new Car(),
+    g = tracks.mesh.geometry;
+  tracks.push(c, 'me');
+  for (let i = 0; i < tracks.capacity / 4 + 5; i++) {
+    c.z -= 0.2;
+    tracks.push(c, 'me');
+    tracks.tick(1 / 120);
+  }
+  assert.equal(tracks.count, tracks.capacity);
+  assert.equal(g.drawRange.start, 5 * 4 * 6);
+  assert.equal(g.drawRange.count, tracks.capacity * 6);
+  const rows = g.index.array.slice(g.drawRange.start, g.drawRange.start + g.drawRange.count);
+  assert.equal(new Set(rows).size, tracks.capacity * 4);
+  assert.equal(rows[0], 5 * 4 * 4);
+  assert.equal(rows.at(-1), 5 * 4 * 4 - 2);
+  tracks.tick(9);
+  assert.ok(tracks.count > 0 && tracks.count < tracks.capacity);
+  assert.equal(g.drawRange.count, tracks.count * 6);
+  tracks.tick(8.01);
+  assert.equal(g.drawRange.count, 0);
+  c.z -= 0.3;
+  tracks.push(c, 'me');
+  assert.equal(tracks.count, 0);
+  c.z -= 0.3;
+  tracks.push(c, 'me');
+  tracks.tick(1 / 120);
+  assert.equal(g.drawRange.count, 24);
+});
+function sprayPool() {
+  const spray = Object.assign(Object.create(Spray.prototype), {
+    count: 128,
+    queue: Array.from({ length: 128 }, () => ({})),
+    group: { geometry: {} },
+  });
+  spray.reset();
+  return spray;
+}
+test('Wheelspin kicks up snow at launch and reverses the plume in reverse. A locked stationary car only exhales', () => {
+  const make = (wheel) => {
+    const car = new Car(),
+      pool = sprayPool();
+    Object.assign(car, { wheel, spin: 1, hand: !wheel ? 1 : 0, rpm: 4850 });
+    for (let frame = 0; frame < 24; frame++) pool.emit(car, 1 / 60);
+    assert.ok(pool.queue.some((p) => p.alive && p.kind === 2));
+    return pool.queue.filter((p) => p.alive && p.kind !== 2);
+  };
+  const a = make(9),
+    b = make(-9);
+  assert.equal(make(0).length, 0);
+  assert.ok(a.length >= 28 && a.length === b.length);
+  assert.ok(a.every((p) => p.z > 1 && p.vz > 0));
+  assert.ok(b.every((p) => p.z > 1 && p.vz < 0));
+});
+test('A clump of ice follows one ballistic arc and a smaller bounce at 30, 60 and 120 Hz', () => {
+  const at = (hz, sec) => {
+    const pool = sprayPool(),
+      chip = pool.particle();
+    Object.assign(chip, { kind: 1, x: 0, z: 0, y: 0.064, vx: 1.55, vy: 1.6, vz: 3.26, ttl: 1 });
+    for (let i = 0; i < Math.round(hz * sec); i++) pool.tick(1 / hz, 0, false);
+    return chip;
+  };
+  for (const h of [30, 60, 120]) {
+    const peak = at(h, 0.2),
+      bounce = at(h, 0.4),
+      baseline = at(120, 0.4);
+    assert.ok(Math.abs(peak.y - (0.064 + 0.2 * 1.6 - 4.905 * 0.04)) < 1e-8);
+    assert.ok(bounce.alive && bounce.bounced && bounce.y > 0.01 && bounce.y < 0.03);
+    for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz']) assert.ok(Math.abs(baseline[k] - bounce[k]) < 1e-8);
+    assert.ok(!at(h, 0.5).alive);
+  }
 });

@@ -587,7 +587,7 @@ export class World {
     this.ice.light(state, this.driver, cam);
     const snow = this.show ? null : this.route.userData.snow;
     if (!this.show) {
-      this.route.userData.bend?.(dt, state, others, this.first);
+      this.route.userData.cones?.sync();
       this.route.userData.signal?.(state.signal || 0);
     }
     const arena = this.track?.arena,

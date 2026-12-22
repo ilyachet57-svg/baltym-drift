@@ -8,7 +8,7 @@ import { castSun } from '../src/sun-shadow.js';
 import { random } from '../src/math.js';
 import { TRACKS } from '../src/tracks.js';
 import { campSites } from '../src/ice-camp.js';
-import { flexibleCones } from '../src/slalom.js';
+import { movingCones } from '../src/slalom.js';
 
 function draw(mesh, camera) {
   camera.updateMatrixWorld();
@@ -105,23 +105,54 @@ test('The huts and fishing gear are clear of every adjacent bend and the startin
   }
 });
 
-test('A partner can bend a course cone without moving its neighbours or leaving it bent on restart', () => {
-  const art = { root: new T.Group(), plain: new Batch(), shade() {} };
-  const markers = [
-    { x: 0, z: 0, scale: 0.93 },
-    { x: 3, z: 6, scale: 1.22 },
-  ];
-  const animate = flexibleCones(art, {}, markers);
-  const { position, normal } = art.root.children[0].geometry.attributes;
-  const old = position.array.slice();
+test('A partner moves just the struck cone and shadow. Geometry is shared and the full body clears the ice', () => {
+  const root = new T.Group();
+  const shadows = new Batch(new T.MeshBasicMaterial());
+  const shade = () => shadows.quad([0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]);
+  const field = movingCones(
+    root,
+    {},
+    [
+      { x: 0, z: 0, scale: 0.93 },
+      { x: 3, z: 6, scale: 1.22 },
+    ],
+    null,
+    shadows,
+    shade
+  );
+  assert.equal(root.children.length, 2);
+  const [body, shadeMesh] = root.children;
+  assert.ok(body.isInstancedMesh && body.layers.isEnabled(2));
+  const { position, normal } = body.geometry.attributes;
+  const shadow = shadeMesh.geometry.attributes.position;
+  const old = body.instanceMatrix.array.slice(),
+    oldShadow = shadow.array.slice();
   const far = { x: 24, z: 13, vx: 0, vz: -12, yaw: 0 };
-  const near = { ...far, x: 3, z: 7 };
-  for (let i = 0; i < 24; i++) animate(1 / 60, far, [near], false);
-  const half = old.length / 2;
-  assert.deepEqual(position.array.slice(0, half), old.slice(0, half));
-  assert.ok(old.some((v, i) => Math.abs(v - position.array[i]) > 0.4));
+  const near = { ...far, x: 3, z: 9 };
+  const m = new T.Matrix4(),
+    v = new T.Vector3();
+  for (let i = 0; i < 580; i++) {
+    near.z -= 0.1;
+    field.step(far, [near]);
+    field.sync();
+    body.getMatrixAt(1, m);
+    for (let j = 0; j < position.count; j++) {
+      v.fromBufferAttribute(position, j).applyMatrix4(m);
+      assert.ok(v.y >= 0.009);
+    }
+  }
+  assert.equal(field.hits, 1);
+  assert.equal(body.count, 2);
   assert.ok(normal.array.every(Number.isFinite));
-  assert.ok(position.array.every((v, i) => i % 3 !== 1 || v >= 0.0239));
-  animate(0, far, [], true);
-  assert.ok(old.every((v, i) => Math.abs(v - position.array[i]) < 0.0001));
+  assert.deepEqual(body.instanceMatrix.array.slice(0, 16), old.slice(0, 16));
+  assert.ok(Math.abs(body.instanceMatrix.array[30] - old[30]) > 1);
+  assert.deepEqual(shadow.array.slice(0, 12), oldShadow.slice(0, 12));
+  assert.ok(Math.abs(shadow.array[14] - oldShadow[14]) > 1);
+  const version = body.instanceMatrix.version;
+  field.sync();
+  assert.equal(body.instanceMatrix.version, version);
+  field.reset();
+  field.sync();
+  assert.deepEqual(body.instanceMatrix.array, old);
+  assert.deepEqual(shadow.array, oldShadow);
 });

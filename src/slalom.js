@@ -2,112 +2,104 @@ import { Batch, matte } from './geometry.js';
 import { receiveLamps } from './lights.js';
 import { castSun } from './sun-shadow.js';
 import { clamp } from './math.js';
-import { SLALOM } from './plaza.js';
-import { DynamicDrawUsage } from 'three';
+import { CENTRE, FOOT, SOLE, HEIGHT, TOP, ConeField, support } from './cones.js';
+import { DynamicDrawUsage, InstancedMesh, Matrix4 } from 'three';
 
-// The flexible markers share one draw call. The foot stays bolted to the ice.
-// Contact rotates the upper cone away from the bumper. The damped spring
-// flexes back a little past centre after the rear tyres clear the base.
-export function flexibleCones(art, maps, markers = SLALOM) {
-  const b = new Batch(receiveLamps(matte(), maps.ice));
-  const cones = markers.map(({ x, z, scale }) => {
-    const start = b.p.length / 3;
-    const k = scale || 1;
-    const base = scale ? 0.068 * k : 0.086;
-    const height = scale ? 0.141 * k : 0.188;
-    const radius = scale ? 0.144 * k : 0.211;
-    const taper = scale ? 0.04 * k : 0.046;
-    const width = scale ? 0.35 * k : 0.595;
-    art.shade(x, z, width * 2.44, width * 2.15);
-    art.plain.box(x, base * 0.56, z, width, base, width, 0x181e29);
-    for (let i = 0; i < (scale ? 3 : 4); i++) {
-      const r = radius - i * taper;
-      b.pipe(
-        [x, base + i * height, z],
-        [x, base + (i + 1) * height, z],
-        r,
-        (i + (scale ? 1 : 0)) % 2 ? 0xff4211 : 0xfff6e7,
-        scale ? 8 : 10,
-        r - taper
-      );
-    }
-    return { x, z, base, start, end: b.p.length / 3, lean: 0, velocity: 0, dx: 0, dz: 1 };
-  });
-  const mesh = castSun(b.finish(art.root));
-  const { position, normal } = mesh.geometry.attributes;
-  position.setUsage(DynamicDrawUsage);
-  normal.setUsage(DynamicDrawUsage);
-  const pos = position.array.slice(),
-    norm = normal.array.slice();
-  mesh.geometry.boundingSphere.radius += 1;
-  function contact(q, c) {
-    const x = q.x - c.x,
-      z = q.z - c.z;
-    if (Math.abs(x) > 3 || Math.abs(z) > 3) return false;
-    const s = Math.sin(c.yaw),
-      co = Math.cos(c.yaw);
-    const a = x * s - z * co + (c.spec?.bodyOffset || 0),
-      side = x * co + z * s;
-    if (Math.abs(a) > (c.spec?.bodyLength || 4.14) * 0.5 + 0.13 || Math.abs(side) > 0.98) return false;
-    if (q.lean < 0.15) {
-      const speed = Math.hypot(c.vx, c.vz);
-      q.dx = speed > 0.4 ? c.vx / speed : s;
-      q.dz = speed > 0.4 ? c.vz / speed : -co;
-      q.velocity = Math.max(q.velocity, Math.min(31, 9 + speed));
-    }
-    return true;
+function body() {
+  const b = new Batch();
+  const rubber = 0x171f2d,
+    orange = 0xff4b13;
+  b.box(0, SOLE / 2 - CENTRE, 0, FOOT * 2, SOLE, FOOT * 2, rubber);
+  const at = (y) => [0, y - CENTRE, 0];
+  const radius = (y) => TOP + ((0.145 - TOP) * (HEIGHT - y)) / (HEIGHT - SOLE);
+  // The foot, reflective tape, hollow neck and inner lip all follow the
+  // same rigid transform. Shared geometry regardless of marker count.
+  const bands = [SOLE, 0.136, 0.208, 0.29, 0.382, HEIGHT];
+  for (let i = 1; i < bands.length; i++) {
+    const a = bands[i - 1],
+      z = bands[i];
+    b.pipe(at(a), at(z), radius(a), i % 2 ? orange : 0xfffbea, 9, radius(z), true);
   }
-  function bend(q, attr, src, i, isPoint) {
-    let x = src[i * 3],
-      y = src[i * 3 + 1],
-      z = src[i * 3 + 2];
-    if (isPoint) {
-      x -= q.x;
-      y -= q.base;
-      z -= q.z;
-    }
-    const f = x * q.dx + z * q.dz;
-    const si = Math.sin(q.lean),
-      co = Math.cos(q.lean);
-    const shift = f * (co - 1) + y * si;
-    x += shift * q.dx;
-    z += shift * q.dz;
-    y = y * co - f * si;
-    if (isPoint) {
-      x += q.x;
-      y = Math.max(0.024, y + q.base);
-      z += q.z;
-    }
-    attr.setXYZ(i, x, y, z);
-  }
-  return (dt, driver, others, cut) => {
-    let changed = false;
-    for (const q of cones) {
-      const prev = q.lean;
-      let pressed = contact(q, driver);
-      for (let i = 0; !pressed && i < others.length; i++) pressed = contact(q, others[i]);
-      if (cut) {
-        q.lean = pressed ? 1.48 : 0;
-        q.velocity = 0;
-      }
-      if (!pressed && !prev && q.lean === 0) continue;
-      const target = pressed ? 1.48 : 0;
-      const steps = Math.ceil(dt * 120);
-      for (let step = 0; step < steps; step++) {
-        const h = dt / steps;
-        q.velocity += ((target - q.lean) * (pressed ? 1150 : 138) - q.velocity * (pressed ? 46 : 11)) * h;
-        q.lean = clamp(q.lean + q.velocity * h, -0.38, 1.52);
-      }
-      if (!pressed && Math.abs(q.lean) < 0.003 && Math.abs(q.velocity) < 0.025) q.lean = q.velocity = 0;
-      if (prev === q.lean) continue;
-      changed = true;
-      for (let i = q.start; i < q.end; i++) {
-        bend(q, position, pos, i, true);
-        bend(q, normal, norm, i, false);
-      }
-      position.addUpdateRange(q.start * 3, (q.end - q.start) * 3);
-      normal.addUpdateRange(q.start * 3, (q.end - q.start) * 3);
-    }
-    if (changed) position.needsUpdate = normal.needsUpdate = true;
+  b.pipe(at(HEIGHT - 0.011), at(HEIGHT), TOP + 0.006, orange, 9, TOP + 0.006, true);
+  b.pipe(at(HEIGHT - 0.012), at(HEIGHT - 0.004), TOP - 0.003, 0x522317, 8);
+  return b.make();
+}
+
+// Keep the existing single draw for all cones. Four vertices per shadow
+// stay in the shared contact batch, independent of the sun and mirror.
+export function movingCones(root, maps, markers, track, shadows, shade) {
+  const field = new ConeField(markers, track);
+  const m = new Matrix4();
+  const mesh = castSun(new InstancedMesh(body(), receiveLamps(matte(), maps.ice), markers.length));
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  root.add(mesh);
+  const start = shadows.p.length / 3;
+  for (const q of field.items) shade(q.x, q.z, 0.84 * q.k, 0.76 * q.k);
+  const surface = shadows.finish(root, { renderOrder: 1 });
+  const pos = surface.geometry.attributes.position;
+  pos.setUsage(DynamicDrawUsage);
+  const depth = (q, c, s, t) => {
+    const h = Math.max(0, q.y - support(q.tilt, q.k));
+    const width = 0.42 * q.k * clamp(1 - h * 0.55, 0.36, 1);
+    const length = width * (0.91 + 0.53 * Math.abs(t));
+    const distance = 0.071 * t * q.k;
+    const x = q.x + distance * s,
+      z = q.z - distance * c;
+    const sideX = c * width,
+      sideZ = s * width,
+      backX = -s * length,
+      backZ = c * length;
+    const i = start + 4 * q.id;
+    pos.setXYZ(i, x - sideX - backX, 0.009, z - sideZ - backZ);
+    pos.setXYZ(i + 1, x + sideX - backX, 0.009, z + sideZ - backZ);
+    pos.setXYZ(i + 2, x + sideX + backX, 0.009, z + sideZ + backZ);
+    pos.setXYZ(i + 3, x - sideX + backX, 0.009, z - sideZ + backZ);
   };
+  let previous = -1;
+  field.sync = () => {
+    if (previous === field.version && !field.resetView) return;
+    previous = field.version;
+    field.resetView = false;
+    let lo = Infinity,
+      hi = -1;
+    for (const q of field.items)
+      if (q.dirty) {
+        const { k, x, y, z } = q;
+        const s = Math.sin(q.yaw),
+          c = Math.cos(q.yaw),
+          u = Math.cos(q.tilt),
+          v = Math.sin(q.tilt);
+        m.set(
+          c * k,
+          s * v * k,
+          -s * u * k,
+          x,
+          0,
+          u * k,
+          v * k,
+          y,
+          s * k,
+          -c * v * k,
+          c * u * k,
+          z,
+          0,
+          0,
+          0,
+          1
+        );
+        mesh.setMatrixAt(q.id, m);
+        depth(q, c, s, v);
+        lo = Math.min(lo, q.id);
+        hi = Math.max(hi, q.id);
+        q.dirty = false;
+      }
+    if (hi < lo) return;
+    const count = hi - lo + 1;
+    mesh.instanceMatrix.addUpdateRange(lo * 16, count * 16);
+    pos.addUpdateRange((start + 4 * lo) * 3, count * 12);
+    mesh.instanceMatrix.needsUpdate = pos.needsUpdate = true;
+  };
+  field.sync();
+  return field;
 }

@@ -161,6 +161,7 @@ export class Spray {
           float alpha=data.y*smoothstep(.66,2.8,d);
           alpha*=mix(1.,.32*smoothstep(2.7,7.,d),reflected);
           bool chip=data.w>.5&&data.w<1.5;
+          if(chip)alpha*=smoothstep(1.18,3.5,d);
           float s=sin(data.z),c=cos(data.z);
           vec2 corner=position.xy;
           tex=mat2(c,-s,s,c)*corner;
@@ -189,8 +190,9 @@ export class Spray {
           if(state.z>.5 && state.z<1.5) {
             // Opaque facets catch the floodlights independently as they tumble.
             float rim=max(abs(tex.x)*1.22+.48*abs(tex.y),abs(tex.y+.29*tex.x)*1.41);
-            a=1.-smoothstep(.251,.492,rim);
-            color*=.69+.55*smoothstep(-.15,.12,tex.y-.7*tex.x);
+            rim=max(rim,abs(1.24*tex.x-.81*tex.y+.062));
+            a=1.-smoothstep(.285,.471,rim);
+            color*=.67+.42*smoothstep(-.13,.1,tex.y-.66*tex.x)+.18*smoothstep(.03,.17,tex.x+.44*tex.y);
           }else {
             float cloud=texture2D(uMap,tex+.5).a;
             float end=1.-smoothstep(.095,.246,dot(tex,tex));
@@ -281,7 +283,7 @@ export class Spray {
       p.vx = 0.21 * car.vx + dx * rnd() * 0.75 + (rnd() - 0.5) * 3;
       p.vz = 0.21 * car.vz + dz * rnd() * 0.75 + (rnd() - 0.5) * 3;
       p.vy = stone ? 1.2 + 3.95 * rnd() : 0.35 + rnd() * 0.84;
-      p.size = stone ? 0.047 + rnd() * 0.143 : 0.48 + rnd() * 0.48;
+      p.size = stone ? 0.038 + rnd() * 0.098 : 0.48 + rnd() * 0.48;
       p.grow = stone ? 0 : 1.35;
       p.ttl = stone ? 1.1 + rnd() * 0.32 : 1 + rnd() * 0.58;
       p.alpha = stone ? 0.97 : 0.47;
@@ -297,7 +299,11 @@ export class Spray {
     const slide = clamp(Math.abs(car.beta) * 1.45 + car.hand * 0.65);
     const loose = clamp(car.off);
     const drift = clamp(slide * 0.74 + car.spin * 0.58 + loose * 0.94);
-    const strength = clamp(car.speed / 9) * (0.083 + drift);
+    // Wheel slip includes braking. Only a driven wheel turning faster
+    // than the ice can launch powder at walking speed or from rest.
+    const wheel = car.wheel ?? car.u;
+    const driven = clamp((Math.abs(wheel) - Math.abs(car.u) - 0.45) / Math.max(4, 0.62 * car.speed));
+    const strength = Math.max(clamp(car.speed / 9) * (0.083 + drift), driven * (0.38 + loose * 0.14));
     if (!strength) return;
     // Fractional emission and alternating tyres avoid clumps at 30 Hz and
     // gaps at 120 Hz. A light plume is spread along the actual contact arc.
@@ -306,6 +312,8 @@ export class Spray {
       stream = { tail: 0, phase: 0 };
       this.emitters.set(source, stream);
     }
+    const sign = Math.sign(driven ? wheel : car.u) || 1;
+    const rolling = clamp(Math.abs(wheel) / Math.max(1, Math.abs(car.u)));
     const flow = 218 * strength * dt * weight;
     const count = Math.floor(stream.tail + flow);
     stream.tail += flow - count;
@@ -317,11 +325,13 @@ export class Spray {
       // second, shorter one. A sliding rear tyre also sheds ice sideways.
       const rear = rnd() >= 0.063 * slide + 0.32 * loose;
       const x = side * (TRACK[+rear] + 0.052 + 0.041 * rnd());
-      const z = AXLES[+rear] + 0.074 + offset;
+      const z = AXLES[+rear] + sign * 0.074 + offset;
       const chip = sequence % 3 !== 0;
       const demand = 0.41 + 0.59 * drift;
-      const kick = side * (0.58 + rnd() * 1.77) - (rear ? 0.117 : 0.036) * car.v;
-      const fling = (rear ? 2.7 + car.spin * 3.05 : 0.58) * (0.63 + 0.76 * rnd()) * demand;
+      const lateral = car.v - z * (car.r || 0);
+      const kick = side * (0.58 + rnd() * 1.77) - (rear ? 0.117 : 0.036) * lateral;
+      const fling =
+        sign * (rear ? 1.06 + 1.64 * rolling + driven * 3.05 : 0.58) * (0.63 + 0.76 * rnd()) * demand;
       const k = ((count - 1 - i + stream.tail) / flow) * dt;
       const yaw = car.yaw - (car.r || 0) * k;
       const c = Math.cos(yaw),
@@ -352,24 +362,46 @@ export class Spray {
         continue;
       }
       const t = it.age / it.ttl;
-      it.x += (it.vx + it.age * 0.43) * dt;
-      it.y += it.vy * dt;
-      it.z += it.vz * dt;
+      it.x += (it.age - 0.5 * dt) * 0.43 * dt;
       if (it.kind === 1) {
-        it.vy -= dt * 9.81;
-        if (it.y < 0.01 && !it.bounced) {
-          it.y = 0.017;
-          it.vy *= -0.25;
+        // Split a sub-frame hit at the exact intersection with the
+        // ice. The rebound has the same height at 30, 60 and 120 Hz.
+        let step = dt;
+        if (it.y + (it.vy - 4.905 * dt) * dt < 0.01) {
+          if (it.bounced) {
+            it.alive = false;
+            continue;
+          }
+          const down = Math.sqrt(it.vy * it.vy + 19.62 * (it.y - 0.01));
+          const hit = (it.vy + down) / 9.81;
+          it.x += it.vx * hit;
+          it.z += it.vz * hit;
+          it.y = 0.01;
+          it.vy = down * 0.25;
           it.vx *= 0.55;
           it.vz *= 0.55;
           it.bounced = true;
+          step -= hit;
         }
-      } else if (it.kind === 2) {
+        it.x += it.vx * step;
+        it.z += it.vz * step;
+        it.y += (it.vy - 4.905 * step) * step;
+        it.vy -= step * 9.81;
+        if (it.y < 0.01) {
+          it.alive = false;
+          continue;
+        }
+      } else {
+        it.x += it.vx * dt;
+        it.y += it.vy * dt;
+        it.z += it.vz * dt;
+      }
+      if (it.kind === 2) {
         const drag = Math.exp(-dt * 2.24);
         it.vx = it.vx * drag + Math.sin(it.rot + it.age * 2.6) * dt * 0.58;
         it.vz = it.vz * drag + Math.cos(it.rot - it.age * 2.4) * dt * 0.54;
         it.vy += dt * 0.54;
-      } else {
+      } else if (it.kind === 0) {
         // Fine powder entrains air and loses its initial sideways velocity.
         const drag = Math.exp(-dt * 1.51);
         it.vx = (it.vx - 0.78) * drag + 0.78;
@@ -390,6 +422,10 @@ export class Spray {
     if (!upload) return;
     this.group.geometry.instanceCount = count;
     if (count) {
+      this.position.clearUpdateRanges();
+      this.position.addUpdateRange(0, count * 3);
+      this.data.clearUpdateRanges();
+      this.data.addUpdateRange(0, count * 4);
       this.position.needsUpdate = true;
       this.data.needsUpdate = true;
     }
@@ -400,6 +436,7 @@ export class Spray {
 export class Tracks {
   constructor(scene, lights) {
     this.capacity = 6144;
+    this.born = new Float64Array(this.capacity / 4);
     this.count = 0;
     this.top = 0;
     this.previous = new Map();
@@ -417,7 +454,9 @@ export class Tracks {
     }
     geometry.setAttribute('position', p);
     geometry.setAttribute('fade', fade);
-    geometry.setIndex(index);
+    // Duplicate only the short index list. A single range then spans
+    // a wrap in the ring and keeps the oldest translucent strips first.
+    geometry.setIndex(index.concat(index));
     const m = new T.ShaderMaterial({
       ...layer,
       side: T.DoubleSide,
@@ -466,17 +505,23 @@ export class Tracks {
     this.count = 0;
     this.previous.clear();
     this.now = 0;
+    this.dirty = false;
+    this.position.clearUpdateRanges();
+    this.fade.clearUpdateRanges();
     this.mesh.geometry.setDrawRange(0, 0);
   }
   push(car, key, offset = 0) {
-    const before = this.previous.get(key);
-    const gap = before ? Math.hypot(car.x - before.x, car.z - before.z) : 0;
-    if (before && gap < 0.16) return;
+    let pose = this.previous.get(key);
+    const gap = pose ? Math.hypot(car.x - pose.x, car.z - pose.z) : 0;
+    if (pose && gap < 0.16) return;
+    if (!pose) {
+      pose = { wheels: Array.from({ length: 4 }, () => ({})) };
+      this.previous.set(key, pose);
+    }
     const c = Math.cos(car.yaw),
       s = Math.sin(car.yaw);
-    const curr = { x: car.x, z: car.z, wheels: [] };
-    const slip = clamp(Math.abs(car.beta) + car.spin * 0.68 + car.hand * 0.67);
-    const emit = gap > 0.1 && gap < 2.85;
+    const emit = gap > 0.1 && gap < 2.85 && this.now - pose.time < 17;
+    const from = this.top;
     for (let i = 0; i < 4; i++) {
       const side = i % 2 === 0 ? -1 : 1,
         rear = i > 1;
@@ -484,41 +529,76 @@ export class Tracks {
       const x = car.x + side * TRACK[+rear] * c - s * axle,
         z = car.z + side * TRACK[+rear] * s + c * axle;
       const angle = car.yaw + (rear ? 0 : side < 0 ? car.steerL : car.steerR);
-      const dx = 0.17 * Math.cos(angle),
-        dz = 0.17 * Math.sin(angle);
-      const edge = { x, z, dx, dz, length: 0 };
-      curr.wheels.push(edge);
-      if (!emit) continue;
-      const a = before.wheels[i];
-      const base = this.top * 4,
-        p = this.position;
-      edge.length = a.length + Math.hypot(x - a.x, z - a.z);
-      const amount = rear ? 0.2 + 0.32 * slip : 0.102 + 0.106 * slip;
-      p.setXYZ(base, a.x - a.dx, 0.011, a.z - a.dz);
-      p.setXYZ(base + 1, a.x + a.dx, 0.011, a.z + a.dz);
-      p.setXYZ(base + 2, x + dx, 0.011, z + dz);
-      p.setXYZ(base + 3, x - dx, 0.011, z - dz);
-      for (let j = 0; j < 4; j++)
-        this.fade.setXYZW(base + j, amount, this.now, j < 2 ? a.length : edge.length, slip);
-      this.top = (this.top + 1) % this.capacity;
-      this.count = Math.min(this.capacity, this.count + 1);
+      let dx = 0.17 * Math.cos(angle),
+        dz = 0.17 * Math.sin(angle),
+        length = 0;
+      const a = pose.wheels[i];
+      if (emit) {
+        const tx = x - a.x,
+          tz = z - a.z,
+          dist = Math.hypot(tx, tz);
+        length = a.length + dist;
+        // A rolling wheel prints its tread. A tyre sliding sideways
+        // sweeps a wider path, even when the car rotates through 90°.
+        const lateral = Math.abs(tx * dx + tz * dz) / Math.max(0.0001, dist * 0.17);
+        const slip = clamp(lateral + (rear ? car.spin * 0.68 + car.hand * 0.67 : car.brake * 0.56));
+        if (dx * a.dx + dz * a.dz < 0) {
+          dx = -dx;
+          dz = -dz;
+        }
+        if (lateral > 0.14) {
+          const t = clamp((lateral - 0.14) * 1.28);
+          const smear = t * t * (3 - 2 * t);
+          const sideScale = (tx * a.dz - tz * a.dx < 0 ? -0.17 : 0.17) / dist;
+          dx = mix(dx, -tz * sideScale, smear);
+          dz = mix(dz, tx * sideScale, smear);
+          const w = (0.17 * (1 + 0.13 * smear)) / Math.max(0.065, Math.hypot(dx, dz));
+          dx *= w;
+          dz *= w;
+        }
+        const base = (from + i) * 4,
+          p = this.position;
+        const amount = rear ? 0.2 + 0.32 * slip : 0.102 + 0.106 * slip;
+        p.setXYZ(base, a.x - a.dx, 0.011, a.z - a.dz);
+        p.setXYZ(base + 1, a.x + a.dx, 0.011, a.z + a.dz);
+        p.setXYZ(base + 2, x + dx, 0.011, z + dz);
+        p.setXYZ(base + 3, x - dx, 0.011, z - dz);
+        for (let j = 0; j < 4; j++)
+          this.fade.setXYZW(base + j, amount, this.now, j < 2 ? a.length : length, slip);
+      }
+      a.x = x;
+      a.z = z;
+      a.dx = dx;
+      a.dz = dz;
+      a.length = length;
     }
+    pose.x = car.x;
+    pose.z = car.z;
+    pose.time = this.now;
     if (emit) {
-      // Four neighbouring quads are written together. Capacity is a multiple of four.
-      const from = (this.top || this.capacity) - 4;
+      this.top = (from + 4) % this.capacity;
+      this.count = Math.min(this.capacity, this.count + 4);
+      this.born[from / 4] = this.now;
       this.position.addUpdateRange(from * 12, 48);
       this.fade.addUpdateRange(from * 16, 64);
       this.dirty = true;
     }
-    this.previous.set(key, curr);
   }
   tick(dt) {
     this.now += dt;
     this.mesh.material.uniforms.now.value = this.now;
+    const before = this.count;
+    let first = (this.top + this.capacity - before) % this.capacity;
+    // The shader finishes its fade at 17 s. Retire a complete group
+    // then, including while everyone is stationary in the paddock.
+    while (this.count && this.now - this.born[first / 4] >= 17) {
+      first = (first + 4) % this.capacity;
+      this.count -= 4;
+    }
+    if (this.dirty || this.count !== before) this.mesh.geometry.setDrawRange(first * 6, this.count * 6);
     if (this.dirty) {
       this.position.needsUpdate = true;
       this.fade.needsUpdate = true;
-      this.mesh.geometry.setDrawRange(0, this.count * 6);
       this.dirty = false;
     }
   }

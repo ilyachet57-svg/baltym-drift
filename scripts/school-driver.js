@@ -43,10 +43,10 @@ export function schoolDriver(run) {
           break;
         }
         case 3:
-          if (angle >= (manual ? 3 : 38)) released = true;
-          if (angle > (manual ? 13 : 42)) gas = 0;
-          else if (angle < (manual ? 10 : 35)) gas = 1;
-          steer = !released ? 1 : angle > (manual ? 54 : 42) ? -1 : 0;
+          if (angle >= (manual ? 1 : 34)) released = true;
+          if (angle > (manual ? 17 : 19)) gas = 0;
+          else if (angle < (manual ? 13 : 15)) gas = 1;
+          steer = !released ? 1 : angle > 36 ? -1 : 0;
           break;
         case 4:
           if (angle >= (manual ? 5 : 18)) released = true;

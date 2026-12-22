@@ -5,7 +5,7 @@ const contact = 'aicreator014';
 export const telegram = '@' + contact;
 const variants = ['2101', '2102', '2103', '2104', '2105', '2106', '2107'];
 export function shopLink(model = '') {
-  const car = variants.includes(model) ? 'свою ВАЗ-' + model : 'свои Жигули';
+  const car = variants.includes(model) ? 'свою машину ВАЗ-' + model : 'свои Жигули';
   const draft =
     'Привет! Хочу добавить ' +
     car +

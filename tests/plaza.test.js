@@ -255,9 +255,8 @@ test('live replay keeps 20 poses, handles re-used slots and validates track capa
 });
 
 import { audioPacket } from '../src/meet-voice.js';
-import { flexibleCones } from '../src/slalom.js';
-import { Group, PerspectiveCamera } from 'three';
-import { Batch } from '../src/geometry.js';
+import { ConeField, edgeMarkers, support } from '../src/cones.js';
+import { PerspectiveCamera } from 'three';
 import { ParkingView } from '../src/parking-view.js';
 
 test('only an admitted speaker can signal one audio stream to a matching live destination', () => {
@@ -290,19 +289,29 @@ test('only an admitted speaker can signal one audio stream to a matching live de
   roster[0].talk = false;
   assert.equal(audioPacket(roster, 1, 0, answer), undefined);
 });
-test('flexible slalom markers bend with the car, stay on the ice and spring back', () => {
-  const art = { root: new Group(), plain: new Batch(), shade() {} };
-  const animate = flexibleCones(art, {});
-  const positions = art.root.children[0].geometry.attributes.position;
-  const old = positions.array.slice();
+test('slalom cones fly away with the whole foot and stay put after they settle', () => {
+  const field = new ConeField(edgeMarkers(PLAZA), PLAZA);
+  const q = field.items.find((p) => p.x === 0 && p.z === -95);
+  assert.ok(q);
   const c = venue().car;
-  c.reset({ x: 0, z: -95, yaw: 0 }, 12);
-  for (let i = 0; i < 30; i++) animate(1 / 60, c, [], false);
-  assert.ok(old.some((a, i) => Math.abs(a - positions.array[i]) > 0.5));
-  assert.ok(positions.array.every((v, i) => i % 3 !== 1 || v >= 0.0239));
-  c.z = 5;
-  for (let i = 0; i < 120; i++) animate(1 / 60, c, [], false);
-  assert.ok(old.every((a, i) => Math.abs(a - positions.array[i]) < 0.0001));
+  c.reset({ x: 0, z: -91, yaw: 0 }, 12);
+  c.parked = false;
+  let peak = 0;
+  for (let i = 0; i < 960; i++) {
+    c.z += c.vz * STEP;
+    field.step(c, []);
+    peak = Math.max(peak, q.y);
+    assert.ok(q.y >= support(q.tilt, q.k) - 1e-7);
+  }
+  assert.equal(field.hits, 1);
+  assert.ok(peak > 0.53 && q.z < -99);
+  assert.ok(!q.active);
+  const stop = q.z;
+  for (let i = 0; i < 180; i++) field.step(c, []);
+  assert.equal(q.z, stop);
+  field.reset();
+  assert.equal(q.z, -95);
+  assert.equal(q.tilt, 0);
 });
 test('panorama fits all twenty participants from either end on phone and desktop', () => {
   for (const ratio of [320 / 568, 390 / 844, 1.35, 16 / 9, 844 / 390, 2.42]) {

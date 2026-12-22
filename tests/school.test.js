@@ -44,6 +44,7 @@ for (const [i, lesson] of LESSONS.entries()) {
           assert.ok(r.distance >= STOP.from && r.distance <= STOP.to);
           assert.ok(r.car.speed < 0.67 && r.peak >= 40);
         }
+        if (i === 3) assert.equal(r.stars, 3, 'A clean arc is reachable in each steering mode');
         if (i === 4) assert.ok(r.entry >= 18 && r.exit >= 12);
         if (i === 5) assert.ok(r.closest <= 4 && r.best >= 1.49);
       }

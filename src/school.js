@@ -23,10 +23,9 @@ export class SchoolRun extends Run {
     this.success = false;
     this.grade = 0;
     this.peak = 0;
-    this.maxError = this.bestError = this.error = 0;
+    this.maxError = this.error = 0;
     this.passed = this.entry = this.exit = this.turned = 0;
     this.hold = this.best = this.breakTime = this.braked = 0;
-    this.peakAngle = 0;
     this.closest = this.space = Infinity;
     this.cross = 0;
     this.unwind = false;
@@ -75,10 +74,7 @@ export class SchoolRun extends Run {
     if (valid) {
       this.breakTime = 0;
       this.hold += dt;
-      if (this.hold > this.best) {
-        this.best = this.hold;
-        this.bestError = this.error;
-      }
+      this.best = Math.max(this.best, this.hold);
     } else if ((this.breakTime += dt) > grace) {
       this.hold = this.error = 0;
     }
@@ -89,7 +85,6 @@ export class SchoolRun extends Run {
       s = this.distance,
       a = c.beta / DEG;
     this.peak = Math.max(this.peak, km);
-    this.peakAngle = Math.max(this.peakAngle, Math.abs(a));
     if (this.crashed || hit > 0.05)
       return this.end(
         this.onEdge
@@ -132,7 +127,7 @@ export class SchoolRun extends Run {
           const d = Math.abs(s - STOP.mid);
           return this.end(
             'Машина остановилась в рамке. От центра до неё ' + meters(d) + '.',
-            d < 2.2 ? 3 : d < 5.4 ? 2 : 1
+            d <= 2 ? 3 : d < 5.4 ? 2 : 1
           );
         }
         break;
@@ -163,14 +158,17 @@ export class SchoolRun extends Run {
           if (++this.passed === 3)
             return this.end(
               'Все три створа пройдены. Чем раньше начнёшь возвращать руль, тем меньше раскачка.',
-              this.maxError < 0.85 ? 3 : this.maxError < 1.65 ? 2 : 1
+              this.maxError <= 0.85 ? 3 : this.maxError < 1.65 ? 2 : 1
             );
         }
         break;
       }
       case 3: {
         const ok = this.drifting && a >= 15 && a <= 45 && km >= 25 && c.hand < 0.2;
-        if (ok) this.error += Math.abs(a - 28) * dt;
+        // A driver has to pass through 15° to reach the target. Count
+        // the whole drift but judge precision after the initial rotation.
+        const settle = 0.25;
+        if (ok) this.error += Math.abs(a - 28) * clamp(this.hold + dt - settle, 0, dt);
         this.sustain(ok, dt);
         this.entry = Math.max(this.entry, a);
         // Time the hint before the body reaches the target. Releasing a
@@ -178,10 +176,16 @@ export class SchoolRun extends Run {
         if (a + clamp((c.r / DEG) * 0.21, 0, 9) >= 8) this.unwind = true;
         if (a < 0) this.unwind = false;
         if (this.hold >= 1.3 - 1e-8) {
-          const diff = this.error / this.hold;
+          const diff = this.error / (this.hold - settle);
+          const tip =
+            diff <= 4.5
+              ? 'Попробуй переложиться из такого угла.'
+              : this.entry > 34
+                ? 'Прикрой газ чуть раньше.'
+                : 'Добавь тяги, когда угол начнёт падать.';
           return this.end(
-            'Дуга собрана. На следующем упражнении используй этот угол, чтобы переложиться.',
-            diff < 4 ? 3 : diff < 9 ? 2 : 1
+            'Среднее отклонение от 28° после входа — ' + decimal(diff) + '°. ' + tip,
+            diff <= 4.5 ? 3 : diff < 9 ? 2 : 1
           );
         }
         break;
@@ -321,11 +325,11 @@ export class SchoolRun extends Run {
       case 3: {
         const early = this.assist === 0 && this.unwind;
         const advise =
-          a > 45
+          a > 35
             ? 'Лови угол'
             : early && a < 12
               ? 'Распусти руль'
-              : early && a < 28 && this.car.r > 0.5
+              : (early || a >= 15) && this.car.r > 0.5 && this.car.throttle > 0.48
                 ? 'Прикрой газ'
                 : a < 15
                   ? 'Газ + вправо'
