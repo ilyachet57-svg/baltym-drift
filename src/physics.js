@@ -37,6 +37,8 @@ export class Car {
       yaw: p.yaw,
       r: 0,
       steer: 0,
+      rackVelocity: 0,
+      spinDemand: 0,
       turn: 0,
       swingLoad: 0,
       charge: 0,
@@ -97,7 +99,23 @@ export class Car {
       pedal = clamp(input.gas || 0),
       stop = clamp(input.brake || 0);
     this.hand = move(this.hand, clamp(input.hand || 0), dt * 10);
-    this.turn = damp(this.turn, turn, abs(turn) > abs(this.turn) ? 6.3 : 8, dt);
+    // Analogue controls have already gone through a small dead zone.
+    // Avoid a second long delay. The preference only affects input rate,
+    // never available lock, tyre grip, bot driving or the time step.
+    const counter = this.turn * turn < 0;
+    const gain = input.response === 0 ? 0.73 : input.response === 2 ? 1.48 : 1;
+    const digital =
+      assist === 2
+        ? abs(turn) > abs(this.turn)
+          ? 6.3
+          : 8
+        : counter
+          ? 15.6
+          : abs(turn) > abs(this.turn)
+            ? 8.4
+            : 11;
+    const response = input.analog ? (counter ? 20 : 13.6) : digital;
+    this.turn = damp(this.turn, turn, response * gain, dt);
     this.off = smooth(0.03, 2.25, snow);
     this.nudge = move(this.nudge, 0, dt * 2.9);
     this.scrape = move(this.scrape, 0, dt * 5);
@@ -115,8 +133,7 @@ export class Car {
     this.throttle = damp(this.throttle, rev ? stop : pedal, 10 + c.hp / 55, dt);
     const t = this.throttle,
       brake = this.brake;
-    const steerInput = this.turn,
-      control = assist > 0 && !rev;
+    const steerInput = this.turn;
     const mu = c.mu * mix(1, 0.68, off);
     const weight = mass * g;
     // The spring load builds over the stroke. The immediate share models
@@ -178,7 +195,14 @@ export class Car {
       (0.13 + (0.045 + 0.04 * t) * abs(steerInput)) * Math.max(6, speed) +
       abs(rv) * (0.58 + 0.27 * abs(steerInput)) +
       0.45;
-    const spinLimit = Math.max(0, rev ? -u : u) + slipAim * (control ? (assist === 2 ? 1 : 1.12) : 1.45);
+    // The torque follows the pedal immediately. The wheelspin limiter
+    // releases more slowly, so it won't cut torque a second time as the
+    // driver gets back on the gas after a brief correction.
+    const pedalling = assist === 0 || assist === 1;
+    this.spinDemand = pedalling ? damp(this.spinDemand, t, t >= this.spinDemand ? 18 : 1.9, dt) : t;
+    const demand = this.spinDemand;
+    const traction = rev ? 1.45 : assist === 2 ? 1 : 0.29 + 0.83 * demand * (0.4 + 0.6 * demand);
+    const spinLimit = Math.max(0, rev ? -u : u) + slipAim * traction;
     drive *= 1 - smooth(spinLimit * 0.93, spinLimit + 0.5, driveSpeed);
     drive *= 1 - smooth(6950, 7530, rpm);
     if (rev) drive *= -0.69 * (1 - smooth(6, 10, -u));
@@ -193,7 +217,23 @@ export class Car {
     const fv = v + this.a * r,
       lock = c.lock * DEG;
     const target = steeringTarget(this, u, speed, beta, fv, frontN * mu, moment, mu, assist, turn, dt);
-    this.steer = move(this.steer, clamp(target, -lock, lock), c.rackRate * DEG * dt);
+    const desired = clamp(target, -lock, lock);
+    const rackSpeed = c.rackRate * DEG;
+    if (assist === 0 && !rev) {
+      // A low-inertia rack with mechanical trail still has to slow down
+      // before it can change direction. Integrate at the tyre step.
+      const frequency = 36 + (c.rackRate - 265) * 0.04;
+      this.rackVelocity = clamp(
+        this.rackVelocity + frequency * dt * (frequency * (desired - this.steer) - 1.66 * this.rackVelocity),
+        -rackSpeed,
+        rackSpeed
+      );
+      this.steer = clamp(this.steer + this.rackVelocity * dt, -lock, lock);
+      if (Math.abs(this.steer) >= lock) this.rackVelocity = 0;
+    } else {
+      this.rackVelocity = 0;
+      this.steer = move(this.steer, desired, rackSpeed * dt);
+    }
     const leftRight = ((0.14 * TRACK) / WB) * Math.sin(this.steer) ** 2;
     this.steerL = this.steer - leftRight;
     this.steerR = this.steer + leftRight;

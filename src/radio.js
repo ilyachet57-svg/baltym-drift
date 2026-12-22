@@ -63,7 +63,7 @@ export class RadioLink {
     if (!this.open || !packet) return;
     if (packet.op === 'motion') this.position(packet.slot || 0, packet.race, packet.tick || 0, packet.state);
     else if (packet.op === 'fleet') {
-      for (const [slot, state] of packet.rows) this.position(slot, 1, 0, state);
+      for (const [slot, state, tick] of packet.rows) this.position(slot, 1, tick || 0, state);
     } else if (controls.has(packet.op)) {
       // Cap bursts of call setup traffic independently. Protect chat,
       // seat offers and a late join from a stalled voice negotiation.
@@ -161,7 +161,7 @@ export class RadioLink {
       if (last && (race < last.race || (race === last.race && state[0] <= last.seq))) continue;
       this.latest.set(slot, { race, seq: state[0] });
       if (Math.abs(state[4]) + Math.abs(state[5]) > 20) this.owner.moving(performance.now());
-      if (this.owner.arena && !this.owner.host) fleet.push([slot, state]);
+      if (this.owner.arena && !this.owner.host) fleet.push(tick ? [slot, state, tick] : [slot, state]);
       else this.callbacks.data?.({ op: 'motion', slot, race, tick, state });
     }
     if (fleet.length) this.callbacks.data?.({ op: 'fleet', rows: fleet });
@@ -238,6 +238,8 @@ export class RadioRoom {
         arena: this.arena,
         rev: ++this.rev,
         listing: op === 'host' ? this.listing?.() : undefined,
+        seats: op === 'host' ? this.admitted?.(frames) : undefined,
+        nearby: op === 'guest' && this.needsPositions?.() ? true : undefined,
         frames,
       };
       const sendTime = performance.now();
@@ -331,6 +333,11 @@ export class RadioRoom {
     if (now >= this.until) this.wake();
     this.until = now + 880;
   }
+  motionInterval() {
+    // At most two in flight. Phones on a slow route naturally back off.
+    // A row of parked cars should not set the pace of a busy plaza.
+    return this.arena && this.links.size > 5 ? 119 : 82;
+  }
   async poll() {
     if (this.closed || this.inflight >= 2) return;
     const sequence = ++this.requestNo;
@@ -342,7 +349,7 @@ export class RadioRoom {
     // server applies monotonically increasing revisions independently.
     // Keep a stalled lobby poll from delaying the next heartbeat for a
     // full timeout. Fast replies still replace this timer with normal pacing.
-    this.schedule(start < this.until ? 125 : 1750);
+    this.schedule(start < this.until ? this.motionInterval() : 1750);
     const frames = this.host
       ? Object.fromEntries(Array.from(this.links, ([id, p]) => [id, p.frame(start)]))
       : this.link.frame(start);
@@ -380,13 +387,16 @@ export class RadioRoom {
         }
         link.take(frame);
       }
-    } else this.link.take(data.frame);
+    } else {
+      this.link.take(data.frame);
+      if (!this.closed && Array.isArray(data.nearby)) this.nearby?.(data.nearby, this.last);
+    }
     const links = this.host ? Array.from(this.links.values()) : [this.link];
     const delay =
       links.length === 0
         ? 1450
         : links.some((l) => l.pending.length) || this.last < this.until
-          ? 125
+          ? this.motionInterval()
           : this.host || this.link.received
             ? 325
             : 180;

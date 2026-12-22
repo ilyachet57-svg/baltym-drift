@@ -655,8 +655,8 @@ h2 {
     gap: 12px 17px;
   }
   .options .helpText {
-    grid-row: 3;
-    grid-column: 1/-1;
+    align-self: center;
+    margin: 0;
   }
   .settings .primary,
   .help .primary {

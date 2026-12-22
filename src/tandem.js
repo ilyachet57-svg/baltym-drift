@@ -165,7 +165,9 @@ export function approachPressure(a, b, online = false) {
 
 export function moderate(car, controls, rivals, dt, online = false, corner = 0) {
   let requested = Math.max(corner, online ? 0 : rivals[0]?.guard || 0);
-  for (const other of rivals) requested = Math.max(requested, approachPressure(car, other, online));
+  for (const other of rivals)
+    if (!other.stale && !other.finished)
+      requested = Math.max(requested, approachPressure(car, other, online));
   const pressure = (car.paceBrake = damp(car.paceBrake, requested, requested > car.paceBrake ? 16 : 8, dt));
   if (pressure < 0.015 || car.speed < 2.4 || car.u < 2 || controls.hand > 0.06) return controls;
   return {
@@ -173,5 +175,7 @@ export function moderate(car, controls, rivals, dt, online = false, corner = 0) 
     brake: Math.max(controls.brake || 0, pressure),
     steer: controls.steer,
     hand: controls.hand,
+    analog: controls.analog,
+    response: controls.response,
   };
 }

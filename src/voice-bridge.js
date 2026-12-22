@@ -1,7 +1,5 @@
-// The game can reach its HTTPS mailbox even when a WebView cannot
-// reach the PeerJS lobby. Keep the vehicle transport unchanged. For
-// speech only, exchange a one-way WebRTC offer with the seated listener.
-// No microphone audio, plaintext SDP or ICE candidates go in a mailbox.
+// Paired room setup for audio and the optional data-only motion link.
+// The HTTPS mailbox never receives a plaintext offer or ICE candidate.
 const curve = { name: 'ECDH', namedCurve: 'P-256' };
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -36,7 +34,7 @@ export function addressed(roster, from, m) {
     !a.voicePeer ||
     !b.voicePeer ||
     b.voicePeer !== m.dest ||
-    (!a.talk && !b.talk)
+    (!a.talk && !b.talk && !(a.fastPose && b.fastPose && (a.slot === 0 || b.slot === 0)))
   )
     return;
   if (
@@ -92,14 +90,14 @@ export class VoiceBridge {
   current(id, c) {
     return this.peers.get(id) === c && this.voice.net.ready && this.voice.member(id);
   }
-  async request(id) {
+  async request(id, drive = false) {
     const c = this.channel(id);
     if (c.key || c.asked > Date.now()) return;
     c.asked = Date.now() + 6500;
     try {
       const k = await c.pair;
       const member = this.current(id, c);
-      if (member && this.voice.stream) this.voice.net.sendWire(member, 'hello', k.publicKey);
+      if (member && (this.voice.stream || drive)) this.voice.net.sendWire(member, 'hello', k.publicKey);
     } catch {
       this.fail(id, c);
     }
@@ -152,6 +150,7 @@ export class VoiceBridge {
           const member = this.current(id, c);
           if (!member) return;
           if (m.kind === 'hello') n.sendWire(member, 'reply', k.publicKey);
+          n.driveFor?.(member.slot)?.start();
           v.sync();
           return;
         }
@@ -164,7 +163,8 @@ export class VoiceBridge {
         );
         if (!this.current(id, c)) return;
         const payload = JSON.parse(decoder.decode(body));
-        v.signal(m.from, { ...payload, source: id }, true);
+        if (payload?.type === 'drive') n.driveFor?.(m.from)?.accept(payload);
+        else v.signal(m.from, { ...payload, source: id }, true);
       })
       .catch(() => {
         /* Ignore incomplete or malformed handshakes. */

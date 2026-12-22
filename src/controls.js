@@ -219,20 +219,27 @@ export class Controls {
   }
   read() {
     const key = (...codes) => (codes.some((k) => this.keys.has(k)) ? 1 : 0);
-    let steer =
-      key('ArrowRight', 'KeyD') - key('ArrowLeft', 'KeyA') ||
-      this.pad.steer ||
-      (this.active ? this.tiltTurn : 0);
+    // Overlapping key presses are common in quick transitions. Use the
+    // newest held direction, restoring the original on key-up.
+    let direction = 0;
+    for (const code of this.keys) {
+      if (code === 'ArrowLeft' || code === 'KeyA') direction = -1;
+      if (code === 'ArrowRight' || code === 'KeyD') direction = 1;
+    }
+    let steer = direction || this.pad.steer || (this.active ? this.tiltTurn : 0);
+    let analog = !direction && (this.pad.steer !== 0 || this.tilt.status === 'ready');
+
     let gas = key('ArrowUp', 'KeyW') || this.pad.gas,
       brake = key('ArrowDown', 'KeyS') || this.pad.brake,
       hand = key('Space', 'ShiftLeft', 'ShiftRight') || this.pad.hand;
     for (const { start, x, y, origin, travel, area } of this.touches.values()) {
       if (['left', 'right', 'turn'].includes(start)) {
         const t = clamp((x - area.left - area.width * 0.5) / (0.38 * area.width), -1, 1);
-        steer = this.left.classList.contains('analog')
-          ? Math.abs(t) < 0.07
-            ? 0
-            : t
+        analog = this.left.classList.contains('analog');
+        // Keep the first millimetres continuous instead of jumping from 0
+        // to 7% of the rack as the thumb crosses the centre of the slider.
+        steer = analog
+          ? Math.sign(t) * clamp((Math.abs(t) - 0.045) / 0.955)
           : Math.abs(t) < 0.14
             ? 0
             : Math.sign(t);
@@ -256,7 +263,7 @@ export class Controls {
       !!was.gas === !!gas &&
       !!was.brake === !!brake &&
       !!was.hand === !!hand;
-    Object.assign(this.value, { steer, gas, brake, hand });
+    Object.assign(this.value, { steer, gas, brake, hand, analog, response: this.settings.response });
     if (lights) return;
     this.styled = true;
     for (const [key, node] of Object.entries(this.nodes)) {

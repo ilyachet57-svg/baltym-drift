@@ -10,6 +10,7 @@ import { number } from './math.js';
 import './online.css';
 import { audioPacket } from './meet-voice.js';
 import { RoomVoice } from './voice.js';
+import { DriveLink } from './drive-link.js';
 import { addressed, bridgeAvailable } from './voice-bridge.js';
 import { Directory, invitation } from './directory.js';
 import { Meeting } from './meeting.js';
@@ -50,6 +51,10 @@ const failText = {
 function send(conn, msg) {
   if (!conn?.open) return false;
   try {
+    if (msg.op === 'motion' || msg.op === 'fleet') {
+      if (conn.drive?.send(msg)) return true;
+      if (!msg.state?.[18] && conn.dataChannel?.bufferedAmount > 12000) return false;
+    }
     conn.send(msg);
     return true;
   } catch {
@@ -254,6 +259,25 @@ export class Multiplayer {
     send(c, { op: 'refuse', reason: 'excluded' });
     setTimeout(() => c.close(), 420);
   }
+  driveFor(slot) {
+    return (this.isHost ? this.connections.get(slot) : slot === 0 ? this.hostConn : null)?.drive;
+  }
+  setupDrive(conn, member, receive) {
+    if (!conn?.open || !member?.fastPose || !bridgeAvailable() || conn.drive) return;
+    const id = member.voicePeer;
+    if (conn.radio && (!id || !member.voiceWire)) return;
+    if (!conn.radio && !conn.peerConnection) return;
+    conn.drive = new DriveLink({
+      host: this.isHost,
+      connection: conn.radio ? null : conn.peerConnection,
+      receive,
+      signal: (packet) => this.voice.bridge.send(id, packet),
+    });
+    if (conn.radio && this.isHost) {
+      if (this.voice.bridge.ready(id)) conn.drive.start();
+      else this.voice.bridge.request(id, true);
+    }
+  }
   sendWire(member, kind, data) {
     if (!this.ready) return;
     const m = { op: 'wire', to: member.slot, dest: member.voicePeer, kind, data };
@@ -308,6 +332,7 @@ export class Multiplayer {
       bodyEvents: true,
       voicePeer: this.peerID || this.peer?.id || '',
       voiceWire: bridgeAvailable(),
+      fastPose: bridgeAvailable(),
       talk: !!this.voice.stream,
     };
   }
@@ -421,6 +446,40 @@ export class Multiplayer {
       },
     });
     this.radio = radio;
+    if (isHost) {
+      radio.admitted = (frames) => {
+        if (!this.live || this.connections.size < 2) return;
+        const seats = {};
+        for (const [slot, c] of this.connections)
+          if (c.radio && c.open && frames[c.peer]) seats[c.peer] = slot;
+        return Object.keys(seats).length > 1 ? seats : undefined;
+      };
+    } else {
+      radio.needsPositions = () =>
+        this.live &&
+        !this.hostConn?.drive?.active &&
+        this.roster.some((p) => p.slot !== 0 && p.slot !== this.slot && viaRadio(p.voicePeer));
+      radio.nearby = (rows, now) => {
+        if (this.radio !== radio || !this.live || rows.length >= PLAZA_SIZE) return;
+        for (const row of rows) {
+          if (!Array.isArray(row) || row.length !== 5) continue;
+          const [id, slot, race, tick, state] = row;
+          // The host and the receiver must still agree about who owns
+          // this slot. A late reply cannot resurrect a replaced driver.
+          if (
+            slot === 0 ||
+            slot === this.slot ||
+            race !== this.raceNo ||
+            !viaRadio(id) ||
+            !this.roster.some((p) => p.slot === slot && p.voicePeer === id) ||
+            state?.[18] !== 0 ||
+            (this.meet && !lotState(state))
+          )
+            continue;
+          this.receiveState(slot, state, now, tick);
+        }
+      };
+    }
     const failure = await radio.begin(isHost ? null : { op: 'hi', ...this.assign(-1) }, !only);
     if (epoch !== this.epoch || radio !== this.radio) return;
     if (failure) {
@@ -658,6 +717,7 @@ export class Multiplayer {
       closed = true;
       this.awaitingHost?.delete(conn);
       clearTimeout(hold);
+      conn.drive?.close();
       if (admitted) {
         this.connections.delete(slot);
         this.relay?.drop(slot);
@@ -711,6 +771,7 @@ export class Multiplayer {
           dents: cleanDents(msg.dents),
           voicePeer: conn.peer,
           voiceWire: msg.voiceWire === true,
+          fastPose: msg.fastPose === true,
           talk: false,
         };
         this.roster.push(user);
@@ -718,6 +779,7 @@ export class Multiplayer {
         this.roster.sort((a, b) => a.slot - b.slot);
         send(conn, {
           op: 'seat',
+          plazaTime: this.meet ? this.plazaTime() : undefined,
           public: this.discoverable,
           bodyEvents: true,
           meet: this.meet,
@@ -728,6 +790,7 @@ export class Multiplayer {
           roster: this.roster,
           race: this.raceNo,
         });
+        this.setupDrive(conn, user, receive);
         this.broadcastRoster();
         this.refreshLobby();
         return;
@@ -801,19 +864,25 @@ export class Multiplayer {
       if (msg.op === 'motion') {
         const time = performance.now();
         if (this.meet) {
-          if (time - lastUpdate < 28 || !this.relay.put(slot, msg.state, time)) return;
+          if (
+            time - lastUpdate < 12 ||
+            !this.relay.put(slot, msg.state, time, this.cleanTick(msg.tick, time))
+          )
+            return;
           lastUpdate = time;
-          this.receiveState(slot, msg.state, time);
+          this.receiveState(slot, msg.state, time, msg.tick);
           // Do not depend on requestAnimationFrame to relay other guests.
           // A host can briefly switch apps to share an invitation.
           if (document.hidden || time - this.lastBundle > 90) this.forwardFleet(time);
           return;
         }
-        if (time - lastUpdate < 21 && !msg.state?.[18]) return;
-        lastUpdate = time;
+        if (time - lastUpdate < 12 && !msg.state?.[18]) return;
         if (!validState(msg.state)) return;
-        this.receiveState(slot, msg.state, time, msg.tick);
-        this.broadcast({ op: 'motion', race: this.raceNo, slot, state: msg.state, tick: msg.tick }, slot);
+        const tick = this.cleanTick(msg.tick, time);
+        if (this.receiveState(slot, msg.state, time, tick)) {
+          lastUpdate = time;
+          this.broadcast({ op: 'motion', race: this.raceNo, slot, state: msg.state, tick }, slot);
+        }
       } else if (!this.meet && msg.op === 'ready') {
         this.finished.add(slot);
         this.checkLobby();
@@ -898,6 +967,7 @@ export class Multiplayer {
       )
         return this.fail('failed');
       this.meet = meetup;
+      if (meetup) this.syncPlaza(msg.plazaTime);
       this.discoverable = msg.public === true;
       this.hostConn.bodyEvents = msg.bodyEvents === true;
       if (meetup) this.bay = Number.isInteger(msg.bay) && PARKING[msg.bay] ? msg.bay : msg.slot;
@@ -907,6 +977,14 @@ export class Multiplayer {
       this.track = msg.track;
       this.rules = courseRules(msg.rules);
       this.enter();
+      const conn = this.hostConn;
+      this.setupDrive(
+        conn,
+        roster.find((p) => p.slot === 0),
+        (data) => {
+          if (this.ready && this.hostConn === conn) this.fromHost(data);
+        }
+      );
       return;
     }
     if (!this.ready) return;
@@ -941,7 +1019,7 @@ export class Multiplayer {
         if (!this.meet || !this.live || !Array.isArray(msg.rows) || msg.rows.length >= PLAZA_SIZE) break;
         const now = performance.now();
         for (const item of msg.rows)
-          if (Array.isArray(item) && lotState(item[1])) this.receiveState(item[0], item[1], now);
+          if (Array.isArray(item) && lotState(item[1])) this.receiveState(item[0], item[1], now, item[2]);
         break;
       }
       case 'mic':
@@ -998,6 +1076,7 @@ export class Multiplayer {
         ) {
           this.bestPing = Math.max(0.01, rtt);
           this.offset = msg.hostTime + rtt * 0.5 - Date.now();
+          if (this.meet && this.plazaAnchor && !this.serverEpoch) this.alignPlaza();
         }
         break;
       }
@@ -1016,7 +1095,9 @@ export class Multiplayer {
         const delay =
           this.radio?.clock.remaining(msg.at, start) ??
           (this.bestPing ? msg.time - Date.now() - this.offset : 3200);
-        this.go(start + Math.max(0, Math.min(4000, delay)));
+        this.hostStart = msg.startMono;
+        const green = start + Math.max(0, Math.min(4000, delay));
+        this.go(this.alignedStart(green));
         break;
       }
       case 'motion':
@@ -1031,14 +1112,64 @@ export class Multiplayer {
         break;
     }
   }
+  alignedStart(local) {
+    if (this.isHost || !Number.isFinite(local)) return local;
+    const clock = this.hostConn?.drive;
+    const host = this.meet ? this.plazaAnchor?.local : this.hostStart;
+    if (!Number.isFinite(host) || !Number.isFinite(clock?.offset)) return local;
+    const direct = host - clock.offset;
+    // Keep the last good mapping when a lane closes. Switching the motion
+    // path must not also move the race clock back to the mailbox estimate.
+    return Math.abs(direct - local) < 600 ? direct : local;
+  }
+  poseStart() {
+    return this.alignedStart(this.meet ? this.plazaStart : this.runStart);
+  }
+  // A plaza has no green light. Pass its epoch to late joiners. Use the
+  // shared mailbox clock if available, otherwise the direct minimum-RTT ping.
+  plazaTime() {
+    const now = performance.now(),
+      age = Math.round(now - this.runStart);
+    const server = this.radio?.clock.stamp(now);
+    return { age, local: this.runStart, host: Date.now() - age, at: server && server - age };
+  }
+  syncPlaza(anchor) {
+    if (
+      !anchor ||
+      !Number.isSafeInteger(anchor.age) ||
+      anchor.age < 0 ||
+      anchor.age > 1e8 ||
+      !Number.isSafeInteger(anchor.host)
+    )
+      return;
+    this.plazaAnchor = anchor;
+    const now = performance.now(),
+      server = this.radio?.clock.stamp(now);
+    if (server && Number.isSafeInteger(anchor.at) && Math.abs(server - anchor.at - anchor.age) < 5000) {
+      this.serverEpoch = true;
+      this.plazaStart = now - (server - anchor.at);
+    } else this.plazaStart = now - anchor.age;
+  }
+  alignPlaza() {
+    const elapsed = Date.now() + this.offset - this.plazaAnchor.host;
+    if (Math.abs(elapsed - (performance.now() - this.plazaStart)) < 5000)
+      this.plazaStart = performance.now() - elapsed;
+  }
+  cleanTick(tick, now) {
+    if (!Number.isSafeInteger(tick)) return;
+    const start = this.poseStart();
+    if (this.meet && (!(tick > 0) || !Number.isFinite(start))) return;
+    const dt = now - start - tick;
+    if (dt >= -120 && dt < 2000) return tick;
+  }
   receiveState(slot, state, now, tick) {
     const driver = this.drivers.get(slot);
-    if (!driver || !validState(state)) return;
-    const stamp = Number.isSafeInteger(tick)
-      ? Math.min(now, Math.max(now - (driver.viaServer ? 165 : 260), this.runStart + tick))
-      : now;
-    driver.push(state, stamp, now);
+    if (!driver) return false;
+    const safe = this.cleanTick(tick, now);
+    const stamp = safe === undefined ? undefined : this.poseStart() + safe;
+    if (!driver.receive(state, now, stamp)) return false;
     if (driver.done) this.finals.set(slot, driver.score);
+    return true;
   }
   broadcast(msg, except = -1) {
     for (const [slot, c] of this.connections) if (slot !== except) send(c, msg);
@@ -1155,6 +1286,7 @@ export class Multiplayer {
     const start = performance.now() + 3200;
     this.broadcast({
       op: 'run',
+      startMono: start,
       at: this.radio?.clock.stamp(start),
       time: Date.now() + 3200,
       track: this.track,
@@ -1171,6 +1303,7 @@ export class Multiplayer {
     this.live = true;
     if (this.discoverable && this.isHost) this.radio?.wake();
     this.runStart = start;
+    if (this.meet && this.isHost) this.plazaStart = start;
     this.lastSent = -100;
     this.seq = 0;
     this.sentDents = undefined;
@@ -1202,7 +1335,7 @@ export class Multiplayer {
     return r;
   }
   forwardFleet(now) {
-    if (!this.relay || !this.live || (this.lastBundle && now - this.lastBundle < 49)) return;
+    if (!this.relay || !this.live || (this.lastBundle && now - this.lastBundle < 31)) return;
     this.lastBundle = now;
     for (const [slot, c] of this.connections) {
       if (!c.open || c.dataChannel?.bufferedAmount > 32000) continue;
@@ -1223,7 +1356,7 @@ export class Multiplayer {
       for (const [i, link] of this.connections) if (i !== slot && link.bodyEvents) send(link, event);
     } else if (slot === this.slot && this.hostConn?.bodyEvents) send(this.hostConn, event);
   }
-  publish(run, now, force = false) {
+  publish(run, now, force = false, simulated = now) {
     if (this.live && this.sentDents !== run.car.dents) {
       this.sentDents = run.car.dents;
       this.acceptDents(this.slot, run.car.dents);
@@ -1231,25 +1364,28 @@ export class Multiplayer {
     if (this.meet) {
       if (!this.live) return;
       const idle = run.car.parked;
-      const interval = idle && this.wasParked ? 215 : 48;
+      const interval = idle && this.wasParked ? 215 : 31;
       if (now - this.lastSent >= interval || idle !== this.wasParked) {
         this.lastSent = now;
         this.wasParked = idle;
         const state = lotPacket(run, this.seq++);
-        if (this.isHost) this.relay.put(0, state, now);
+        const tick = Number.isFinite(this.plazaStart)
+          ? Math.max(1, Math.round(simulated - this.poseStart()))
+          : 0;
+        if (this.isHost) this.relay.put(0, state, now, tick);
         else if (!(this.hostConn?.dataChannel?.bufferedAmount > 32000))
-          send(this.hostConn, { op: 'motion', state, race: 1 });
+          send(this.hostConn, { op: 'motion', state, race: 1, tick });
       }
       if (this.isHost) this.forwardFleet(now);
       return;
     }
-    if (!this.live || (!force && now - this.lastSent < 48)) return;
+    if (!this.live || (!force && now - this.lastSent < 31)) return;
     this.lastSent = now;
     const msg = {
       op: 'motion',
       race: this.raceNo,
       slot: this.slot,
-      tick: Math.round(now - this.runStart),
+      tick: Math.round(simulated - this.poseStart()),
       state: packet(run, this.seq++),
     };
     if (this.isHost) this.broadcast(msg);
@@ -1374,6 +1510,8 @@ export class Multiplayer {
     this.relay = null;
     this.wasParked = undefined;
     this.lastBundle = 0;
+    this.plazaStart = this.plazaAnchor = this.hostStart = undefined;
+    this.serverEpoch = false;
     this.epoch++;
     clearTimeout(this.renew);
     clearTimeout(this.timeout);
@@ -1381,6 +1519,8 @@ export class Multiplayer {
     clearInterval(this.interval);
     if (this.isHost) this.broadcast({ op: 'stop' });
     else send(this.hostConn, { op: 'leave' });
+    this.hostConn?.drive?.close();
+    for (const conn of this.connections.values()) conn.drive?.close();
     this.peer?.destroy();
     this.peer = null;
     this.radio?.close();

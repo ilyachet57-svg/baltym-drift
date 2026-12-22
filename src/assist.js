@@ -2,10 +2,9 @@ import { clamp, damp, DEG, mix, smooth } from './math.js';
 
 // Store the side and magnitude of an established slide. The signed value is a
 // fraction of the assist to relax, not a torque or a change to the car's yaw.
-function transfer(car, beta, speed, turn, dt) {
+function transfer(car, beta, speed, turn, dt, courseRate) {
   const side = Math.sign(beta);
   const angle = Math.abs(beta) / DEG;
-  const courseRate = (car.ay * Math.cos(beta) + car.ax * Math.sin(beta)) / Math.max(4.2, speed);
   const growth = (side * (car.r - courseRate)) / DEG;
   const load =
     smooth(8, 23, angle + clamp(growth * 0.145, 0, 9)) * smooth(6, 12, angle) * smooth(4.2, 8.7, speed);
@@ -47,7 +46,7 @@ function storedSlip(car, beta, speed, turn, dt, mode) {
     power >= car.charge ? 13 : mix(12, 2.05 - 1.06 * wide, sustaining),
     dt
   );
-  const hold = mode === 2 ? 1 : 0.76;
+  const hold = mode === 2 ? 1 : 0.94;
   const opposed = car.anchor * turn < -0.02;
   if (car.hand > 0.15 && loaded > 0.25 && direction * turn > -0.15 && !opposed) {
     if (!car.hang) car.anchor = beta;
@@ -57,6 +56,32 @@ function storedSlip(car, beta, speed, turn, dt, mode) {
   if (opposed || car.anchor * beta < 0 || speed < 4.2 || car.brake > 0.6) car.hang = 0;
   if (!car.hang) car.anchor = 0;
   return mix(power, Math.max(power, car.charge), sustaining * hold * (0.91 + 0.064 * wide));
+}
+
+// A thumb or a short stick applies pressure to the rack. With the hands
+// relaxed, positive trail lets the front wheels follow the velocity at the
+// front axle, not the heading of the body. There is no requested drift angle
+// in this mode. Load, tyre slip and pedal position decide the resulting yaw.
+function freeRack(car, u, speed, beta, frontVelocity, raw) {
+  const steer = car.turn,
+    lock = car.spec.lock;
+  const rolling = smooth(2, 7, speed) * smooth(1, 3.5, u);
+  const road = Math.atan2(frontVelocity, Math.max(1.8, u));
+  const path = (car.ay * Math.cos(beta) + car.ax * Math.sin(beta)) / Math.max(4, speed);
+  const growth = car.r - path;
+  const pressure = steer * (0.81 + 0.19 * steer * steer);
+  const loaded = ((beta + growth * 0.21) * Math.sign(pressure)) / DEG;
+  const limit = Math.min(lock - 2, 26 + 32 * smooth(4, 11, speed));
+  const entry = mix(16.5, 11, smooth(7, 22, speed));
+  const effort = mix(entry, 1.4, smooth(limit * 0.46, limit * 1.03, loaded));
+  const loose = (1 - smooth(0.09, 0.65, Math.abs(steer))) * smooth(0.22, 0.88, car.throttle);
+  const trail = 0.142 - 0.075 * loose;
+  const free = road - growth * trail + pressure * effort * DEG;
+  // Speed sensitivity only limits steering into the corner. A decisive
+  // opposite input must still reach the rack stop with a tuned knuckle.
+  const catchUp = smooth(7, 26, -loaded) * smooth(0.55, 0.95, Math.abs(steer));
+  const target = mix(free, Math.sign(steer) * lock * DEG, catchUp);
+  return mix(raw, target, rolling);
 }
 
 // Compute only the rack request. The four contact patches, rack travel and
@@ -82,10 +107,11 @@ export function steeringTarget(
     car.swingLoad = car.flick = 0;
     car.charge = car.throttle;
     car.anchor = car.hang = 0;
-    return raw;
+    return mode === 0 && car.gear > 0 ? freeRack(car, u, speed, beta, frontVelocity, raw) : raw;
   }
   const response = smooth(2, 8, speed);
-  const swing = transfer(car, beta, speed, turn, dt) * response;
+  const course = (car.ay * Math.cos(beta) + car.ax * Math.sin(beta)) / Math.max(4.2, speed);
+  const swing = transfer(car, beta, speed, turn, dt, course) * response;
   const opposite = (-Math.sign(car.swingLoad) * beta) / DEG;
   const widen = 1 + 0.32 * car.flick;
   const overshoot = smooth(6 * widen, 29 * widen, opposite);
@@ -106,14 +132,25 @@ export function steeringTarget(
     desired = mix(desired, sign * Math.max(aim, sign * desired), hanging);
   }
   const pathRate = ((steer * mu * 9.81) / Math.max(5, speed)) * (0.92 - 0.16 * t);
-  const angularAcceleration = (desired - beta) * stiffness + (pathRate - car.r) * damping;
+  // In Sport, include the turn of the actual velocity vector. Ease off
+  // steering effort before the body outruns the countersteer. A collision
+  // can still turn the car faster: no hard clamp on yaw or sideslip.
+  const rate = mode === 1 ? mix(pathRate, course, 0.48 * (1 - swing)) : pathRate;
+  let angularAcceleration = (desired - beta) * stiffness + (rate - car.r) * damping;
+  if (mode === 1) {
+    const shift = car.r - course;
+    const sign = Math.sign(shift);
+    const edge = smooth(62, 105, Math.abs(shift) / DEG);
+    const cap = (94 * DEG - Math.abs(shift)) * 7.5;
+    angularAcceleration -= sign * edge * Math.max(0, sign * angularAcceleration - cap);
+  }
   const momentAim = angularAcceleration * spec.inertia;
   const requested = clamp((momentAim - rearMoment) / (car.a * frontGrip), -0.91, 0.91);
   const slipAngle = (requested / Math.sqrt(1 - requested * requested)) * 0.105;
   const counter = Math.atan2(frontVelocity, Math.max(3.8, Math.abs(u))) + slipAngle;
-  const antiSpin = smooth(41, 56, Math.abs(beta) / DEG);
+  const antiSpin = smooth(8, 24, Math.abs(beta + 0.17 * (car.r - course)) / DEG);
   const engagement =
-    smooth(0.8, 2.6, u) * smooth(1.6, 5.5, speed) * (mode === 2 ? 1 : mix(0.91, 0.993, antiSpin));
+    smooth(0.8, 2.6, u) * smooth(1.6, 5.5, speed) * (mode === 2 ? 1 : mix(0.897, 0.992, antiSpin));
   return mix(raw, counter, engagement);
 }
 

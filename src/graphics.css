@@ -297,9 +297,12 @@
     justify-self: end;
   }
   .mainSettings .options .helpText {
-    grid-column: 1/-1;
-    grid-row: 3;
-    margin-top: -3px;
+    grid-column: auto;
+    grid-row: auto;
+    margin: 0;
+    align-self: center;
+    font-size: 13px;
+    line-height: 1.28;
   }
 }
 @media (max-height: 370px) and (orientation: landscape) {

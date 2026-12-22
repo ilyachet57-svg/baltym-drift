@@ -34,6 +34,7 @@ export function validRoster(data, capacity = ROOM_SIZE) {
       dents: cleanDents(q.dents),
       voicePeer,
       ...(q.voiceWire === true ? { voiceWire: true } : {}),
+      ...(q.fastPose === true ? { fastPose: true } : {}),
       talk: q.talk === true,
     });
   }
@@ -103,7 +104,32 @@ export function advancePose(pose, dt) {
   pose.yaw = wrap(pose.yaw + pose.r * dt);
   pose.predictedTo += dt * 1000;
 }
-// A short buffer smooths packet jitter, extrapolation is strictly bounded.
+// Estimate acceleration from velocities at the *sender*. Arrival intervals on
+// cellular links have almost nothing to do with the time between physics steps.
+// Don't extrapolate a single collision impulse or a teleport as a lasting force.
+function motion(previous, a, time) {
+  const d = (time - previous.time) * 0.001,
+    p = previous.a;
+  if (d < 0.014 || d > 0.46) return;
+  const ax = (a[4] - p[4]) / (100 * d),
+    az = (a[5] - p[5]) / (100 * d);
+  const ar = (a[6] - p[6]) / (1000 * d);
+  if (
+    ax * ax + az * az > 120 ||
+    Math.abs(ar) > 8 ||
+    Math.hypot(a[1] - p[1] - (p[4] + a[4]) * d * 0.5, a[2] - p[2] - (p[5] + a[5]) * d * 0.5) > 35
+  )
+    return;
+  return { ax, az, ar };
+}
+
+// Integrate acceleration only for the reliable part of the prediction,
+// continuing with the resulting velocity instead of a hard cutoff.
+function travel(t, limit) {
+  const active = Math.min(t, limit);
+  return active * (t - 0.5 * active);
+}
+
 export class RemoteDriver {
   constructor(player) {
     this.id = 'player' + player.slot;
@@ -124,14 +150,45 @@ export class RemoteDriver {
     };
     this.last = 0;
   }
+  // time is the timestamp in the local simulation clock. Older plaza clients
+  // didn't transmit one. In that case recover short intervals from travel,
+  // anchoring them to receipt time so the estimate cannot drift away.
+  receive(a, received, time) {
+    if (!validState(a) || !Number.isFinite(received)) return false;
+    const prev = this.list.at(-1);
+    if (prev && a[0] <= prev.a[0]) return false;
+    if (!Number.isFinite(time)) {
+      time = received;
+      if (prev && received - prev.received < 550) {
+        const p = prev.a,
+          vx = (a[4] + p[4]) * 0.5,
+          vz = (a[5] + p[5]) * 0.5,
+          v2 = vx * vx + vz * vz;
+        const ms = (1000 * ((a[1] - p[1]) * vx + (a[2] - p[2]) * vz)) / Math.max(1, v2);
+        if (v2 > 160000 && ms > 12 && ms < 480) time = mix(prev.time + ms, received, 0.08);
+      }
+    }
+    // Preserve the actual spacing on the wire. Clipping every old update to
+    // "receipt minus 165 ms" converted network jitter into wheel movement.
+    return this.push(a, clamp(time, received - 950, received + 38), received);
+  }
   push(a, time, received = time) {
-    if (!validState(a) || (this.list.length && a[0] <= this.list[this.list.length - 1].a[0])) return;
+    if (
+      !validState(a) ||
+      !Number.isFinite(time) ||
+      !Number.isFinite(received) ||
+      (this.list.length && a[0] <= this.list[this.list.length - 1].a[0])
+    )
+      return false;
     const previous = this.list[this.list.length - 1];
-    this.list.push({ a, time: Math.max(time, (previous?.time ?? -Infinity) + 0.1), received });
+    const stamp = Math.max(time, (previous?.time ?? -Infinity) + 0.1);
+    const change = previous && motion(previous, a, stamp);
+    this.list.push({ a, time: stamp, received, change });
     if (this.list.length > 8) this.list.shift();
     this.score = a[16];
     this.progress = a[17];
     this.done = !!a[18];
+    return true;
   }
   sample(now, live = false) {
     const latest = this.list[this.list.length - 1];
@@ -144,7 +201,8 @@ export class RemoteDriver {
       b = two.a;
     const ratio = clamp((target - one.time) / Math.max(1, two.time - one.time));
     const dt = clamp((now - this.last) * 0.001, 0, 0.1);
-    const horizon = !live ? 0.12 : this.viaServer ? 0.39 : 0.26;
+    const latency = Math.max(0, two.received - two.time);
+    const horizon = !live ? 0.12 : this.viaServer || this.meet ? 0.64 : 0.38;
     const further = this.done ? 0 : clamp((target - two.time) * 0.001, 0, horizon);
     const value = (k, scale = 100) => mix(a[k], b[k], ratio) / scale;
     const s = this.pose;
@@ -165,34 +223,62 @@ export class RemoteDriver {
     // A relay can receive a whole burst late. Never grant tandem points or
     // apply contact to a stale prediction. Briefly keep a stopped silhouette
     // so one lost update doesn't make a car disappear in a nearby drift.
-    const age = now - (this.viaServer ? latest.received : latest.time);
+    const age = now - latest.received;
     s.stale = age > (s.parked ? 1900 : this.meet ? 650 : this.viaServer ? 475 : 350);
-    s.holdVisible = !!(this.viaServer && s.stale && age <= 1150);
+    if (!s.parked && now - latest.time > 760) s.stale = true;
+    s.holdVisible = !!(s.stale && age <= (this.viaServer ? 1150 : 830));
     if (!pending) {
-      s.x = value(1) + value(4) * further;
-      s.z = value(2) + value(5) * further;
-      s.r = this.done ? 0 : value(6, 1000);
-      s.yaw = wrap(a[3] / 1000 + wrap((b[3] - a[3]) / 1000) * ratio + s.r * further);
-      s.vx = value(4);
-      s.vz = value(5);
+      const f = s.stale ? Math.min(further, 0.39) : further;
+      const change = live && !s.stale ? two.change : null;
+      const ax = change?.ax || 0,
+        az = change?.az || 0;
+      // Angular acceleration reverses much sooner than centre-of-mass
+      // acceleration during an S bend. Decay it before it can start a spin.
+      const ar = change?.ar || 0;
+      const vx = value(4),
+        vz = value(5);
+      const yawRate = this.done ? 0 : value(6, 1000);
+      const drift = travel(f, 0.19);
+      const x = value(1) + vx * f + ax * drift;
+      const z = value(2) + vz * f + az * drift;
+      const angle = wrap(
+        a[3] / 1000 + wrap((b[3] - a[3]) / 1000) * ratio + yawRate * f + ar * travel(f, 0.074)
+      );
+      const dx = x - px,
+        dz = z - pz,
+        da = wrap(angle - pyaw);
+      const err = dx * dx + dz * dz;
+      const blend =
+        smooth && !s.stale && err < (this.viaServer || this.meet ? 30.25 : 7.84) && Math.abs(da) < 1.02;
+      const slow = clamp((latency + f * 360 - 35) / 225);
+      const catchup = blend ? 1 - Math.exp(-dt * mix(19, 8.5, slow)) : 1;
+      const turn = blend ? 1 - Math.exp(-dt * mix(22, 10, slow)) : 1;
+      // Correct the moving prediction, never lerp the car towards a past
+      // packet. Bound single-frame corrections while keeping resets instant.
+      const correction = blend
+        ? Math.min(catchup, ((2.75 + Math.min(4, err)) * dt) / Math.max(0.001, Math.sqrt(err)))
+        : 1;
+      s.x = blend ? px + dx * correction : x;
+      s.z = blend ? pz + dz * correction : z;
+      s.yaw = blend ? wrap(pyaw + clamp(da * turn, -dt * 2, dt * 2)) : angle;
+      s.vx = vx + ax * Math.min(f, 0.19);
+      s.vz = vz + az * Math.min(f, 0.19);
+      const r = yawRate + ar * Math.min(f, 0.074);
+      s.r = blend ? mix(s.r, r, 1 - Math.exp(-dt * mix(55, 23, slow))) : r;
       s.speed = this.done ? 0 : Math.hypot(s.vx, s.vz);
-      if (
-        smooth &&
-        !s.stale &&
-        (s.x - px) ** 2 + (s.z - pz) ** 2 < (this.viaServer ? 12.25 : 1.44) &&
-        Math.abs(wrap(s.yaw - pyaw)) < 0.45
-      ) {
-        const catchUp = 1 - Math.exp(-dt * (this.viaServer ? 15 : 32));
-        s.x = mix(px, s.x, catchUp);
-        s.z = mix(pz, s.z, catchUp);
-        s.yaw = wrap(pyaw + wrap(s.yaw - pyaw) * catchUp);
+      if (s.holdVisible && smooth) {
+        s.x = px;
+        s.z = pz;
+        s.yaw = pyaw;
       }
     }
     if (s.holdVisible) s.vx = s.vz = s.speed = s.r = 0;
-    s.steerL = s.steerR = value(7, 1000);
-    if (!pending) s.beta = value(8, 1000);
-    s.roll = value(9, 1000);
-    s.pitch = value(10, 1000);
+    const settle = smooth ? 1 - Math.exp(-dt * (this.viaServer ? 18 : 35)) : 1;
+    const trim = (old, k) => (settle === 1 ? value(k, 1000) : mix(old, value(k, 1000), settle));
+    s.steer = s.steerL = s.steerR = trim(s.steer, 7);
+    if (!pending) s.beta = trim(s.beta, 8);
+    s.roll = trim(s.roll, 9);
+    s.pitch = trim(s.pitch, 10);
     s.v = -Math.sin(s.beta) * s.speed;
     s.wheel = value(11);
     s.spin = value(12);

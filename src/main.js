@@ -257,7 +257,7 @@ function dialog(kind) {
   else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps));
 }
 function closeDialog() {
-  if (popup === 'settings' && location.hash === '#tilt')
+  if (popup === 'settings' && ['#tilt', '#controls'].includes(location.hash))
     history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'stats' && location.hash === '#stats')
     history.replaceState(null, '', location.pathname + location.search);
@@ -344,7 +344,7 @@ function startLinkedSession() {
   if (screen !== 'home' && screen !== 'garage') return;
   if (location.hash === '#66') return preview66();
   if (location.hash === '#graphics') return dialog('graphics');
-  if (location.hash === '#tilt') return dialog('settings');
+  if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
   if (location.hash === '#repair') return openRepairs();
   if (location.hash === '#rooms') network.directory.show();
   else if (location.hash === '#meet') network.meeting.open();
@@ -764,7 +764,8 @@ function dispatch(id, value) {
     }
     return dialog(popup === 'graphics' ? 'graphics' : 'settings');
   }
-  if (id === 'assist') p.settings.assist = n;
+  if (id === 'assist' && [0, 1, 2].includes(n)) p.settings.assist = n;
+  else if (id === 'response' && [0, 1, 2].includes(n)) p.settings.response = n;
   else if (id === 'steering' && [0, 1, 2].includes(n)) p.settings.controls = ['keys', 'slider', 'tilt'][n];
   else if (id === 'tilt-response' && [0, 1, 2].includes(n)) p.settings.tiltSensitivity = n;
   else if (id === 'tilt-reverse') p.settings.tiltReverse = !p.settings.tiltReverse;
@@ -1035,7 +1036,7 @@ function tick(dt, now) {
   // Save only changes (banked chains or a new impact), never per tyre step.
   if (recordBody(p, run)) save();
   stats.step(run);
-  if (online) network.publish(run, now);
+  if (online) network.publish(run, now, false, now - 1000 * accumulator);
   if (run.car.impact > 0.48) vibrate(42);
   else if (run.car.nudge > 0.36) vibrate(14);
   const fraction = run.done ? 1 : clamp(accumulator / STEP);

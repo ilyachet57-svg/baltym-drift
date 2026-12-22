@@ -47,11 +47,11 @@ export class MeetRelay {
     this.receipts = new Map();
     this.arriving = new Map();
   }
-  put(slot, a, now) {
+  put(slot, a, now, tick) {
     if (!activeSlot(slot) || !lotState(a)) return false;
     const last = this.sources.get(slot);
     if (last && last.a[0] >= a[0]) return false;
-    this.sources.set(slot, { a, now });
+    this.sources.set(slot, { a, now, tick });
     this.arriving.delete(slot);
     return true;
   }
@@ -110,7 +110,7 @@ export class MeetRelay {
       const d = mine ? Math.max(Math.abs(a[1] - mine[1]), Math.abs(a[2] - mine[2])) * 0.01 : 0;
       const wait = a[17] ? 340 : d > 116 ? 159 : d > 56 ? 95 : 0;
       if (last && last.parked === a[17] && now - last.time < wait) continue;
-      rows.push([slot, a]);
+      rows.push(src.tick > 0 ? [slot, a, src.tick] : [slot, a]);
       receipts.set(slot, { seq: a[0], time: now, parked: a[17] });
     }
     return rows;
