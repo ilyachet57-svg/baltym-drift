@@ -1,8 +1,11 @@
 // Built by scripts/release.mjs. Only cache files that ship with this game,
 // and keep other GitHub Pages projects on the same origin untouched.
 const prefix = 'baltym-drift:' + self.registration.scope + ':';
-const version = prefix + "8a3e51d8eb289f";
-const files = ["assets/bundler-CyCwMtg6.js","assets/coachwork-at4IzDDx.bin","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-BqU18tuT.js","assets/index-CgMBmlXN.css","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/rolldown-runtime-BLXQ4ufn.js","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/service-DqYR0PKM.js","assets/service-bay-C8p_0K9s.bin","assets/three-B6bvZCH6.js","assets/world-DWt7CbYl.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
+const version = prefix + "80060c1e0bc829";
+const files = ["assets/bundler-CyCwMtg6.js","assets/coachwork-at4IzDDx.bin","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-CgMBmlXN.css","assets/index-WScVe01i.js","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/rolldown-runtime-BLXQ4ufn.js","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/service-BZPbpJMj.js","assets/service-bay-C8p_0K9s.bin","assets/three-B6bvZCH6.js","assets/world-CWob1zPi.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
+const lengths = [86853,204628,17508,22032,19180,37916,102781,325568,19404,15688,23952,28488,7576,779,4492,6288,7344,10128,40270,376263,576928,237786,29318,565,4246,4316,16997,16721,363020,375,339676];
+const sizeByURL = new Map(files.map((file, i) => [new URL(file, self.registration.scope).href, lengths[i]]));
+const immutable = (url) => /\/assets\/[\w.-]+-[\w-]{8}\.(?:js|css|bin|woff2?)$/.test(url);
 const urls = new Set(files.map((path) => new URL(path, self.registration.scope).href));
 const index = new URL('index.html', self.registration.scope).href;
 // Detailed under-bonnet geometry is requested only by the showroom.
@@ -20,16 +23,51 @@ self.addEventListener('install', (event) => {
       const entry = files.filter((name) => /^assets\/(index|world)-[\w-]+\.(css|js)$/.test(name));
       const store = async (url) => {
         const download = async (source) => {
-          const response = await fetch(source, { cache: 'reload' });
-          if (!response.ok) throw new Error('Incomplete game download');
-          if (url === index) {
-            // The CDN can still serve the previous HTML with status 200.
-            // Only activate a complete shell for this exact release.
-            const page = await response.clone().text();
-            if (!page.includes('</html>') || !entry.every((name) => page.includes(name)))
-              throw new Error('Game version changed during install');
+          // The tab has usually fetched the hashed game files already.
+          // Reuse that exact download. A cold retry always uses the network.
+          const reuse = source === url && immutable(url);
+          const control = typeof AbortController === 'function' ? new AbortController() : null;
+          const limit = control && setTimeout(() => control.abort(), 22000);
+          try {
+            const response = await fetch(source, {
+              cache: reuse ? 'force-cache' : 'reload',
+              signal: control?.signal,
+              priority: 'low',
+            });
+            if (response.status !== 200) throw new Error('Incomplete game download');
+            // Check the decoded length (the compressed HTTP size may differ).
+            // A truncated 200 must not replace the last usable offline copy.
+            const expected = sizeByURL.get(url);
+            if (
+              Number.isInteger(expected) &&
+              url !== index &&
+              (await response.clone().arrayBuffer()).byteLength !== expected
+            )
+              throw new Error('Incomplete game asset');
+            if (url === index) {
+              // The CDN can still serve the previous HTML with status 200.
+              // Only activate a complete shell for this exact release.
+              const page = await response.clone().text();
+              if (!page.includes('</html>') || !entry.every((name) => page.includes(name)))
+                throw new Error('Game version changed during install');
+              // Static hosts can redirect index.html to the directory URL.
+              // A navigation cannot use that redirected response offline.
+              // Cache the checked HTML at its canonical key with no redirect
+              // history, preserving policy headers but not transport lengths.
+              if (response.redirected) {
+                if (new URL(response.url).origin !== new URL(index).origin)
+                  throw new Error('Unexpected game origin');
+                const headers = new Headers(response.headers);
+                for (const key of ['content-encoding', 'content-length', 'transfer-encoding'])
+                  headers.delete(key);
+                await cache.put(url, new Response(page, { headers }));
+                return;
+              }
+            }
+            await cache.put(url, response);
+          } finally {
+            if (limit) clearTimeout(limit);
           }
-          await cache.put(url, response);
         };
         try {
           await download(url);
@@ -42,7 +80,23 @@ self.addEventListener('install', (event) => {
         }
       };
       try {
-        await Promise.all([...urls].filter((url) => !onDemand(url)).map(store));
+        // Keep room for the first invitation, drivers and voice setup on a
+        // small connection. Failed installs cannot evict the previous build.
+        const queue = [...urls].filter((url) => !onDemand(url));
+        let next = 0,
+          failure;
+        const copy = async () => {
+          while (!failure && next < queue.length) {
+            const url = queue[next++];
+            try {
+              await store(url);
+            } catch (e) {
+              failure = e || new Error('Download failed');
+            }
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(4, queue.length) }, copy));
+        if (failure) throw failure;
       } catch (error) {
         await caches.delete(version);
         throw error;
