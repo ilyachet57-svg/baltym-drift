@@ -300,7 +300,7 @@ export class LightWorld {
           g.fillStyle = ink;
           g.fill(shape);
         }
-      const start = this.track.at(this.track.cup?.finish || 0);
+      const start = this.track.at(this.track.cup?.finish ?? this.track.school?.finish ?? 0);
       g.translate(start.x, start.z);
       g.rotate(start.yaw);
       checker(g, this.track.width);

@@ -1,5 +1,6 @@
 import { DEG, clamp, smooth, wrap } from './math.js';
 import { pacePartner, bodyGap, moderate } from './tandem.js';
+import { PARTNERS, partnerId } from './partners.js';
 import { collide, recoverySpot } from './contact.js';
 import { cornerPressure } from './assist.js';
 import { lapLimit } from './rules.js';
@@ -308,7 +309,8 @@ export class Run {
 // The coach uses only pedals and steering. Curvature ahead determines its braking
 // point and the actual velocity vector feeds the steering loop during drift.
 export class Coach {
-  constructor(track, offset = 1.45, setup = {}, pursuing = false) {
+  constructor(track, offset = 1.45, setup = {}, pursuing = false, level) {
+    if (level !== undefined) this.tactics = PARTNERS[partnerId(level)];
     this.track = track;
     this.offset = offset;
     this.car = new Car({
@@ -331,6 +333,7 @@ export class Coach {
     this.hand = 0;
     this.counter = 0;
     this.stalled = 0;
+    this.passed = false;
   }
   plan(pace, cap = Infinity) {
     const c = this.car,
@@ -378,8 +381,15 @@ export class Coach {
       this.reset(run.distance - 16, Math.min(12, speed));
     }
     this.stalled = this.car.speed < 0.43 && speed > 6 && gap < 0 ? this.stalled + dt : 0;
-    if (this.counter++ % 4 === 0) pacePartner(this, run, dt * 4);
-    this.advance(dt, run.lead ? moderate(this.car, this, [run.car], dt) : this);
+    // If a player overtakes, take the following line rather than trying
+    // to drive back through their rear bumper. Allow a clean re-pass.
+    if (this.tactics && !run.lead) {
+      if (gap < -3.2) this.passed = true;
+      else if (gap > 2.8) this.passed = false;
+    }
+    const interval = this.tactics?.beat ?? 4;
+    if (this.counter++ % interval === 0) pacePartner(this, run, dt * interval);
+    this.advance(dt, run.lead || this.passed ? moderate(this.car, this, [run.car], dt) : this);
   }
   step(pace = 1, dt = STEP, cap = Infinity) {
     if (this.counter++ % 6 === 0) this.plan(pace, cap);

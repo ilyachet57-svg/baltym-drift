@@ -1,4 +1,5 @@
 import { cleanDents, validDents } from './damage.js';
+import { LESSONS } from './school-track.js';
 import { LOT_ID, PLAZA_SIZE } from './plaza.js';
 import { wrap, mix, clamp } from './math.js';
 import { STEP } from './physics.js';
@@ -214,6 +215,7 @@ export class Tape {
       track: this.track,
       theme: this.theme,
       mode: this.mode,
+      ...(Number.isInteger(this.exercise) ? { exercise: this.exercise } : {}),
       count: this.count,
       next: this.next,
       lights: this.lights?.slice(0, this.count),
@@ -250,6 +252,10 @@ export class Tape {
     t.track = raw.track;
     t.theme = raw.theme;
     t.mode = raw.mode;
+    if (raw.mode === 'practice' && Number.isInteger(raw.exercise)) {
+      if (LESSONS[raw.exercise]?.track !== raw.track) return null;
+      t.exercise = raw.exercise;
+    }
     t.count = raw.count;
     t.next = raw.next;
     t.drivers = [];

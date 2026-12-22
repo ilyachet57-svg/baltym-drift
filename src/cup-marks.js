@@ -1,3 +1,4 @@
+import { markSchool } from './school-marks.js';
 import { laneAt } from './cup-course.js';
 
 const dark = 0x14344b,
@@ -118,7 +119,7 @@ export function markCup(t, { lit, stake, cone }) {
 }
 
 export function paintCup(t) {
-  if (!t.cup) return null;
+  if (!t.cup && !t.school) return null;
   const layers = new Map();
   const path = (ink) => {
     if (!layers.has(ink)) layers.set(ink, new Path2D());
@@ -129,7 +130,8 @@ export function paintCup(t) {
     p.moveTo(x + r, z);
     p.arc(x, z, r, 0, Math.PI * 2);
   };
-  markCup(t, {
+  const draw = t.school ? markSchool : markCup;
+  draw(t, {
     stake: (x, z, h, ink) => dot(x, z, 0.25, ink),
     cone: (x, z, h) => dot(x, z, h * 0.33, red),
     lit: {

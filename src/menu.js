@@ -1,3 +1,4 @@
+import { PARTNERS, partnerId } from './partners.js';
 import { avatar, avatarField } from './avatars.js';
 import { QUALITIES, SIZES, DETAIL } from './graphics.js';
 import { icon, iconButton as btn, credits, stars } from './icons.js';
@@ -48,6 +49,7 @@ export function home(p) {
         <div class="homeEvents">
           <button class="skew meetEntry" data-action="meet" aria-label="Встреча на льду · до ${PLAZA_SIZE} машин">${icon('chat')}<span>Встреча<span class="meetLong"> на льду</span></span></button>
           <button class="skew cupEntry" data-action="cup" aria-label="Кубок Балтыма · квалификация и парные заезды">${icon('trophy')}<span>Кубок</span></button>
+          <button class="skew schoolEntry" data-action="school" aria-label="Школа дрифта · 6 упражнений">${icon('steer')}<span>Школа</span></button>
         </div>
       </div>
     </div>
@@ -66,6 +68,25 @@ const panel = (title, content, cls = '', close = 'close', accessory = '') => `
 const tabs = (id, labels, sel) =>
   `<div class="tabs">${labels.map((s, i) => `<button data-action="${id}" data-value="${i}" class="${i === sel ? 'active' : ''}" aria-pressed="${i === sel}">${s}</button>`).join('')}</div>`;
 
+function partnerChip(p) {
+  const o = PARTNERS[partnerId(p.partner)];
+  return `<button class="chooseRival" data-action="partners" aria-label="Выбрать бота · ${o.name} · ${o.rank}">${icon('users')}<span><b>Бот · ${o.name}</b><small>${o.rank}</small></span>${icon('edit')}</button>`;
+}
+export function partners(p) {
+  const list = PARTNERS.map((r, i) => {
+    const tone = '#' + PAINT[r.paint][1].toString(16).padStart(6, '0');
+    return `<button class="rivalCard" data-action="partner" data-value="${i}" aria-pressed="${p.partner === i}">
+      <i style="--rival:${tone}">${r.number}</i><span><b>${r.name}</b><em>${r.rank}</em><small>${p.lead ? r.chase : r.drive}</small></span>
+      ${icon(p.partner === i ? 'tick' : 'next')}
+   </button>`;
+  }).join('');
+  return panel(
+    'Напарник',
+    `<p class="helpText">${p.lead ? 'Ты лидируешь. Напарник повторяет твою линию.' : 'Ты в погоне. Подбирай темп по машине впереди.'}</p>
+ <div class="rivalCards">${list}</div>`,
+    'partnerWindow'
+  );
+}
 export function routes(p, network = false) {
   const chosen = TRACKS[p.track];
   return panel(
@@ -96,7 +117,7 @@ export function routes(p, network = false) {
     </div>
     <div class="goals" aria-label="Цели за круг">${chosen.goals.map((goal, i) => '<span>' + stars(i + 1) + number(goal) + '</span>').join('')}</div>
     <div class="inlineEnd">
-      <span class="routeRecord">${icon('timer')} ${p.records[p.track] ? formatTime(p.records[p.track].time) : 'Рекорд —'} </span>
+      ${!network && p.mode === 'pair' ? partnerChip(p) : `<span class="routeRecord">${icon('timer')} ${p.records[p.track] ? formatTime(p.records[p.track].time) : 'Рекорд —'} </span>`}
       ${network ? action('online', 'В комнату') : action('start', 'На старт')}
     </div>
   `,
@@ -362,7 +383,7 @@ export function lessonResult(run) {
 }
 export function paused(run, world, fps = 0, assist = run.assist) {
   const newLesson = run.mode === 'practice' && run.assist !== assist;
-  const practiceLabel = 'Тренировка · ' + ['Сам', 'Спорт', 'Помощь'][assist];
+  const practiceLabel = (run.school?.name || 'Тренировка') + ' · ' + ['Сам', 'Спорт', 'Помощь'][assist];
   const detail = world?.lite ? '2D' : ['Низкая', 'Средняя', 'Высокая'][world?.performance];
   const automatic = world?.quality === 'auto' && !world.lite ? 'Авто · ' : '';
   const pace =
@@ -371,11 +392,12 @@ export function paused(run, world, fps = 0, assist = run.assist) {
       : '';
   return panel(
     'Пауза',
-    `<p class="helpText">${run.cup ? run.track.name + ' · ' + run.total.toFixed(1).replace('.', ',') + ' / 100' : run.mode === 'practice' ? practiceLabel : (run.convoy ? 'Колонна' : run.track.name) + ' · ' + formatTime(run.track.arena ? run.drivingTime : run.time) + ' · ' + number(run.total) + ' очк.'}${pace}</p>
+    `<p class="helpText">${run.cup ? run.track.name + ' · ' + run.total.toFixed(1).replace('.', ',') + ' / 100' : run.mode === 'practice' ? practiceLabel : (run.convoy ? 'Колонна' : run.track.name + (run.bot ? ' · ' + run.bot.name + ' · ' + run.bot.rank : '')) + ' · ' + formatTime(run.track.arena ? run.drivingTime : run.time) + ' · ' + number(run.total) + ' очк.'}${pace}</p>
     <div class="buttonStack">
     ${action('resume', newLesson ? 'Начать упражнение' : 'Продолжить', 'play')}
     ${run.mode !== 'practice' && run.lapLimit !== 1 ? action('finish', 'Завершить заезд', 'flag', 'secondary') : ''}
     ${run.cup ? (run.demo || run.cup.type === 'train' ? action('restart', 'Заново', 'reset', 'secondary') : action('cup-withdraw', 'Снять попытку · зеро', 'flag', 'secondary')) + action('cup-brief', 'К конфигу', 'trophy', 'secondary') : newLesson ? '' : action('restart', run.practice66 ? 'С того же момента' : 'Заново', 'reset', 'secondary')}
+    ${run.school ? action('school', 'К упражнениям', 'route', 'secondary') : ''}
     ${run.practice66 ? action('preview-66', 'Выбрать другой момент', 'film', 'secondary') : ''}
     <div class="actions">${action('settings', 'Настройки', 'settings', 'secondary')}${action('music', 'Музыка', 'music', 'secondary')}</div>
     <div class="actions">${action('clips', 'Записи', 'film', 'secondary')}${action('home', 'В меню', 'home', 'secondary')}</div></div>`,

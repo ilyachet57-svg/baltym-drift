@@ -25,7 +25,8 @@ export function pacePartner(bot, run, dt) {
     c = bot.car,
     n = bot.near,
     v = c.speed;
-  const chasing = run.lead,
+  const style = bot.tactics;
+  const chasing = run.lead || bot.passed,
     role = chasing ? -1 : 1;
   const gap = bot.dist - run.distance;
   const mid = bot.track.at((bot.dist + run.distance) * 0.5);
@@ -39,7 +40,9 @@ export function pacePartner(bot, run, dt) {
   const parallel = 1 - smooth(0.1, 0.55, Math.abs(wrap(c.yaw - p.yaw)));
   const sliding =
     c.beta * p.beta > 0 ? smooth(0.2, 0.54, Math.min(Math.abs(c.beta), Math.abs(p.beta))) * parallel : 0;
-  const target = mix(tuning.nose, tuning.tail, clamp(sliding * tuning.turn)) - (chasing ? 0.36 : 0);
+  const target =
+    mix(tuning.nose, tuning.tail, clamp(sliding * (style?.turn ?? tuning.turn))) +
+    (chasing ? (style?.trail ?? 0) - 0.36 : (style?.room ?? 0));
   const delta = role * target - mix(gap, course, close);
   const lateral = clamp(off, -5, 5) * mid.k * (v + p.speed) * 0.5;
   const dv = (p.vx - c.vx) * sin - (p.vz - c.vz) * cos - lateral * close * 0.88;
@@ -49,8 +52,12 @@ export function pacePartner(bot, run, dt) {
   // Match the harder drive out of a turn on double studs. Keep the
   // lighter feed-forward term on the starter tyres.
   const grip = chasing ? smooth(0.674, 0.772, p.spec.mu) : 0;
+  // The fastest leader can break away on exit. Give the player another
+  // chance if the gap grows. A chasing bot never drags the player's car.
+  const attack = !chasing && style ? style.pull * (1 - smooth(8, 16, gap)) * smooth(2, 7, p.speed) : 0;
   const acceleration = clamp(
-    weight * 0.85 * playerAccel +
+    attack +
+      weight * 0.85 * playerAccel +
       1.48 * delta +
       2.55 * dv +
       (chasing ? mix(tuning.fast, 0.82, grip) : tuning.slow),
@@ -60,13 +67,18 @@ export function pacePartner(bot, run, dt) {
 
   // Blend look-ahead steering with the player's slip and direction of travel.
   // Return to the racing line if the partner runs wide or turns around.
-  const bias = clamp(p.beta / 0.46, -1, 1) * (chasing ? tuning.bias : -tuning.offset);
-  const path = clamp(run.near.offset * (chasing ? 0.32 : 0.18) + bias, -3.7, 3.7);
+  const bias = clamp(p.beta / 0.46, -1, 1) * (chasing ? (style?.bias ?? tuning.bias) : -tuning.offset);
+  const apex = style && !chasing ? style.apex * clamp(mid.k * 38, -1, 1) : 0;
+  const path = clamp(run.near.offset * (chasing ? (style?.line ?? 0.32) : 0.18) + bias + apex, -3.7, 3.7);
   bot.offset = damp(bot.offset, path, 2.65, dt);
   const previousSteer = bot.steer;
   // Faster studs allow a higher corner speed. Without this margin a
   // fully upgraded leader pulls away from the coach on successive bends.
-  bot.plan(clamp(1.072 + 0.11 * grip + 0.024 * delta, 0.92, 1.32));
+  // A novice driving second can close a large gap on the straight, even
+  // though their steering response is still slower than that of the pros.
+  const escape = chasing ? smooth(6.5, 12, -gap) : 1 - smooth(3.2, 6.2, gap - dv * 0.7);
+  const pace = style ? mix(style.pace, Math.max(style.pace, chasing ? 1.015 : 1.04), escape) : 1;
+  bot.plan(clamp(1.072 + 0.11 * grip + 0.024 * delta, 0.92, 1.32) * pace);
   const travel = c.yaw - c.beta;
   const look = clamp(v * 1.3, 9, 30);
   const aim = bot.track.at(n.s + look, bot.offset);
@@ -84,8 +96,17 @@ export function pacePartner(bot, run, dt) {
     (1 - smooth(1.5, 5, Math.abs(off))) *
     (1 - smooth(0.23, 0.61, Math.abs(err))) *
     (1 - smooth(2, 6, Math.abs(n.offset)));
-  const desire = mix(aimSteer, clamp(match, -1, 1), tracing * (chasing ? tuning.mirror : tuning.match));
-  bot.steer = damp(previousSteer, desire, chasing ? 12 : 6.5, dt);
+  const desire = mix(
+    aimSteer,
+    clamp(match, -1, 1),
+    tracing * (chasing ? (style?.mirror ?? tuning.mirror) : (style?.match ?? tuning.match))
+  );
+  bot.steer = damp(
+    previousSteer,
+    desire,
+    chasing ? (style?.react ?? 12) : ((style?.react ?? 12) * 6.5) / 12,
+    dt
+  );
 
   // Keep torque at the rear wheels while trimming pace with the brakes.
   const drift = smooth(0.08, 0.63, Math.abs(bot.steer));
@@ -129,8 +150,9 @@ export function pacePartner(bot, run, dt) {
   c.guard = 0;
   if (!chasing && course >= 0 && v >= 2.5 && close) {
     const space = Math.min(clearance(p, c), clearance(p, c, 0.45));
-    const risk = 1 - smooth(0.5, 2.15, space);
-    c.guard = clamp(((tuning.span - course) * 0.47 + dv * 0.53) * close) * risk;
+    const ease = style ? clamp((1 - style.pace) * 5) : 0;
+    const risk = 1 - smooth(0.5, (style ? 2.45 : 2.15) + ease * 0.6, space);
+    c.guard = clamp(((tuning.span + ease * 0.65 - course) * 0.47 + dv * (0.53 + 0.15 * ease)) * close) * risk;
   }
 }
 

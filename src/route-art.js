@@ -1,3 +1,4 @@
+import { markSchool } from './school-marks.js';
 import { markCup } from './cup-marks.js';
 import { meetingGround } from './plaza-art.js';
 import * as T from 'three';
@@ -288,10 +289,11 @@ export function course(t, maps, theme = t.theme) {
     }
   }
   if (t.cup) markCup(t, art);
+  if (t.school) markSchool(t, art);
   servicePark(t, art);
   lakeCamps(t, art, theme);
   // Starting gantry. Clear opening exceeds the usable route width.
-  const finish = t.cup?.finish || 0;
+  const finish = t.cup?.finish ?? t.school?.finish ?? 0;
   const gate = t.at(finish),
     x = gate.x,
     z = gate.z,

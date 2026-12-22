@@ -129,6 +129,7 @@ export class Recorder {
           track: run.track.id,
           car: run.car.spec.id,
           mode: run.mode,
+          exercise: run.school?.index ?? run.exercise,
           width: canvas.width,
           height: canvas.height,
           audio: !!tap,

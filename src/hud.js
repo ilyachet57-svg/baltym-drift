@@ -94,6 +94,7 @@ export class Hud {
     this.nodes = Object.fromEntries([...this.root.querySelectorAll('[id]')].map((el) => [el.id, el]));
     this.map = new MiniMap(this.nodes.map, t);
     this.root.classList.toggle('practice', run.mode === 'practice');
+    this.root.classList.toggle('isSchool', !!run.school);
     this.gap = Infinity;
     this.lastProximity = this.lastRank = -1;
     this.lastForward = 0;
@@ -102,7 +103,14 @@ export class Hud {
     this.ranking = '';
     this.steeringWheel = this.root.querySelector('.angle .icon');
     if (run.mode === 'practice') {
-      this.root.querySelector('.trackTop b').textContent = 'Тренировка';
+      this.root.querySelector('.trackTop b').textContent = run.school?.short || 'Тренировка';
+      if (run.school) {
+        this.root.querySelector('.readout').append(this.nodes.raceHint);
+        this.scorePanel.hidden = true;
+        this.nodes.gate.textContent = run.index + 1 + ' / 6';
+        this.nextCue = -1;
+        this.cueSince = -1;
+      }
       this.root.querySelector('.mapBox').hidden = true;
       this.nodes.raceHint.innerHTML = '<b id="lessonCue"></b><span id="lessonHint"></span>';
       this.cue = this.root.querySelector('#lessonCue');
@@ -220,7 +228,7 @@ export class Hud {
         }
         el.lapFill.style.transform = 'scaleX(' + run.fraction + ')';
       }
-    } else {
+    } else if (!run.school) {
       setText(el.gate, wrong ? '↶ Назад' : 'Круг ' + (run.completed + 1) + '/' + (run.lapLimit || '∞'));
       el.gate.classList.toggle('wrong', wrong);
       setText(el.progress, pct + '%');
@@ -234,6 +242,23 @@ export class Hud {
     setText(el.angle, (c.u < 0 ? 0 : Math.round(run.angle)) + '°');
     el.angle.classList.toggle('drifting', !!run.drifting);
     this.steeringWheel.style.transform = 'rotate(' + Math.round(c.steer * 110) + 'deg)';
+    if (run.school) {
+      const critical = run.index === 1 && run.commandTime >= 0 && this.cueSince < run.commandTime;
+      if (critical || run.time >= this.nextCue) {
+        const [command, help, positive] = run.guide;
+        if (critical || this.cue.textContent === command || run.time - this.cueSince >= 0.24) {
+          if (command !== this.cue.textContent) this.cueSince = run.started ? run.time : -1;
+          setText(this.cue, command);
+          setText(this.cueText, help);
+          const status = positive ? 'caught' : 'ready';
+          if (el.raceHint.dataset.cue !== status) el.raceHint.dataset.cue = status;
+        }
+        this.nextCue = run.started ? run.time + 0.072 : 0.001;
+      }
+      setText(el.progress, pct + '%');
+      el.lapFill.style.transform = 'scaleX(' + run.fraction + ')';
+      return;
+    }
     if (run.mode === 'practice') {
       const cue = run.cue,
         n = cue === 'ready' || cue === 'build' ? 1 : cue === 'release' ? 2 : 3;

@@ -1,3 +1,5 @@
+import { schoolStars } from './school-track.js';
+import { DEFAULT_PARTNER, partnerId } from './partners.js';
 import { avatarId } from './avatars.js';
 import { drivingSettings } from './pad-layout.js';
 import { QUALITIES, videoSettings } from './graphics.js';
@@ -34,6 +36,8 @@ export const newProfile = () => ({
   ...courseRules(),
   mode: 'solo',
   lead: false,
+  partner: DEFAULT_PARTNER,
+  school: schoolStars(),
   garage: CARS.map((car, model) => ({ ...DEFAULT_CONFIG, paint: car.color, number: car.number, model })),
   tuning: CARS.map(() => tuneValues()),
   savedSetups: CARS.map(() => null),
@@ -81,6 +85,8 @@ export function readProfile(store) {
       ...courseRules(data),
       mode: data.mode === 'pair' ? 'pair' : 'solo',
       lead: data.lead === true,
+      partner: partnerId(data.partner),
+      school: schoolStars(data.school),
       laps: int(data.laps, 9999999),
     };
     p.garage = p.garage.map((cfg, i) => cleanConfig({ ...cfg, ...data.garage?.[i], model: i }));

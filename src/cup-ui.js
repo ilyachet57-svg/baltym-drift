@@ -6,6 +6,7 @@ import { CUP_PILOTS } from './cup-drivers.js';
 import { CUT, FILL, OMT, ROUNDS, qualifyingMark } from './cup-series.js';
 import { mark, heatName, instruction, turnName, scheme } from './cup-guide.js';
 
+const level = (i) => ['новичок', 'профи', 'мастер'][i];
 const pilot = (i) => (i === -1 ? 'Ты' : CUP_PILOTS[i].name);
 const label = (i) => '№' + CUP_PILOTS[i].number + ' ' + pilot(i);
 const small = (id, text, ic = '') =>
@@ -162,7 +163,7 @@ export function regulations() {
       ' баллов включительно — ОМТ, ещё одна пара. При полной ничьей после ОМТ решает посев.</p>' +
       '<h3>С друзьями · онлайн-квала</h3>' +
       '<p>Пригласи до трёх друзей. Два старта на одном конфиге, у каждого свободный лёд и 90 секунд на попытку. Лучший проезд определяет место, при равенстве решает второй. Два одинаковых результата делят место. Нажми на баллы в таблице, чтобы посмотреть зоны.</p>' +
-      '<p>Это правила Кубка Балтыма. Соперники в сетке — боты. Другу можно отправить свою квалу и сравнить два проезда по ссылке. Рекорды хранятся на этом устройстве.</p></div>' +
+      '<p>Это правила Кубка Балтыма. Соперники в сетке — боты. Другу можно отправить свою квалу и сравнить два проезда по ссылке. В личном зачёте сохраняется твой лучший проезд. Чтобы попасть в общую таблицу, выбери «Мой ник» в профиле.</p></div>' +
       guide('cup-back', 'К конфигу', 'prev'),
     'cupSheet cupRules',
     'cup-back'
@@ -272,7 +273,13 @@ function qualSummary(series) {
       mark(qualifyingMark(attempts[0])) +
       ' в зачёте. Оставим лучший результат.</p>';
   else if (ranking.length)
-    html = seeding(series) + '<p class="cupNext">Полуфинал · ' + label(next.rival) + ' · бот</p>';
+    html =
+      seeding(series) +
+      '<p class="cupNext">Полуфинал · ' +
+      label(next.rival) +
+      ' · бот · ' +
+      level(next.rival) +
+      '</p>';
   else
     html =
       '<h3>Не прошёл отбор</h3><p>Квала · ' +
@@ -337,7 +344,13 @@ function battleSummary(series, result) {
   if (self.zero && !other.zero) html += '<p>Зеро отдаёт этот проезд сопернику.</p>';
   if (done && series.next && verdict !== 'omt')
     html +=
-      '<p class="cupNext">' + ROUNDS[series.next.round] + ' · ' + label(series.next.rival) + ' · бот</p>';
+      '<p class="cupNext">' +
+      ROUNDS[series.next.round] +
+      ' · ' +
+      label(series.next.rival) +
+      ' · бот · ' +
+      level(series.next.rival) +
+      '</p>';
   if (done && match.repeat && points[0] === points[1]) html += '<p>При ничьей после ОМТ решил посев.</p>';
   return html;
 }
@@ -447,7 +460,7 @@ export function tournament(series) {
     'Сетка ТОП-4',
     '<div class="cupSplit"><div>' +
       seeding(series) +
-      '<p class="cupGridNote">Соперники в сетке — боты. Второй полуфинал рассчитан с той же физикой и правилами.</p></div><div class="cupBracketHeats">' +
+      '<p class="cupGridNote">Лис — новичок, Ротор — профи, Беркут — мастер. Боты проходят второй полуфинал по тем же правилам.</p></div><div class="cupBracketHeats">' +
       rows.join('') +
       '</div></div>' +
       guide('cup-result', 'Назад', 'prev'),

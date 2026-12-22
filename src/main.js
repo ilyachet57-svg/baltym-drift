@@ -14,6 +14,10 @@ import './cup.css';
 import './qual.css';
 import './awards.css';
 import './shop.css';
+import './school.css';
+import { schoolGrid, schoolResult } from './school-ui.js';
+import { LESSONS, schoolTrack, saveLesson, schoolLink } from './school-track.js';
+import { SchoolRun } from './school.js';
 import { storefront, shopLink, telegram } from './shop.js';
 import { avatarId, chooseAvatar } from './avatars.js';
 import { QualDesk } from './qual.js';
@@ -49,6 +53,7 @@ import { LOT_ID } from './plaza.js';
 import { Convoy } from './convoy.js';
 import { LAPS, themeFor } from './rules.js';
 import { STEP } from './physics.js';
+import { partnerId, partnerAppearance } from './partners.js';
 import { Run, Coach } from './session.js';
 import { Lesson } from './lesson.js';
 import { demo66, takeWheel66, route66, setup66, theme66 } from './run66.js';
@@ -289,6 +294,7 @@ function switchMenu(dest = 'home') {
   if (
     [
       '#practice',
+      '#partners',
       '#night',
       '#ice',
       '#stats',
@@ -304,6 +310,7 @@ function switchMenu(dest = 'home') {
       '#repair',
       '#graphics',
     ].includes(location.hash) ||
+    schoolLink(location.hash) ||
     cupLink(location.hash)
   )
     history.replaceState(null, '', location.pathname + location.search);
@@ -318,7 +325,8 @@ function switchMenu(dest = 'home') {
   drawSetup();
 }
 function dialog(kind) {
-  if (kind === 'tracks') openDialog(kind, menu.routes(p, network.configuring));
+  if (kind === 'partners') openDialog(kind, menu.partners(p));
+  else if (kind === 'tracks') openDialog(kind, menu.routes(p, network.configuring));
   else if (kind === 'profile') openDialog(kind, menu.profile(p, stats.state.policy));
   else if (kind === 'settings')
     openDialog(kind, menu.settings(p, (screen === 'home' || screen === 'garage') && !network.active));
@@ -328,6 +336,12 @@ function dialog(kind) {
   else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps, p.settings.assist));
 }
 function closeDialog() {
+  if (popup === 'school' && schoolLink(location.hash))
+    history.replaceState(null, '', location.pathname + location.search);
+  if (popup === 'partners') {
+    if (location.hash === '#partners') history.replaceState(null, '', location.pathname + location.search);
+    return dialog('tracks');
+  }
   if (popup === 'shop') {
     if (location.hash === '#shop') history.replaceState(null, '', location.pathname + location.search);
     if (!p.enrolled) return showWelcome();
@@ -445,6 +459,9 @@ function startLinkedSession() {
   if (location.hash === '#66') return preview66();
   if (['#setup', '#pedals', '#layout', '#handbrake'].includes(location.hash))
     return driverOptions.action(location.hash.slice(1));
+  const lesson = schoolLink(location.hash);
+  if (lesson) return openSchool(lesson.index);
+  if (location.hash === '#partners') return dialog('partners');
   if (location.hash === '#shop') return openDialog('shop', storefront());
   if (location.hash === '#graphics') return dialog('graphics');
   if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
@@ -463,6 +480,20 @@ function startLinkedSession() {
     start('pair', route66.id, 0, 0, { lead: false, lapLimit: 0, daylight: theme66, view: 0 });
   else if (location.hash === '#night') start('pair', 0, 0, 0, { lead: false, lapLimit: 0, daylight: 3 });
 }
+function openSchool(index) {
+  if (screen === 'pause' || screen === 'result') switchMenu();
+  if (!network.active && (screen === 'home' || screen === 'garage'))
+    openDialog('school', schoolGrid(p, index));
+}
+function startSchool(index) {
+  const lesson = LESSONS[index];
+  if (lesson && !network.active)
+    return start('practice', lesson.track, 0, 0, { exercise: index, daylight: p.daylight });
+}
+function restartPractice() {
+  if (run?.school) return startSchool(run.index);
+  return start('practice', 1);
+}
 function startCup(id, cup) {
   start('cup', id, 0, 0, { cup, daylight: p.daylight, view: cup.type === 'demo' ? 0 : undefined });
 }
@@ -473,9 +504,15 @@ function start(
   startAt = 0,
   course = mode === 'online' ? network.rules : p
 ) {
-  const track = mode === 'cup' ? CUP_TRACKS[id] : PLACES[id];
+  const track =
+    mode === 'practice' && Number.isInteger(course.exercise)
+      ? schoolTrack(course.exercise)
+      : mode === 'cup'
+        ? CUP_TRACKS[id]
+        : PLACES[id];
   saveMeeting();
-  if (mode === 'cup') run = new CupRun(track, localConfig(), course.cup);
+  if (track.school) run = new SchoolRun(track, localConfig(), p.settings.assist);
+  else if (mode === 'cup') run = new CupRun(track, localConfig(), course.cup);
   else if (mode === 'solo' && track === route66 && course !== p && Number.isFinite(course.from66))
     run = takeWheel66(course.from66);
   else
@@ -512,17 +549,15 @@ function start(
     run.convoy = new Convoy(run.car, current(p));
     for (const { car, cfg } of run.convoy.fleet) world.introduce(car.id, cfg);
   }
-  coach = mode === 'pair' && !track.arena ? new Coach(track, 1.15, current(p), run.lead) : null;
+  const partner = run.school?.partner ?? p.partner;
+  coach =
+    (mode === 'pair' && !track.arena) || run.school?.partner != null
+      ? new Coach(track, 1.15, current(p), run.lead, partner)
+      : null;
   if (coach) {
     if (run.lead) coach.reset(-17);
-    world.introduce('coach', {
-      model: 1,
-      number: 96,
-      paint: p.garage[p.model].paint === 2 ? 4 : 2,
-      lights: 2,
-      wheels: 0,
-      vinyl: 1,
-    });
+    run.bot = coach.tactics;
+    world.introduce('coach', partnerAppearance(partner, current(p).paint));
   }
   if (run.foe) world.introduce('coach', run.foe.config);
   if (mode === 'online') network.prepare();
@@ -542,7 +577,7 @@ function recover() {
     return pause();
   }
   if (run?.practice66) return drive66(run.startFrameTime);
-  if (run?.mode === 'practice') return start('practice', 1);
+  if (run?.mode === 'practice') return restartPractice();
   if (!run || run.done || netStart > performance.now()) return;
   if (run.track.arena) run.started = true;
   if (!run.started) return;
@@ -563,7 +598,7 @@ function pause() {
 }
 function resume() {
   if (screen !== 'pause') return;
-  if (run?.mode === 'practice' && run.assist !== p.settings.assist) return start('practice', 1);
+  if (run?.mode === 'practice' && run.assist !== p.settings.assist) return restartPractice();
   changeScreen('drive');
   openDialog('', '');
   recorder.resume();
@@ -580,6 +615,7 @@ function finish() {
     sound.ping(run.judge.zero ? 240 : 551, 2);
     return resultWindow();
   }
+  if (run.school && saveLesson(p, run)) save();
   if (run.mode === 'practice' || run.practice66) return resultWindow();
   reward(p, run);
   save();
@@ -589,6 +625,7 @@ function finish() {
   if (run.mode === 'online') network.finish(run);
 }
 function resultWindow() {
+  if (run?.school) return openDialog('result', schoolResult(run, p));
   if (run?.cup?.type === 'live') return qual.result(run);
   if (run?.cup) return cupDesk.result(run);
   openDialog(
@@ -658,6 +695,11 @@ function dispatch(id, value) {
     hud.nodes.demoSpeed.setAttribute('aria-pressed', String(run.slow));
     return;
   }
+  if (id === 'school') return openSchool(run?.school?.index);
+  if (id === 'school-choice' && popup === 'school') return openSchool(n);
+  if (id === 'school-start' && popup === 'school') return startSchool(n);
+  if (id === 'school-next' && run?.school && screen === 'result' && run.success)
+    return startSchool(run.index + 1);
   if (id === 'shop' && (screen === 'home' || screen === 'garage') && !popup)
     return openDialog('shop', storefront());
   if (id === 'shop-copy' && popup === 'shop') {
@@ -822,7 +864,8 @@ function dispatch(id, value) {
   if (ranking.handle(id, n)) return;
   if (network.handle(id, value)) return;
   if (id === 'pick-online') return dialog('tracks');
-  if (id === 'practice' || (id === 'restart' && run?.mode === 'practice')) return start('practice', 1);
+  if (id === 'restart' && run?.mode === 'practice') return restartPractice();
+  if (id === 'practice') return start('practice', 1);
   if (id === 'practice-pair') {
     p.mode = 'pair';
     switchMenu();
@@ -842,6 +885,13 @@ function dispatch(id, value) {
     p.mode = n ? 'pair' : 'solo';
     save();
     return dialog('tracks');
+  }
+  if (id === 'partners' && !network.active) return dialog('partners');
+  if (id === 'partner' && popup === 'partners') {
+    p.mode = 'pair';
+    p.partner = partnerId(n);
+    save();
+    return closeDialog();
   }
   if (id === 'role') {
     p.lead = n === 1;
@@ -1185,7 +1235,7 @@ function tick(dt, now) {
       poses.capture(run.car);
       for (const other of others) poses.capture(other);
     }
-    if (coach && (run.started || controls.value.gas > 0)) {
+    if (coach && (run.started || controls.value.gas > (run.school ? 0.025 : 0))) {
       coach.tandem(run);
     }
     if (online) {

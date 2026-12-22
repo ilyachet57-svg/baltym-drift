@@ -131,8 +131,8 @@ export const ROUTES = [
 ];
 
 export class Track {
-  constructor(id = 0) {
-    Object.assign(this, ROUTES[id]);
+  constructor(id = 0, route = ROUTES[id]) {
+    Object.assign(this, route);
     this.id = id;
     this.half = this.width / 2;
     const curve = new CatmullRomCurve3(
