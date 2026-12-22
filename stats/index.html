@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#09131e" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Статистика" />
+    <title>Статистика · Балтым Дрифт</title>
+    <link rel="icon" href="./chart.svg" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <link rel="manifest" href="./app.webmanifest" />
+    <link rel="preconnect" href="https://baltym-drift-results.ilyachet57.chatgpt.site" crossorigin />
+    <link rel="stylesheet" href="./board.css" />
+    <script type="module" src="./board.js"></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+      <symbol id="refresh-icon" viewBox="0 0 24 24">
+        <path d="M20 5v6h-6M4 19v-6h6M4.6 8a8.3 8.3 0 0 1 14.6-1l.8 4M19.4 16a8.3 8.3 0 0 1-14.6 1L4 13" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12" /></symbol>
+      <symbol id="bars" viewBox="0 0 24 24"><path d="M4 20v-6m7.5 6V4M19 20V9" /></symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <path d="M3 12h18" />
+      </symbol>
+      <symbol id="users" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="4" />
+        <path d="M2 20a7 6 0 0 1 14 0m0-16a4 4 0 0 1 0 8m2 3a6 6 0 0 1 4 5" />
+      </symbol>
+      <symbol id="room" viewBox="0 0 24 24">
+        <path d="M4 20V7l8-4 8 4v13M2 20h20M8 20v-9h8v9M8 15h8" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="brand">
+        <img width="39" height="39" src="../mark.svg" alt="" /><span>Балтым <em>Дрифт</em></span>
+      </div>
+      <h1>Статистика</h1>
+      <div class="tools">
+        <span id="status" role="status">Запрашиваем данные…</span>
+        <button id="refresh" aria-label="Обновить статистику">
+          <svg aria-hidden="true"><use href="#refresh-icon" /></svg><span>Обновить</span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <noscript
+        >Для обновления показателей включи JavaScript или
+        <a href="https://baltym-drift-results.ilyachet57.chatgpt.site/#players">открой страницу активности</a
+        >.</noscript
+      >
+      <section class="summary" aria-label="Игроки">
+        <div class="lake">
+          <h2><i id="dot"></i>В заезде сейчас</h2>
+          <div class="now"><strong id="active">—</strong><span id="unit"></span></div>
+          <p>Данные за последние 90 секунд</p>
+        </div>
+        <dl class="counts">
+          <div>
+            <dt>Играли за 24 часа</dt>
+            <dd id="today">—</dd>
+          </div>
+          <div>
+            <dt>Играли за 7 дней</dt>
+            <dd id="week">—</dd>
+          </div>
+          <div>
+            <dt>Играли за всё время</dt>
+            <dd id="riders">—</dd>
+          </div>
+          <div>
+            <dt>Всего профилей</dt>
+            <dd id="profiles">—</dd>
+          </div>
+        </dl>
+      </section>
+      <div id="warning" role="alert" hidden>
+        Не удалось обновить данные.
+        <a href="https://baltym-drift-results.ilyachet57.chatgpt.site/#players">Открыть запасную страницу</a>
+      </div>
+      <div class="panels">
+        <section class="history panel">
+          <div class="head">
+            <h2>
+              <svg aria-hidden="true"><use href="#bars" /></svg>Активность
+            </h2>
+            <div class="switch" role="group" aria-label="Что показать на графике">
+              <button data-field="riders" aria-pressed="true">Игроки</button>
+              <button data-field="runs" aria-pressed="false">Заезды</button>
+            </div>
+          </div>
+          <div id="barsChart" role="group" aria-label="Активность по дням за неделю"></div>
+          <div id="selected" aria-live="polite"></div>
+          <div class="foot">
+            <span>Дни по Екатеринбургу</span>
+            <button id="export" disabled>
+              <svg aria-hidden="true"><use href="#download" /></svg>Скачать CSV
+            </button>
+          </div>
+        </section>
+        <section class="panel open">
+          <h2>
+            <svg aria-hidden="true"><use href="#room" /></svg>Открытые комнаты
+          </h2>
+          <div class="roomCount"><strong id="rooms">—</strong><span id="occupied"></span></div>
+          <dl class="split">
+            <div>
+              <dt>Заезды</dt>
+              <dd id="races">—</dd>
+            </div>
+            <div>
+              <dt>Встречи</dt>
+              <dd id="meets">—</dd>
+            </div>
+          </dl>
+          <p id="publicNote">В списке только комнаты со свободными местами.</p>
+        </section>
+        <section class="panel map">
+          <h2>
+            <svg aria-hidden="true"><use href="#globe" /></svg>Откуда игроки
+          </h2>
+          <ul id="countries"></ul>
+          <p>За всё время. Страна отображается, если её указали хотя бы три участника заездов.</p>
+        </section>
+        <section class="panel signups">
+          <h2>
+            <svg aria-hidden="true"><use href="#users" /></svg>Регистрации
+          </h2>
+          <dl class="split">
+            <div>
+              <dt>За 24 часа</dt>
+              <dd id="joinedToday">—</dd>
+            </div>
+            <div>
+              <dt>Всего</dt>
+              <dd id="registered">—</dd>
+            </div>
+          </dl>
+          <p>
+            Здесь считаем заполненные анкеты. В общее число профилей входят и те, кто зашёл до появления
+            анкет.
+          </p>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <details>
+        <summary>Как считаем игроков</summary>
+        <p>
+          Каждый профиль браузера с общей статистикой учитывается один раз за выбранный период. Смена
+          устройства или очистка данных может создать новый профиль. Тренировки и локальные результаты не
+          попадают в отчёт.
+        </p>
+        <p>
+          «В заезде сейчас» учитывает промежуточные результаты за последние 90 секунд. Игроки, которые только
+          открыли меню, сюда не входят. Открытые комнаты считаем отдельно. Закрытые, заполненные и уже
+          стартовавшие заезды в каталоге не видны.
+        </p>
+        <p>
+          Сводка за 24 часа и за 7 дней отсчитывается от момента обновления. На графике календарные дни по
+          последнему обновлению заезда. Сегодняшний день ещё идёт. Страница обновляется раз в минуту, пока
+          открыта на экране.
+        </p>
+      </details>
+      <a href="https://baltym-drift-results.ilyachet57.chatgpt.site/#rating"
+        >Общий зачёт <svg aria-hidden="true"><use href="#arrow" /></svg
+      ></a>
+    </footer>
+  </body>
+</html>
