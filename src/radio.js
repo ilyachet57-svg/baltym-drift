@@ -112,7 +112,7 @@ export class RadioLink {
     }
     return [this.received, this.sent - this.pending.length + 1, pending, rows];
   }
-  take(frame) {
+  take(frame, positionsOnly = false) {
     if (!this.open || !Array.isArray(frame) || frame.length !== 4) return;
     const [ack, first, list, rows] = frame;
     if (
@@ -123,6 +123,12 @@ export class RadioLink {
       !Array.isArray(rows)
     )
       return;
+    // An earlier request can read a newer car at the relay. It must not
+    // change the room, acknowledge commands or revive a seat after a swap.
+    if (positionsOnly) {
+      if (list.length || first !== this.received + 1) return;
+      return this.takePositions(rows, true);
+    }
     const prior = this.sent - this.pending.length;
     if (ack > prior && ack <= this.sent) {
       this.pending.splice(0, ack - prior);
@@ -141,7 +147,9 @@ export class RadioLink {
       }
       this.callbacks.data?.(m);
     }
-    if (!this.open) return;
+    if (this.open) this.takePositions(rows, false);
+  }
+  takePositions(rows, late) {
     const fleet = [];
     for (const row of rows) {
       if (!Array.isArray(row)) continue;
@@ -158,8 +166,9 @@ export class RadioLink {
       )
         continue;
       const last = this.latest.get(slot);
+      if (late && (!last || last.race !== race || tick <= last.tick)) continue;
       if (last && (race < last.race || (race === last.race && state[0] <= last.seq))) continue;
-      this.latest.set(slot, { race, seq: state[0] });
+      this.latest.set(slot, { race, seq: state[0], tick });
       if (Math.abs(state[4]) + Math.abs(state[5]) > 20) this.owner.moving(performance.now());
       if (this.owner.arena && !this.owner.host) fleet.push(tick ? [slot, state, tick] : [slot, state]);
       else this.callbacks.data?.({ op: 'motion', slot, race, tick, state });
@@ -220,6 +229,8 @@ export class RadioRoom {
     this.until = 0;
     this.last = 0;
     this.inflight = 0;
+    this.roundTrip = 0;
+    this.cooldown = 0;
     this.requestNo = 0;
     this.applied = 0;
     this.lastStart = -Infinity;
@@ -316,39 +327,44 @@ export class RadioRoom {
     this.schedule(this.host ? 260 : 25);
   }
   schedule(ms) {
-    if (this.closed || !this.running || this.inflight >= 2) return;
-    const due = performance.now() + ms;
+    const now = performance.now();
+    if (this.closed || !this.running || this.inflight >= this.windowSize(now)) return;
+    const due = Math.max(this.cooldown, now + ms);
     if (this.due && this.due <= due) return;
     this.due = due;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.due = 0;
       this.poll();
-    }, ms);
+    }, due - now);
   }
   wake() {
     if (this.running) this.schedule(12);
   }
   moving(now) {
-    if (now >= this.until) this.wake();
+    const resume = now >= this.until;
     this.until = now + 880;
+    if (resume) this.wake();
   }
   motionInterval() {
-    // At most two in flight. Phones on a slow route naturally back off.
-    // A row of parked cars should not set the pace of a busy plaza.
-    return this.arena && this.links.size > 5 ? 119 : 82;
+    // At most the original 12 movement requests/s. Pace a very slow
+    // connection instead of filling the browser's connection pool.
+    const base = this.arena && this.links.size > 5 ? 119 : 82;
+    return Math.max(base, Math.min(230, Math.round(this.roundTrip / 4.7)));
+  }
+  windowSize(now) {
+    // A reply may take several motion intervals. Only moving drivers
+    // pipeline poses. Keep room for voice setup, a leave or a rejoin.
+    if (now >= this.until || now < this.cooldown) return 2;
+    return Math.max(2, Math.min(5, Math.ceil((1.09 * this.roundTrip) / this.motionInterval())));
   }
   async poll() {
-    if (this.closed || this.inflight >= 2) return;
+    const start = performance.now();
+    if (this.closed || this.inflight >= this.windowSize(start)) return;
     const sequence = ++this.requestNo;
     this.inflight++;
-    const start = performance.now();
     this.lastStart = start;
-    // The next pose needn't wait an entire round trip behind this one.
-    // Never queue more than two requests and ignore late replies. The
-    // server applies monotonically increasing revisions independently.
-    // Keep a stalled lobby poll from delaying the next heartbeat for a
-    // full timeout. Fast replies still replace this timer with normal pacing.
+    // Keep clocks and lobby heartbeats independent from the motion window.
     this.schedule(start < this.until ? this.motionInterval() : 1750);
     const frames = this.host
       ? Object.fromEntries(Array.from(this.links, ([id, p]) => [id, p.frame(start)]))
@@ -356,7 +372,17 @@ export class RadioRoom {
     const { status, data, advertised } = await this.post(this.host ? 'host' : 'guest', frames);
     this.inflight--;
     if (this.closed) return;
-    if (sequence <= this.applied) return;
+    if (sequence <= this.applied) {
+      if (status === 200) {
+        if (this.host && Array.isArray(data?.peers)) {
+          for (const [id, frame] of data.peers) this.links.get(id)?.take(frame, true);
+        } else if (!this.host) this.link?.take(data?.frame, true);
+      }
+      // A newer reply may have closed the motion window while other
+      // requests were still pending. Make sure a heartbeat remains scheduled.
+      if (!this.due) this.schedule(performance.now() < this.until ? this.motionInterval() : 325);
+      return;
+    }
     if (status !== 200 || !data || (this.host && !Array.isArray(data.peers))) {
       if (status === 410 || status === 400 || performance.now() - this.last > 17500) {
         this.running = false;
@@ -364,11 +390,18 @@ export class RadioRoom {
         this.lost(status === 410 ? 'closed' : 'network');
         return;
       }
-      if (!this.inflight) this.schedule(650);
+      // A failed route must not grow the window or retry at driving pace.
+      this.roundTrip = 0;
+      this.cooldown = performance.now() + (status === 429 ? 1500 : 650);
+      clearTimeout(this.timer);
+      this.due = 0;
+      this.schedule(650);
       return;
     }
     this.applied = sequence;
     this.last = performance.now();
+    const rtt = Math.min(1250, this.last - start);
+    this.roundTrip = this.roundTrip ? 0.78 * this.roundTrip + 0.22 * rtt : rtt;
     if (this.host) {
       this.onListed?.(advertised);
       const present = new Map(data.peers || []);

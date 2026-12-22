@@ -3,7 +3,7 @@ import { CODE, ROOM_SIZE, roomCode, packet, validRoster, validState, RemoteDrive
 import { nickname, current } from './profile.js';
 import { cleanConfig, CARS, PAINT } from './specs.js';
 import { courseRules, LIGHTS, LIGHT_ICONS, nextLight, LAPS, lapName, themeFor } from './rules.js';
-import { TRACKS } from './tracks.js';
+import { PLACES, TRACKS } from './tracks.js';
 import { panel, action } from './menu.js';
 import { icon } from './icons.js';
 import { number } from './math.js';
@@ -1319,7 +1319,7 @@ export class Multiplayer {
     for (const q of this.roster) if (q.slot !== this.slot && !this.drivers.has(q.slot)) this.addDriver(q);
   }
   addDriver(q) {
-    const d = new RemoteDriver(q);
+    const d = new RemoteDriver(q, PLACES[this.track]);
     d.meet = this.meet;
     d.viaServer = this.radioOnly || viaRadio(q.voicePeer);
     this.drivers.set(q.slot, d);

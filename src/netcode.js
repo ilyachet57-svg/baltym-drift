@@ -110,7 +110,7 @@ export function advancePose(pose, dt) {
 function motion(previous, a, time) {
   const d = (time - previous.time) * 0.001,
     p = previous.a;
-  if (d < 0.014 || d > 0.46) return;
+  if (d < 0.014 || d > 0.72) return;
   const ax = (a[4] - p[4]) / (100 * d),
     az = (a[5] - p[5]) / (100 * d);
   const ar = (a[6] - p[6]) / (1000 * d);
@@ -130,8 +130,26 @@ function travel(t, limit) {
   return active * (t - 0.5 * active);
 }
 
+function border(track, pose, x, z, yaw, vx, vz) {
+  const edge = track.nearest(x, z, pose.edge);
+  pose.edge = edge.index;
+  const depth = Math.abs(edge.offset) - track.half;
+  if (depth < -2.35) return null;
+  const sign = Math.sign(edge.offset),
+    nx = edge.rx * sign,
+    nz = edge.rz * sign;
+  const longitudinal = nx * Math.sin(yaw) - nz * Math.cos(yaw);
+  const reach =
+    0.81 + Math.abs(longitudinal) * (pose.spec.bodyLength * 0.5 - 0.81) - longitudinal * pose.spec.bodyOffset;
+  const cut = Math.max(0, depth + reach - 0.9);
+  const brake = clamp((depth + reach) / 0.86);
+  const outward = Math.max(0, vx * nx + vz * nz) * brake;
+  return { x: x - nx * cut, z: z - nz * cut, vx: vx - nx * outward, vz: vz - nz * outward };
+}
+
 export class RemoteDriver {
-  constructor(player) {
+  constructor(player, track) {
+    this.track = track;
     this.id = 'player' + player.slot;
     this.name = player.name;
     this.slot = player.slot;
@@ -170,7 +188,7 @@ export class RemoteDriver {
     }
     // Preserve the actual spacing on the wire. Clipping every old update to
     // "receipt minus 165 ms" converted network jitter into wheel movement.
-    return this.push(a, clamp(time, received - 950, received + 38), received);
+    return this.push(a, clamp(time, received - (this.viaServer ? 1450 : 950), received + 38), received);
   }
   push(a, time, received = time) {
     if (
@@ -183,6 +201,10 @@ export class RemoteDriver {
     const previous = this.list[this.list.length - 1];
     const stamp = Math.max(time, (previous?.time ?? -Infinity) + 0.1);
     const change = previous && motion(previous, a, stamp);
+    // Time on the relay varies by device. One-way transit is measured in
+    // the shared simulation clock, separately from the gap between arrivals.
+    const lag = clamp(received - stamp, 0, 900);
+    this.transit = previous ? mix(this.transit, lag, 0.22) : lag;
     this.list.push({ a, time: stamp, received, change });
     if (this.list.length > 8) this.list.shift();
     this.score = a[16];
@@ -202,7 +224,9 @@ export class RemoteDriver {
     const ratio = clamp((target - one.time) / Math.max(1, two.time - one.time));
     const dt = clamp((now - this.last) * 0.001, 0, 0.1);
     const latency = Math.max(0, two.received - two.time);
-    const horizon = !live ? 0.12 : this.viaServer || this.meet ? 0.64 : 0.38;
+    const slowLink = live && this.viaServer && (this.transit > 225 || latency > 320) && !this.done;
+    const brakeAt = Math.min(1.6, latency * 0.001 + 0.93);
+    const horizon = !live ? 0.12 : slowLink ? brakeAt + 0.22 : this.viaServer || this.meet ? 0.64 : 0.38;
     const further = this.done ? 0 : clamp((target - two.time) * 0.001, 0, horizon);
     const value = (k, scale = 100) => mix(a[k], b[k], ratio) / scale;
     const s = this.pose;
@@ -216,20 +240,25 @@ export class RemoteDriver {
       pyaw = s.yaw;
     // Keep the locally predicted impulse until we have a pose produced
     // AFTER the contact. Otherwise each old packet replays a bumper hit.
-    const pending = smooth && now - s.hitAt < 260 && latest.time < s.hitAt + 9;
+    const holdHit = slowLink ? clamp(this.transit + 120, 260, 625) : 260;
+    const pending = smooth && now - s.hitAt < holdHit && latest.time < s.hitAt + 9;
     s.predictedTo = now;
     s.finished = this.done;
     s.parked = !!(this.meet && b[17]);
     // A relay can receive a whole burst late. Never grant tandem points or
-    // apply contact to a stale prediction. Briefly keep a stopped silhouette
-    // so one lost update doesn't make a car disappear in a nearby drift.
+    // apply contact to a stale prediction, even when it is still visible.
     const age = now - latest.received;
     s.stale = age > (s.parked ? 1900 : this.meet ? 650 : this.viaServer ? 475 : 350);
     if (!s.parked && now - latest.time > 760) s.stale = true;
     s.holdVisible = !!(s.stale && age <= (this.viaServer ? 1150 : 830));
+    const roll = slowLink && !s.parked;
     if (!pending) {
-      const f = s.stale ? Math.min(further, 0.39) : further;
-      const change = live && !s.stale ? two.change : null;
+      // Keep stale prediction strictly visual. On a slow relay a packet may
+      // already be 500 ms old when it arrives. Coast, then let speed decay
+      // continuously to zero. Do not snap backwards to a short horizon.
+      const tail = roll ? clamp((further - brakeAt) / 0.22) : 0;
+      const f = roll ? further - tail * tail * 0.11 : s.stale ? Math.min(further, 0.39) : further;
+      const change = live && (!s.stale || roll) ? two.change : null;
       const ax = change?.ax || 0,
         az = change?.az || 0;
       // Angular acceleration reverses much sooner than centre-of-mass
@@ -238,41 +267,82 @@ export class RemoteDriver {
       const vx = value(4),
         vz = value(5);
       const yawRate = this.done ? 0 : value(6, 1000);
-      const drift = travel(f, 0.19);
-      const x = value(1) + vx * f + ax * drift;
-      const z = value(2) + vz * f + az * drift;
+      const arc = roll ? 0.38 : 0.19;
+      const drift = travel(f, arc);
+      let x = value(1) + vx * f + ax * drift;
+      let z = value(2) + vz * f + az * drift;
+      // In a transition the body can cross zero yaw rate while the car
+      // keeps moving on the same arc. Continue the arc, not a spin.
+      const course = roll ? clamp((vx * az - vz * ax) / Math.max(25, vx * vx + vz * vz), -0.75, 0.75) : 0;
+      const fade = roll && f > 0.24 ? Math.exp((0.24 - f) / 0.21) : 1;
+      const turnTime = fade === 1 ? f : 0.24 + 0.21 * (1 - fade);
       const angle = wrap(
-        a[3] / 1000 + wrap((b[3] - a[3]) / 1000) * ratio + yawRate * f + ar * travel(f, 0.074)
+        a[3] / 1000 +
+          wrap((b[3] - a[3]) / 1000) * ratio +
+          yawRate * turnTime +
+          ar * travel(turnTime, 0.074) +
+          course * (f - turnTime)
       );
+      let forwardX = (vx + ax * Math.min(f, arc)) * (1 - tail);
+      let forwardZ = (vz + az * Math.min(f, arc)) * (1 - tail);
+      const r = (course + (yawRate + ar * Math.min(f, 0.074) - course) * fade) * (1 - tail);
+      if (roll && this.track) {
+        const bank = border(this.track, s, x, z, angle, forwardX, forwardZ);
+        if (bank) {
+          x = bank.x;
+          z = bank.z;
+          forwardX = bank.vx;
+          forwardZ = bank.vz;
+        }
+      }
       const dx = x - px,
         dz = z - pz,
         da = wrap(angle - pyaw);
       const err = dx * dx + dz * dz;
       const blend =
-        smooth && !s.stale && err < (this.viaServer || this.meet ? 30.25 : 7.84) && Math.abs(da) < 1.02;
-      const slow = clamp((latency + f * 360 - 35) / 225);
-      const catchup = blend ? 1 - Math.exp(-dt * mix(19, 8.5, slow)) : 1;
-      const turn = blend ? 1 - Math.exp(-dt * mix(22, 10, slow)) : 1;
-      // Correct the moving prediction, never lerp the car towards a past
-      // packet. Bound single-frame corrections while keeping resets instant.
-      const correction = blend
-        ? Math.min(catchup, ((2.75 + Math.min(4, err)) * dt) / Math.max(0.001, Math.sqrt(err)))
-        : 1;
-      s.x = blend ? px + dx * correction : x;
-      s.z = blend ? pz + dz * correction : z;
-      s.yaw = blend ? wrap(pyaw + clamp(da * turn, -dt * 2, dt * 2)) : angle;
-      s.vx = vx + ax * Math.min(f, 0.19);
-      s.vz = vz + az * Math.min(f, 0.19);
-      const r = yawRate + ar * Math.min(f, 0.074);
-      s.r = blend ? mix(s.r, r, 1 - Math.exp(-dt * mix(55, 23, slow))) : r;
+        smooth &&
+        (roll
+          ? err < 225
+          : !s.stale && err < (this.viaServer || this.meet ? 30.25 : 7.84) && Math.abs(da) < 1.02);
+      if (blend && roll) {
+        if (err > 3.24 || Math.abs(da) > 0.96) s.stale = s.holdVisible = true;
+        // Steer the estimated velocity over several physics steps instead of
+        // applying a whole position error on receipt of a late update.
+        const k = Math.min(7.5, 5.5 / Math.max(0.001, Math.sqrt(err)));
+        const ux = forwardX + dx * k - s.vx,
+          uz = forwardZ + dz * k - s.vz;
+        const amount = Math.min(1 - Math.exp(-dt * 22), (dt * 56) / Math.max(0.001, Math.hypot(ux, uz)));
+        const omega = (clamp(r + da * 8.5, -2.35, 2.35) - s.r) * (1 - Math.exp(-dt * 20));
+        s.x = px + ux * amount * 0.5 * dt;
+        s.z = pz + uz * amount * 0.5 * dt;
+        s.yaw = wrap(pyaw + omega * 0.5 * dt);
+        s.vx += ux * amount;
+        s.vz += uz * amount;
+        s.r += omega;
+      } else {
+        const slow = clamp((latency + f * 360 - 35) / 225);
+        const catchup = blend ? 1 - Math.exp(-dt * mix(19, 8.5, slow)) : 1;
+        const turn = blend ? 1 - Math.exp(-dt * mix(22, 10, slow)) : 1;
+        // Correct the moving prediction, never lerp the car towards a past
+        // packet. Bound single-frame corrections while keeping resets instant.
+        const correction = blend
+          ? Math.min(catchup, ((2.75 + Math.min(4, err)) * dt) / Math.max(0.001, Math.sqrt(err)))
+          : 1;
+        s.x = blend ? px + dx * correction : x;
+        s.z = blend ? pz + dz * correction : z;
+        s.yaw = blend ? wrap(pyaw + clamp(da * turn, -dt * 2, dt * 2)) : angle;
+        s.vx = forwardX;
+        s.vz = forwardZ;
+        s.r = blend ? mix(s.r, r, 1 - Math.exp(-dt * mix(55, 23, slow))) : r;
+      }
       s.speed = this.done ? 0 : Math.hypot(s.vx, s.vz);
-      if (s.holdVisible && smooth) {
+      if (s.holdVisible && !roll && smooth) {
         s.x = px;
         s.z = pz;
         s.yaw = pyaw;
       }
     }
-    if (s.holdVisible) s.vx = s.vz = s.speed = s.r = 0;
+    if (s.holdVisible && !roll) s.vx = s.vz = s.speed = s.r = 0;
     const settle = smooth ? 1 - Math.exp(-dt * (this.viaServer ? 18 : 35)) : 1;
     const trim = (old, k) => (settle === 1 ? value(k, 1000) : mix(old, value(k, 1000), settle));
     s.steer = s.steerL = s.steerR = trim(s.steer, 7);

@@ -229,6 +229,79 @@ test('an unanswered lobby poll cannot block heartbeats, late packets stay bounde
   room.close();
 });
 
+test('a late poll may advance an existing car, never a command, new race or reused seat', () => {
+  const receiver = link(false);
+  receiver.take([0, 1, [{ op: 'list', roster: [{ slot: 1, voicePeer: 'A' }] }], [[1, 2, 70, pose(3)]]]);
+  receiver.send({ op: 'ping', stamp: 3 });
+  const apply = (seq, first = 2, race = 2, tick = 130, list = [], slot = 1) =>
+    receiver.take([1, first, list, [[slot, race, tick, pose(seq)]]], true);
+  apply(4);
+  apply(3);
+  apply(7, 2, 2, 100);
+  apply(5, 2, 2, 177, [{ op: 'stop' }]);
+  apply(8, 2, 3);
+  apply(7, 1);
+  apply(8, 2, 2, 190, [], 3);
+  assert.equal(receiver.pending.length, 1);
+  assert.equal(receiver.received, 1);
+  assert.deepEqual(
+    receiver.events.map((x) => x.op),
+    ['list', 'motion', 'motion']
+  );
+  assert.equal(receiver.events.at(-1).state[0], 4);
+  receiver.take([0, 2, [{ op: 'list', roster: [{ slot: 1, voicePeer: 'B' }] }], [[1, 2, 170, pose(0)]]]);
+  apply(10, 2, 2, 195);
+  assert.equal(receiver.events.at(-1).state[0], 0);
+});
+
+for (const meet of [false, true])
+  test(
+    (meet ? 'Plaza' : 'Race') + ': long server gaps keep rolling but cannot create contacts or rewards',
+    () => {
+      const d = new RemoteDriver({ slot: 2 });
+      d.viaServer = true;
+      d.meet = meet;
+      const times = [0, 125, 350, 460, 1000, 1225, 1380, 1730, 2020, 2540, 3025, 3380];
+      const gaps = [440, 455, 516, 561, 719, 577, 555, 564, 650, 800, 467, 529];
+      let next = 0,
+        stale = 0,
+        previous;
+      for (let i = 0; i < 248; i++) {
+        const now = (i * 1000) / 60;
+        while (next < times.length && times[next] + gaps[next] <= now) {
+          const t = times[next];
+          d.receive(pose(next + 1, Math.round(t * 1.05)), t + gaps[next], t);
+          next++;
+        }
+        const p = d.sample(now, true);
+        if (!p) continue;
+        if (p.stale) {
+          stale++;
+          assert.ok(p.holdVisible);
+        }
+        if (previous != null) assert.ok(Math.abs(p.x - previous - 0.175) < 0.04);
+        assert.ok(p.speed > 9 && p.speed < 12);
+        previous = p.x;
+      }
+      assert.ok(stale > 20);
+      assert.ok(d.sample(5500, true)?.stale);
+      assert.ok(!d.pose.holdVisible);
+      assert.equal(d.sample(6300, true), null);
+    }
+  );
+test('a long transit cannot project a remote car through a snow wall', () => {
+  const track = { half: 10, nearest: (x, z) => ({ offset: x, rx: 1, rz: 0, index: 0 }) };
+  const d = new RemoteDriver({ slot: 2 }, track);
+  d.viaServer = true;
+  for (let f = 0; f < 3; f++) d.receive(pose(f + 1, 210 + 105 * f), 410 + f * 100, 100 * f);
+  let far = 0;
+  for (let f = 0; f < 65; f++) {
+    const p = d.sample(620 + (f * 1000) / 60, true);
+    if (p) far = Math.max(far, p.x);
+  }
+  assert.ok(far < 11.95 && far > 9);
+});
+
 test('cancelling a slow open releases its late claim exactly once', async () => {
   const r = new RadioRoom({ url: 'https://example.invalid/', code: 'ABCDEF', host: true, arena: false });
   let complete;
@@ -350,4 +423,59 @@ test('relay handles a full fleet and bounded retries without a growing position 
   for (let i = 0; i < 130; i++) from.send({ op: 'ping', stamp: i });
   assert.equal(closed, 1);
   assert.ok(from.pending.length <= 96);
+});
+
+test('motion pipeline follows measured RTT, while parking and a lost route restore the small window', async () => {
+  const room = new RadioRoom({ host: true, code: 'ABCDEF', arena: false });
+  const now = performance.now();
+  room.roundTrip = 325;
+  assert.equal(room.windowSize(now), 2);
+  room.moving(now);
+  assert.equal(room.motionInterval(), 82);
+  assert.equal(room.windowSize(now), 5);
+  room.roundTrip = 110;
+  assert.equal(room.windowSize(now), 2);
+  room.roundTrip = 240;
+  assert.equal(room.windowSize(now), 4);
+  room.roundTrip = 705;
+  assert.equal(room.windowSize(now), 5);
+  assert.ok(room.motionInterval() >= 145);
+  assert.equal(room.windowSize(now + 900), 2);
+  room.moving(now);
+  room.post = async () => ({ status: 429 });
+  room.last = now;
+  room.running = true;
+  await room.poll();
+  assert.ok(room.cooldown >= now + 1400);
+  assert.equal(room.windowSize(now), 2);
+  const retry = room.due;
+  room.wake();
+  assert.ok(retry >= room.cooldown && room.due === retry);
+  room.close();
+});
+test('out-of-order movement polls cannot revive an old seat or stop polling after parking', async () => {
+  const ready = [],
+    accepted = [];
+  const room = new RadioRoom({ code: 'ABCDEF', host: true, accept: (link) => accepted.push(link.id) });
+  room.running = true;
+  room.roundTrip = 530;
+  room.moving(performance.now());
+  room.post = () => new Promise((resolve) => ready.push(resolve));
+  const flights = Array.from({ length: 7 }, () => room.poll());
+  assert.equal(ready.length, 5);
+  assert.equal(room.inflight, 5);
+  const peer = 'via-' + 'f'.repeat(24);
+  room.until = 0;
+  ready[4]({ status: 200, data: { peers: [[peer, [0, 1, [{ op: 'hi' }], []]]] } });
+  await flights[4];
+  for (let i = 3; i >= 0; i--) {
+    ready[i]({ status: 200, data: { peers: [] } });
+    await flights[i];
+  }
+  assert.equal(room.inflight, 0);
+  assert.equal(room.applied, 5);
+  assert.equal(accepted.length, 1);
+  assert.ok(room.links.get(peer).open);
+  assert.ok(room.due > 0);
+  room.close();
 });
