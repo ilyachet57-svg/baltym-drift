@@ -1,4 +1,4 @@
-import { readFile, writeFile, readdir } from 'node:fs/promises';
+import { readFile, writeFile, readdir, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
@@ -14,6 +14,22 @@ for (const size of [180, 192, 512]) {
     .composite([{ input: logo, gravity: 'center' }])
     .png()
     .toFile(join(output, 'icon-' + size + '.png'));
+}
+
+// The independent statistics shortcut has no game entry point or offline game assets.
+const board = join(output, 'stats');
+for (const size of [180, 192, 512]) {
+  await sharp('public/stats/chart.svg', { density: 480 })
+    .resize(size)
+    .flatten({ background: '#101f2e' })
+    .png()
+    .toFile(join(board, 'icon-' + size + '.png'));
+}
+for (const alphabet of ['latin', 'cyrillic']) {
+  await copyFile(
+    join('node_modules/@fontsource/russo-one/files', 'russo-one-' + alphabet + '-400-normal.woff2'),
+    join(board, 'russo-' + alphabet + '.woff2')
+  );
 }
 
 const packages = [
@@ -51,7 +67,7 @@ const assets = (await readdir(output, { recursive: true, withFileTypes: true }))
       entry.isFile() &&
       // The optional before/after gallery loads only on request, like the MP4s.
       entry.name !== 'compare.html' &&
-      !entry.parentPath.replaceAll('\\', '/').endsWith('/models') &&
+      !/(?:^|\/)(?:models|stats)$/.test(entry.parentPath.replaceAll('\\', '/')) &&
       /\.(css|js|woff2?|webp|png|webmanifest|svg|html|bin)$/.test(entry.name) &&
       entry.name !== 'sw.js'
   )
