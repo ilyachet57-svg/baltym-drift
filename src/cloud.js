@@ -65,6 +65,7 @@ function readWallet(w) {
     throw new Error('invalid');
   return {balance:w.balance,count:w.count,grants:ownedList(w.grants),pending:w.pending.map(({id,amount})=>({id,amount}))};
 }
+const wallOwner='baltym-cup-profile-v1';
 const guestItems='baltym-guest-parts-v25';
 function unpack(data, token) {
   const base = normalizeProgress(data?.snapshot);
@@ -113,6 +114,7 @@ export class Cloud {
       const item = await this.device(id);
       if (!this.account && item && item.id === id && this.store.getItem(marker) === id) {
         this.account = item;
+        if(item.wallet)this.store.setItem(wallOwner,item.id);
         this.setStatus('Проверяем сохранение…');
         await this.sync(true);
       }
@@ -122,7 +124,17 @@ export class Cloud {
   }
   async connect(data) {
     const a = unpack(data, data.token);
-    const merged = a.base ? mergeProgress(this.read(), a.base, a.wallet) : null;
+    const local=this.read();
+    const previous=this.store?.getItem(wallOwner);
+    // Keep an unlinked pilot's first restore. Never grant another cloud
+    // account the trophies of the previous driver on a shared device.
+    if(a.wallet && local && previous && previous!==a.id) {
+      local.cup=local.cup.map(()=>({best:0,place:0,wins:0}));
+      local.honors=local.honors.map(r=>Object.fromEntries(Object.keys(r).map(k=>[k,0])));
+      setCollection(local.profile,a.wallet.grants);
+    }
+    const merged = a.base ? mergeProgress(local, a.base, a.wallet) :
+      a.wallet && previous && previous!==a.id ? local : null;
     if (a.base && !merged) throw new Error('invalid');
     if (!this.store) throw new Error('storage');
     // Keep an unfinished registration out of the public leaderboard.
@@ -145,6 +157,7 @@ export class Cloud {
       this.pending = merged;
       if(a.wallet && this.profile.enrolled) this.applyWallet(a.wallet);
     }
+    if(a.wallet && this.profile.enrolled)this.store.setItem(wallOwner,a.id);
     this.setStatus(this.profile.enrolled ? 'Синхронизация…' : 'Подключено');
     if (this.profile.enrolled) this.schedule();
     return merged?.profile;
@@ -163,7 +176,10 @@ export class Cloud {
       }
       this.pending = null;
     }
-    if(this.account.wallet) this.applyWallet(this.account.wallet);
+    if(this.account.wallet) {
+      this.applyWallet(this.account.wallet);
+      this.store.setItem(wallOwner,this.account.id);
+    }
     this.joining = false;
     return true;
   }
@@ -193,19 +209,24 @@ export class Cloud {
     saveProfile(this.profile,this.store);
   }
   async shop(action,fields={}) {
+    const res=await this.accountCall(action,fields);
+    return res.wallet;
+  }
+  async accountCall(action,fields={}) {
     if(!this.active() || this.joining) throw new Error('login');
     const {token}=this.account;
     if(!this.account.rev) await this.sync();
     if(!this.active() || this.account.token!==token) throw new Error('login');
     const res=await this.request(action,{...fields,token});
     if(!this.active() || this.account.token!==token) throw new Error('login');
+    if(action==='dailyStart'||action==='dailyMark')return res;
     const w=readWallet(res.wallet);
     if(w.count >= (this.account.wallet?.count ?? 0)) {
       this.applyWallet(w);
       await this.device(this.account.id,this.account).catch(()=>{});
     }
     if(!this.active() || this.account.token!==token) throw new Error('login');
-    return this.account.wallet;
+    return {...res,wallet:this.account.wallet};
   }
   schedule(delay = 800) {
     if (!this.active() || !this.profile.enrolled) return;

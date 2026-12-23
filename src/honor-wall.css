@@ -1,0 +1,152 @@
+.window.honorWall {
+  --hw-gap: clamp(9px, 1.8vh, 17px);
+  --hw-pad: clamp(12px, 2.4vw, 23px);
+  width: min(755px, 100%);
+  padding: 0 var(--hw-pad) var(--hw-pad);
+  gap: var(--hw-gap);
+  background: linear-gradient(160deg, #1a3047, #091522 60%, #102136);
+}
+.honorWall > header {
+  position: sticky;
+  top: 0;
+  background: #192e44;
+  margin-inline: calc(-1 * var(--hw-pad));
+  padding: 10px var(--hw-pad);
+  border-bottom: 1px solid var(--hair);
+}
+.honorWall > header h2 { font-size: clamp(20px, 3.6vh, 30px); }
+.honorWall > header .iconBtn { min-width: 39px; min-height: 39px; }
+.hwDriver, .hwCaption, .hwBadge summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hwDriver .pilotArt { width: 43px; height: 43px; border-radius: 30%; }
+.hwDriver > div, .hwBadge span { min-width: 0; flex: 1; }
+.hwDriver b {
+  display: block;
+  font: 18px var(--display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hwDriver small, .hwBadge small {
+  display: block;
+  margin-top: 2px;
+  color: #b7c9da;
+  font: 500 12px/1.2 'Golos Text Variable', sans-serif;
+}
+.hwDriver button {
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #60d3ff14;
+  border: 1px solid #65dbff41;
+  color: #a4efff;
+  font-size: 14px;
+  font-weight: 720;
+  gap: 6px;
+}
+.hwDriver button .icon:last-child { width: 1em; }
+.hwCaption { color: #c4d6e5; font-size: 13px; margin-top: 3px; }
+.hwCaption h3 {
+  flex: 1;
+  font: italic 16px var(--display);
+  color: var(--ice);
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.hwCaption b { font: 600 18px var(--numbers); color: #ffe2a1; padding-left: 2px; }
+.hwShowcase, .hwBadges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.hwShelf {
+  --glow: #5da8e02a;
+  --line: #91caef38;
+  --mark: #c6d6e5;
+  background: radial-gradient(ellipse at 50% 31%, var(--glow), transparent 68%),
+    linear-gradient(125deg,#d9f1ff0b 0 20%,transparent 20% 27%,#d9f1ff08 27% 31%,transparent 31%), #0b1c2f;
+  color: var(--mark);
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.hwShelf.hwGold {
+  --glow: #ffba395c;
+  --line: #f6c87588;
+  --mark: #ffdf97;
+}
+.hwShelf h3 { font: 15px var(--display); margin: 10px 0 5px; }
+.hwShelf .hwTrophy { width: 93%; height: clamp(70px, 15vh, 119px); display: block; margin: auto; }
+.hwShelf > div {
+  padding: 8px 2px;
+  background: linear-gradient(var(--line), transparent 5px), #071424c9;
+  border-top: 1px solid var(--line);
+}
+.hwShelf b, .hwShelf span { display: block; font-size: 13px; }
+.hwShelf span { color: #b7c9da; margin-top: 2px; font-size: 12px; }
+.hwShelf strong { color: var(--ice); }
+.hwHint, .hwBadge p { margin: 0; line-height: 1.38; color: #b9ccdf; font-size: 13px; }
+.hwBadges { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.hwBadge { background: #ffffff09; border-radius: 9px; }
+.hwBadge.won { background: linear-gradient(130deg,#36557196,#20354796); }
+.hwBadge summary {
+  min-height: 55px;
+  padding: 8px 9px;
+  font-size: 13px;
+  font-weight: 680;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+  gap: 8px;
+}
+.hwBadge summary::-webkit-details-marker { display: none; }
+.hwBadge summary:focus-visible { outline: 2px solid var(--amber); border-radius: inherit; }
+.hwBadge summary > .icon { width: 1em; color: var(--gray); }
+.hwBadge[open] summary > .icon { transform: rotate(90deg); }
+.hwBadge .awardBadge { flex: 0 0 auto; }
+.hwBadge:not(.won) .awardBadge { --rim: #9cb4c6; --core: #30455b; opacity: .8; }
+.hwBadge.won small { color: #8af1dd; }
+.hwBadge p { padding: 0 10px 10px; }
+@media (max-width: 685px) {
+  .hwBadges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hwCaption { gap: 8px; font-size: 12px; }
+  .hwCaption h3 { font-size: 14px; letter-spacing: 0; }
+}
+@media (max-width: 520px) {
+  .hwShowcase { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hwShelf .hwTrophy { height: clamp(66px, 10.4vh, 94px); }
+  .hwShelf h3 { margin: 8px 0 3px; font-size: 14px; }
+  .hwShelf > div { padding: 5px 2px; }
+  .hwDriver button { padding: 0 8px; font-size: 13px; }
+  .hwDriver .pilotArt { width: 37px; height: 37px; }
+  .hwDriver b { font-size: 15px; }
+  .hwDriver small { font-size: 11px; }
+  .hwBadge summary { gap: 6px; padding: 8px 7px; font-size: 12px; }
+  .hwBadge small { font-size: 11px; }
+  .hwDriver button .icon:last-child { display: none; }
+}
+@media (max-width: 375px) {
+  .hwBadges { grid-template-columns: 1fr; }
+  .hwCaption h3 { font-size: 12px; }
+  .hwCaption { font-size: 11px; gap: 5px; }
+  .hwCaption b { font-size: 15px; }
+  .hwDriver { gap: 7px; }
+  .hwDriver button .icon { display: none; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .window.honorWall { --hw-gap: 7px; }
+  .honorWall > header { padding-block: 4px; }
+  .honorWall > header h2 { font-size: 21px; }
+  .hwDriver .pilotArt { width: 37px; height: 37px; }
+  .hwDriver button { min-height: 38px; }
+  .hwCaption { margin: 0; }
+  .hwShelf h3 { margin: 6px 0 2px; font-size: 14px; }
+  .hwShelf .hwTrophy { height: clamp(52px, 16.8vh, 82px); }
+  .hwShelf > div { padding: 5px 1px; }
+  .hwShelf b, .hwShelf span, .hwHint { font-size: 12px; }
+  .hwBadge summary { min-height: 48px; }
+}

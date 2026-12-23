@@ -81,6 +81,7 @@ export function briefing(t, selected, record, target) {
     '</b></span>' +
     small('cup-stats', 'Зачёт', 'trophy') +
     small('cup-awards', 'Награды', 'star') +
+    small('daily', 'Задания', 'flag') +
     '<span class="cupPlacing">' +
     (record.wins
       ? 'Побед · ' + record.wins
@@ -414,6 +415,7 @@ export function cupResult(run, series) {
       '</div></div></div>' +
       '<div class="cupFoot">' +
       back() +
+      (cup.type==='qual'||cup.type==='battle' ? small('daily','Задания','flag') : '') +
       (run.demo
         ? small(cup.buttons ? 'cup-demo' : 'cup-buttons', cup.buttons ? 'Линия' : 'На кнопках', 'play')
         : '') +

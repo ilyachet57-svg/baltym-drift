@@ -58,6 +58,7 @@ export function home(p) {
     </div>
     <div class="homeCar">${vehicleSelector(p)}</div>
     <div class="how">
+      <button class="homeDaily" data-action="daily" aria-label="Задания дня и зачёт недели">${icon('flag')}<span>Задания</span></button>
       <button data-action="how" aria-label="Как играть">${icon('help')}<span>Как играть</span></button>
       <button data-action="shop" aria-label="Магазин деталей">${icon('shop')}<span>Магазин</span></button>
       <button data-action="clips" aria-label="Записи заездов">${icon('film')}<span>Записи</span></button>
@@ -231,7 +232,7 @@ export function profile(p, policy, first = false, code = '') {
     <div id="avatarGrid" class="avatarGrid" role="group" aria-label="Аватары" hidden></div>
     <label class="pilotShare">Общий зачёт<select id="pilotPublish" aria-label="Общий зачёт">${options.map(([v, label]) => '<option value="' + v + '"' + (policy === v ? ' selected' : '') + '>' + label + '</option>').join('')}</select></label>
     <p id="pilotHint" class="helpText">${profileHint(policy)}</p>
-    ${first ? '' : '<div class="line"><span>Кругов пройдено</span><b>' + number(p.laps) + '</b></div>'}
+    ${first ? '' : `<button type="button" class="profileWall" data-action="wall">${icon('trophy')} Стена почёта <small>Кругов · ${number(p.laps)}</small></button>`}
     <button class="primary skew" type="submit"><span>${first ? join : 'Сохранить'}</span>${icon(first ? 'go' : 'tick')}</button>
   </form>`;
   if (!first) return panel('Профиль пилота', form, 'pilotEdit');

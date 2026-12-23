@@ -1,3 +1,4 @@
+import { printBoards, trophy, winterMeet } from './winter-meet.js';
 import { markSchool } from './school-marks.js';
 import { markCup } from './cup-marks.js';
 import { meetingGround } from './plaza-art.js';
@@ -37,7 +38,8 @@ function flagTexture() {
   return canvasMap(1024, 512, (g) => {
     for (let j = 0; j < 2; j++) {
       g.save();
-      g.translate(0, j * 256);
+      g.translate(j * 512, 0);
+      g.scale(0.5, 0.5);
       g.fillStyle = j ? '#ff451a' : '#142033';
       g.fillRect(0, 0, 1024, 256);
       g.fillStyle = j ? '#cb230a' : '#293649';
@@ -52,6 +54,7 @@ function flagTexture() {
       word(g, j ? 'ДРИФТ' : 'БАЛТЫМ', 601, 139, 182, 747);
       g.restore();
     }
+    printBoards(g, word);
   });
 }
 function gateTexture() {
@@ -61,13 +64,15 @@ function gateTexture() {
     g.fillStyle = '#ff491e';
     g.fillRect(0, 232, 2048, 24);
     for (let j = 0; j < 6; j++)
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 3; i++) {
         g.fillStyle = (i + j) % 2 ? '#fffdf5' : '#111d2e';
-        for (const x of [0, 1775]) g.fillRect(x + i * 39, j * 39, 39, 39);
+        for (const x of [0, 1931]) g.fillRect(x + i * 39, j * 39, 39, 39);
       }
-    logo(g, 362, 63, 2.38, '#ff4514');
-    word(g, 'БАЛТЫМ', 944, 134, 171, 589);
-    word(g, 'ДРИФТ', 1482, 134, 173, 454, '#ff5125');
+    trophy(g, 247, 116, 113);
+    trophy(g, 1801, 116, 113);
+    logo(g, 408, 76, 1.94, '#ff4514');
+    word(g, 'БАЛТЫМ', 934, 133, 171, 548);
+    word(g, 'ДРИФТ', 1440, 133, 173, 398, '#ff5125');
   });
 }
 function setup(maps, theme, track) {
@@ -91,7 +96,7 @@ function setup(maps, theme, track) {
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-      float freeEdge=clamp((fract((1.-uv.y)*2.)-.01)/.98,0.,1.);
+      float freeEdge=uv.y>.75 ? clamp(((1.-uv.y)*4.-.03)/.94,0.,1.) : 0.;
       float gust=clock*3.06+dot(position.xz,vec2(.29,.16))-uv.x*5.;
       float curl=sin(gust)+.35*sin(gust*2.16+uv.x*12.);
       transformed+=vec3(.036*curl,.012*sin(gust),.086*curl)*freeEdge*freeEdge;`
@@ -162,7 +167,7 @@ function setup(maps, theme, track) {
         z + l * Math.sin(angle) + Math.cos(v * 4.43) * u * k * 0.13,
       ];
     };
-    const uv = (u, v) => [v * 0.992 + 0.004, 1 - (style + u * 0.98 + 0.01) * 0.5];
+    const uv = (u, v) => [style * 0.5 + v * 0.492 + 0.004, 1 - (u * 0.94 + 0.03) * 0.25];
     for (let i = 0; i < 8; i++) {
       const a = i / 8,
         b = (i + 1) / 8;
@@ -217,6 +222,7 @@ function setup(maps, theme, track) {
 
 export function course(t, maps, theme = t.theme) {
   const art = setup(maps, theme, t);
+  winterMeet(t, art, theme);
   if (t.arena) return meetingGround(t, art, maps);
   const { plain, lit, banner, shade, flag, stake, tires, lamp, hills } = art;
   const rand = random(136 + t.id);

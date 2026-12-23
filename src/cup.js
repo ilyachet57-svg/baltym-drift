@@ -50,6 +50,7 @@ export class CupDesk {
     else if (action === 'cup-qual') {
       this.series = new CupSeries(this.id, this.target);
       this.round = this.stats?.newCup(this.id, 'cup');
+      this.daily?.begin(this.id);
       this.start(this.id, this.series.next);
     } else if (action === 'cup-next' && this.series?.next && run?.done) this.start(this.id, this.series.next);
     else return false;
@@ -58,8 +59,12 @@ export class CupDesk {
   result(run) {
     if (run.cup.type === 'qual' || run.cup.type === 'battle') {
       const result = this.series.finish(run, this.records);
-      if (result && (run.cup.type === 'qual' || this.series.place))
-        result.earned = this.stats?.cupResult(this.round, this.series.attempts.map(sheet), this.series.place);
+      if (result && (run.cup.type === 'qual' || this.series.place)) {
+        const passes=this.series.attempts.map(sheet);
+        if (run.cup.type==='qual') this.daily?.mark(run.cup.attempt,passes[run.cup.attempt-1]);
+        else this.daily?.mark(3,null,this.series.place);
+        result.earned = this.stats?.cupResult(this.round, passes, this.series.place);
+      }
     }
     this.open('result', cupResult(run, this.series));
   }

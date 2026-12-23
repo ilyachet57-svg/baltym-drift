@@ -1,0 +1,91 @@
+.how .homeDaily {color:#aceeff}
+.how .homeDaily .icon {color:#7ce6ff}
+.profileWall {min-height:44px;background:linear-gradient(110deg,#ffbc3b22,#ffffff08);border:1px solid #ffc56757;border-radius:11px;padding:8px 11px;color:#ffe0a6;font-size:15px;font-weight:750}
+.profileWall small {margin-left:auto;color:#d4e4f0;font-weight:550}
+.cupSheet .cupRecord,.cupSheet .cupFoot {flex-wrap:wrap}
+.window.dailyPanel {position:relative;width:min(920px,100%);gap:12px;padding:clamp(12px,2.1vw,22px);background:linear-gradient(112deg,#192f45,#0b1928 87%)}
+.dayTop,.dayTitle,.dayActions,.dayMeter,.dayCourse,.dayStanding {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dayTop {color:#c3d6e5;font-size:14px;font-weight:600}
+.dayTop button {border-radius:8px;color:#ffda8c;min-height:36px;font-weight:700;background:#eab24413;padding:4px 11px}
+.dayTop .icon,.dayGo .icon {width:18px;height:18px}
+.dayNotice,.dayStanding {border:1px solid #80f5d730;color:#9bffe1;border-radius:8px;padding:8px 10px;background:#67ffd410;font-size:14px;font-weight:700}
+.dayGrid {display:grid;grid-template-columns:1.17fr 1fr;gap:18px}
+.dayGrid section {display:flex;flex-direction:column;gap:10px;min-width:0}
+.dayGrid .dayTitle {min-height:26px}
+.dayTitle>h3 {font:italic 20px/1.1 var(--display);text-transform:uppercase}
+.dayTitle>small,.dayCourse small {font-size:12px;font-weight:650;color:#b9d1e5}
+.dayTitle>b {font-size:12px;letter-spacing:1.7px;color:#ffd691;border:1px solid #fed18d66;padding:4px 8px;border-radius:5px}
+.dayGrid p {font-size:14px;color:#c0d3e2;line-height:1.36;margin:0}
+.dayCard {display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:13px 10px;border:1px solid #b6dafe20;border-radius:11px;background:linear-gradient(115deg,#c1dfff0e,#0d213480)}
+.dayNumber {font:italic 20px var(--display);color:#85dfff}
+.dayDesc h3 {font-size:16px;line-height:1.2}
+.dayDesc p {margin:4px 0}
+.dayCard strong {color:#99f2cd;font-size:12px}
+.dayCard.complete {background:#4bffb211;border-color:#79f8c46b}
+.complete .dayNumber {color:#80ffd2}
+.dayMeter small {font:600 13px var(--numbers);color:#c9e6f9;white-space:nowrap}
+.dayMeter progress {height:5px;flex:1;min-width:0;width:40%;border-radius:5px;border:0;appearance:none;background:#496881;overflow:hidden}
+.dayMeter progress::-webkit-progress-bar {background:#496881}
+.dayMeter progress::-webkit-progress-value {background:#7bebff}
+.dayMeter progress::-moz-progress-bar {background:#7bebff}
+.dayActions>* {flex:1}
+.dayClaim,.dayGo {min-height:44px;padding:8px 10px;background:#28445d;border:1px solid #d5f5ff22;font-size:15px;border-radius:9px;font-weight:750}
+.dayClaim,.dayActions .dayGo:only-child {color:#fff;background:var(--accent)}
+.dayClaim .spikes {color:white}
+.dayWeek {border-left:1px solid #d1e6ff25;padding-left:18px}
+.dayCourse {background:repeating-linear-gradient(45deg,transparent 0 11px,#81eaff07 11px 12px),linear-gradient(110deg,#1d4963,#112a3e);border-radius:12px;padding:10px 12px}
+.dayCourse>div {display:grid;gap:5px}
+.dayCourse strong {font:italic 22px var(--display)}
+.dayCourse span {font-size:13px;font-weight:700;color:#9aeaff}
+.dayCourse .cupPlan {width:52%;height:auto;max-height:105px;border:0;background:transparent}
+.dayPrizes {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dayPrizes>div {padding:8px;display:grid;gap:4px;justify-items:center;border-top:2px solid #dce5ef92;background:#ffffff09;border-radius:5px}
+.dayPrizes>div:first-child {border-color:#ffcd75;background:#ffb34112}
+.dayPrizes>div:last-child {border-color:#ed8959}
+.dayPrizes small {color:#bfd1e1;font:600 13px var(--numbers)}
+.dayPrizes .spikes {font-size:19px}
+.dayGrid .dayTrial {color:#ffd492;font-weight:600}
+@media (max-width:710px) {
+  .dayGrid {grid-template-columns:minmax(0,1fr)}
+  .dayWeek {padding-left:0;padding-top:12px;border-top:1px solid #d1e6ff25;border-left:0}
+  .dayTop,.dayTop button,.dayClaim,.dayGo {font-size:13px}
+  .dayCard {gap:6px;padding:9px 7px}
+  .dayNumber {font-size:15px}
+  .dayTitle>h3 {font-size:17px}
+  .dayTitle>small {font-size:11px}
+  .dayDesc h3 {font-size:15px}
+  .dayTop button {padding:4px 7px}
+}
+@media (max-height:540px) and (min-width:711px) {
+  .window.dailyPanel {gap:6px;padding:9px 14px}
+  .dailyPanel header {min-height:32px}
+  .dailyPanel header h2 {font-size:22px}
+  .dayTop {position:absolute;z-index:3;right:61px;top:9px;gap:14px}
+  .dayGrid {gap:12px}
+  .dayGrid section {gap:6px}
+  .dayGrid p {font-size:12px;line-height:1.24}
+  .dayDesc p {margin:2px 0}
+  .dayCard {gap:6px;padding:6px 8px}
+  .dayCard h3 {font-size:14px}
+  .dayGrid .dayTitle {min-height:22px}
+  .dayTitle>h3 {font-size:17px}
+  .dayNumber {font-size:16px}
+  .dayCourse {padding:6px 9px}
+  .dayCourse .cupPlan {max-height:61px}
+  .dayCourse strong {font-size:18px}
+  .dayCourse>div {gap:2px}
+  .dayPrizes>div {padding:5px;gap:2px}
+  .dayClaim,.dayGo {min-height:37px;font-size:14px;padding-block:6px}
+  .dayWeek {padding-left:12px}
+  .dayStanding {padding:5px 8px;font-size:13px}
+}
+@media(max-aspect-ratio:19/20), (max-height:610px) {
+  .how .homeDaily {background:#092239af;border:1px solid #94eeff61;border-radius:9px;padding:3px}
+}
+.home .how button.homeDaily {color:#aceeff;background:#0b3145bb;border:1px solid #86ddff61;font-weight:720;border-radius:9px;padding-inline:8px}
+@media(min-width:800px) and (max-height:600px){
+  .home .how button.homeDaily span {display:inline}
+}
+@media(max-width:710px) {
+  .home .how button.homeDaily {padding-inline:4px}
+}

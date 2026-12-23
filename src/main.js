@@ -16,6 +16,10 @@ import './connection-status.css';
 import './cup.css';
 import './qual.css';
 import './awards.css';
+import './honor-wall.css';
+import './daily.css';
+import { honorWall } from './honor-wall.js';
+import { DailyDesk } from './daily.js';
 import './shop.css';
 import './fitting.css';
 import { FittingRoom } from './fitting.js';
@@ -111,6 +115,8 @@ let poses = new PoseSmoother();
 const controls = new Controls(pad, p.settings, dispatch, () => sound.unlock());
 const iceChat = new IceChat(hud.root, controls);
 const cupDesk = new CupDesk(openDialog, startCup, toast, stats);
+const daily = new DailyDesk(cloud, openDialog, () => popup === 'daily', toast);
+cupDesk.daily = daily;
 const qual = new QualDesk({
   open: openDialog,
   toast,
@@ -333,6 +339,8 @@ function switchMenu(dest = 'home') {
       '#stats',
       '#shop',
       '#parts',
+      '#daily',
+      '#wall',
       '#cupstats',
       '#awards',
       '#clips',
@@ -370,6 +378,11 @@ function dialog(kind) {
   else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps, p.settings.assist));
 }
 function closeDialog() {
+  if (popup==='wall'||popup==='daily') {
+    if(['#wall','#daily','#profile'].includes(location.hash)) history.replaceState(null,'',location.pathname+location.search);
+    if(screen==='result' && run?.cup) return resultWindow();
+    if(cupLink(location.hash)) return cupDesk.show();
+  }
   if (popup === 'profile' && location.hash === '#profile')
     history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'school' && schoolLink(location.hash))
@@ -504,6 +517,8 @@ function startLinkedSession() {
   if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
   if (location.hash === '#repair') return openRepairs();
   if (location.hash === '#parts') return openParts();
+  if (location.hash === '#daily') return daily.show();
+  if (location.hash === '#wall') return openDialog('wall',honorWall(p,stats,cloud.active()));
   if (location.hash === '#rooms') network.directory.show();
   else if (location.hash === '#meet') network.meeting.open();
   else if (location.hash === '#convoy') start('pair', LOT_ID, 0, 0, { lead: true, daylight: 2, lapLimit: 0 });
@@ -744,6 +759,17 @@ function dispatch(id, value) {
   if (screen === 'boot' || popup === 'welcome') return;
   if (id === 'mic' && (!network.active || !network.ready)) return;
   const n = Number(value);
+  if(id==='wall')return openDialog('wall',honorWall(p,stats,cloud.active()));
+  if(id==='daily')return daily.show();
+  if(id==='daily-claim')return daily.show(true);
+  if(id==='daily-login'){
+    if(screen==='result') switchMenu();
+    return dialog('profile');
+  }
+  if(id==='daily-cup' && CUP_TRACKS[n]){
+    if(screen==='result') switchMenu();
+    return cupDesk.show({id:n});
+  }
   if (screen === 'inspect') return leaveShowroom(world.inspection.act(id, n));
   if (fitting && !popup) {
     if (fitting.busy) return;
@@ -1529,13 +1555,15 @@ async function boot() {
   }
   cloud.start().then(()=>{
     orderDraft();
+    if (popup==='daily' && cloud.active()) daily.show();
+    if (popup==='wall' && cloud.active()) openDialog('wall',honorWall(p,stats,true));
     if (fitting && !popup && !fitting.busy && !ui.querySelector('.fitPlate:focus-within')) drawSetup();
   });
   const manualInvite = arrival?.manual;
   openAddress(manualInvite);
   arrival?.done();
   loading.hidden = true;
-  if (world.lite && !fitting) toast('Лёгкий режим · Вид сверху');
+  if (world.lite && !fitting && !popup) toast('Лёгкий режим · Вид сверху');
   window.addEventListener('hashchange', () => openAddress(manualInvite));
   requestAnimationFrame(frame);
   if (import.meta.env.PROD) {

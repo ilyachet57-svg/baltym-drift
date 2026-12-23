@@ -422,3 +422,20 @@ test('paid wardrobe follows the account, cannot be imported from a guest and lea
   assert.equal(readProfile(store).garage[0].gloves,0);
   await assert.rejects(cloud.shop('topup',{amount:100}),/login/);
 });
+test('another account on a shared device never inherits Cup trophies',async t=>{
+  const api=service(t,saved('Первый'));
+  const {cloud}=browser();
+  const wallet={balance:0,grants:[],count:0,pending:[]};
+  const first={...api.read(),wallet};
+  first.snapshot.cup[0]={wins:4,place:1,best:70};
+  first.snapshot.honors[0].victories=4;
+  await cloud.connect(first);
+  assert.equal(cloud.stats.journal.career.victories,4);
+  await cloud.leave();
+  await cloud.connect({...api.read(second),wallet,id:'D'.repeat(16)});
+  assert.equal(cloud.stats.records.rows[0].wins,0);
+  assert.equal(cloud.stats.journal.career.victories,0);
+  await cloud.leave();
+  await cloud.connect(first);
+  assert.equal(cloud.stats.records.rows[0].wins,4);
+});

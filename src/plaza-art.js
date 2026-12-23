@@ -1,3 +1,4 @@
+import { trophy, plazaPodiumX } from './winter-meet.js';
 import { Batch, canvasMap, flat, matte } from './geometry.js';
 import { BAYS, RINGS, SLALOM, GATE_Z, GATE_X, GATE_POSTS } from './plaza.js';
 import { drift } from './snowbank.js';
@@ -22,6 +23,10 @@ function atlas() {
       g.fillRect(0, y, 9, 124);
       g.fillRect(w - 9, y, 9, 124);
       for (const s of [-1, 1]) {
+        if (i === 0 || i === 5) {
+          trophy(g, w / 2 + s * 432, y + 61, 55);
+          continue;
+        }
         g.save();
         g.translate(w / 2 + s * 445, y);
         g.transform(1, 0, -0.32, 1, 0, 0);
@@ -301,6 +306,8 @@ export function meetingGround(t, art, maps) {
   const n = Math.ceil(t.length / 10);
   for (let i = 0; i < n; i++) {
     const a = t.at((t.length * i) / n, 0.34);
+    // Keep the 2–1–3 faces of the photo podium clear of the snow poles.
+    if (a.z > 135 && Math.abs(a.x - plazaPodiumX) < 5.6) continue;
     stake(a.x, a.z, 1.56, i % 5 ? 0xe24a16 : 0x278bb8);
     const p = t.at((t.length * i) / n, 1.95);
     if (p.z > 136 && Math.abs(p.x) < 82) continue;

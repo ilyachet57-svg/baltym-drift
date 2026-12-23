@@ -22,9 +22,9 @@ export function walletPanel(room, price) {
     title='Сохрани покупки';
     html=`<p>Для пополнения войди через Telegram или создай облачный профиль с личным кодом. Баланс и детали будут доступны на всех твоих устройствах.</p>
       <button class="spikeCTA" data-action="fit-login">Открыть профиль</button>
-      <small>1 Шип = 1 ₽ · Примерка бесплатна</small>`;
+      <small>Примерка бесплатна</small>`;
   } else if (page==='receipt' && receipt) {
-    title='Пополнение на '+receipt.amount+' ₽';
+    title='К оплате '+receipt.amount+' ₽';
     html=`<p>Отправь заявку <b>@aicreator014</b> и договорись об оплате. После проверки перевода разработчик зачислит ${receipt.amount} Шипов.</p>
       <div class="spikeReceipt">Заказ № <b>${receipt.id}</b></div>
       <a class="spikeCTA" href="${orderLink(receipt)}" target="_blank" rel="noopener noreferrer">Открыть Telegram ↗</a>
@@ -38,9 +38,9 @@ export function walletPanel(room, price) {
       <button data-action="fit-close">Отмена</button>`;
   } else {
     title='Пополнить Шипы';
-    html=`<p>${short>0?'До покупки «'+selected+'» не хватает '+short+' Шипов. ':'Выбери сумму пополнения. '}1 Шип = 1 ₽</p>
-      <div class="spikePacks">${[100,200,300].map(n=>`<button data-action="fit-order" data-value="${n}" class="${short===n?'exact':''}">${spikes(n)}<strong>${n} ₽</strong>${wallet?.pending.some(o=>o.amount===n)?'<small>Заявка</small>':''}</button>`).join('')}</div>
-      <small>Оплата через Telegram. Заявка сама по себе деньги не списывает.</small>
+    html=`<p>${short>0?'До покупки «'+selected+'» не хватает '+short+' Шипов. ':'Выбери сумму пополнения. '}</p>
+      <div class="spikePacks">${[100,200,300].map(n=>`<button data-action="fit-order" data-value="${n}" class="${Math.ceil(short/100)*100===n?'exact':''}">${spikes(n)}<strong>Шипов</strong>${wallet?.pending.some(o=>o.amount===n)?'<small>Заявка</small>':''}</button>`).join('')}</div>
+      <small>Сумму в рублях покажем перед отправкой заявки в Telegram. Деньги автоматически не спишутся.</small>
       <button data-action="fit-refresh">Проверить зачисление</button>`;
   }
   return `<section class="spikeSheet" role="dialog" aria-modal="true" aria-label="${title}">
