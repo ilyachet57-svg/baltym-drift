@@ -31,7 +31,7 @@ export function carGlints(u, slot, model, camera, paint = 0) {
   const face = ((front ? 1 : -1) * (along + z)) / Math.max(0.01, range);
   const energy = smooth(0.01, 0.57, face) * (1 - smooth(23, 47, range));
   lobes.set(0, 0, 0, 0);
-  if (!energy || camera.y <= 0) return;
+  if (!energy || camera.y <= 0 || (front ? !u.beam.value[slot].y : u.beam.value[slot].w < 0)) return;
   const t = camera.y / (camera.y + height);
   lobes.set(camera.x + t * dx, camera.z + t * dz, t * span, (front ? 1 : -1) * energy);
   const stretch = range / (camera.y + height);

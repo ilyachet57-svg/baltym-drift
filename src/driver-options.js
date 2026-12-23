@@ -218,7 +218,7 @@ function presetID(p) {
 
 function tuning(p, parts) {
   const cfg = current(p),
-    spec = vehicleSpec(cfg),
+    spec = vehicleSpec({...cfg,tune:p.tuning[p.model]}),
     setup = p.tuning[p.model],
     favourite = p.savedSetups[p.model];
   const active = presetID(p);
@@ -262,7 +262,7 @@ function tuning(p, parts) {
   return panel(
     'ВАЗ-' + CARS[p.model].id,
     `
- <div class="carBuildLine"><span>${spec.hp} л.с.</span><span>${spec.lock}°</span><strong>${points(p.credits)}</strong></div>
+ <div class="carBuildLine"><span>${spec.hp} л.с.</span><span>${spec.lock}°</span><button class="configsBtn" data-action="config-list">Мои сетапы</button><strong>${points(p.credits)}</strong></div>
  <div class="tabs carPresets">${selectors}</div>
  <div class="adjustmentGrid ${parts ? 'detailGrid' : ''}">${rows}</div>
  <p class="tuneHint" role="status">${note}</p>
@@ -468,6 +468,10 @@ export class DriverOptions {
           if (item.key === 'finalDrive' && value !== 444) input.step = item.step;
           input.value = value;
           p.tuning[p.model][item.key] = value;
+          const updated=vehicleSpec({...current(p),tune:p.tuning[p.model]});
+          const specs=find('.carBuildLine').querySelectorAll('span');
+          specs[0].textContent=updated.hp+' л.с.';
+          specs[1].textContent=updated.lock+'°';
           input.previousElementSibling.textContent = tuneLabel(item, value);
           input.setAttribute('aria-valuetext', tuneLabel(item, value));
           const active = presetID(p);

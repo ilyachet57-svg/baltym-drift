@@ -40,6 +40,11 @@ export const CARS = [
     color: 5,
     number: 74,
   },
+  {
+    id: '2101', name:'Копейка', motor:'1.5', hp:105,
+    mass:965, front:0.54, inertia:1160, note:'Лёгкая постановка, быстрые перекладки',
+    color:4, number:1,
+  },
 ];
 export const PAINT = [
   ['Пламя', 0xf03217],
@@ -155,6 +160,7 @@ export const DEFAULT_CONFIG = {
 };
 export function cleanConfig(raw = {}) {
   const cfg = { ...DEFAULT_CONFIG };
+  if(Number.isInteger(raw?.detail)&&raw.detail>=0&&raw.detail<=2097151)cfg.detail=raw.detail;
   const index = (n, max) => (Number.isInteger(n) ? clamp(n, 0, max) : 0);
   cfg.model = index(raw?.model, CARS.length - 1);
   cfg.number = clamp(index(raw?.number ?? 66, 99), 1, 99);
@@ -168,21 +174,22 @@ export function cleanConfig(raw = {}) {
 export function vehicleSpec(config) {
   const cfg = cleanConfig(config),
     car = CARS[cfg.model],
-    shell = dimensions(cfg.model);
+    shell = dimensions(cfg.model),
+    tune = tuneValues(config?.tune);
   return {
     ...car,
     flywheel: cfg.flywheel,
     shifter: cfg.shifter,
     hydro: cfg.hydro,
-    tune: tuneValues(config?.tune),
+    tune,
     bodyOffset: shell.center - AXLES[0] - BASE * (1 - car.front),
     bodyLength: shell.length,
-    hp: car.hp + PARTS[2].levels[cfg.engine],
-    mu: 0.674 + 0.049 * cfg.tires,
-    lock: PARTS[1].levels[cfg.rack],
-    rackRate: 265 + 30 * cfg.rack,
-    stiffness: 1 + 0.18 * cfg.springs,
-    height: 0.487 - 0.032 * cfg.springs,
+    hp: Math.round((car.hp + PARTS[2].levels[cfg.engine])*(1+tune.boost/100)),
+    mu: (0.674 + 0.049 * cfg.tires)*(1-(tune.pressure-180)*0.00055),
+    lock: PARTS[1].levels[cfg.rack]+tune.lockTrim,
+    rackRate: 265 + 30 * cfg.rack + (tune.caster-40)*0.38,
+    stiffness: (1 + 0.18 * cfg.springs)*(1+tune.rate/100),
+    height: 0.487 - 0.032 * cfg.springs + tune.height*0.001,
     trim: cfg.springs,
   };
 }

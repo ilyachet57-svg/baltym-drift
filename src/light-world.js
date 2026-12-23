@@ -249,6 +249,23 @@ export class LightWorld {
     const course = (this.course = new Path2D());
     track.path.forEach(({ x, z }, i) => (i ? course.lineTo(x, z) : course.moveTo(x, z)));
     course.closePath();
+    // Cache the broken band of polished ice. It remains fixed to the course
+    // under the moving car, including after a camera switch or restart.
+    if (!track.arena) {
+      const clean = (this.polished = new Path2D());
+      let joined = false;
+      for (let i = 0; i < track.path.length; i++) {
+        const p = track.path[i], s = i * track.ds;
+        const cut = Math.sin(.035*s) + .43*Math.sin(.212*s) > -.31;
+        if (cut) {
+          const d = 1.57 * Math.sin(.061*s);
+          const x = p.x + Math.cos(p.yaw)*d, z = p.z + Math.sin(p.yaw)*d;
+          if (joined) clean.lineTo(x,z);
+          else clean.moveTo(x,z);
+        }
+        joined = cut;
+      }
+    }
   }
   setCar(cfg) {
     this.driver.cfg = cfg;
@@ -362,13 +379,20 @@ export class LightWorld {
       g.stroke(this.course);
       field(g, arena, ink, car.signal);
     } else {
-      g.strokeStyle = dark ? '#364f6b' : '#c3d6de';
+      g.strokeStyle = dark ? '#90afcb' : '#b5cbd8';
       g.lineWidth = this.track.width + 1.2;
+      g.stroke(this.course);
+      g.strokeStyle = dark ? '#14263e' : '#64829a';
+      g.lineWidth = this.track.width + .38;
       g.stroke(this.course);
       g.strokeStyle = ice;
       g.lineWidth = this.track.width;
       g.stroke(this.course);
       g.save();
+      g.lineWidth = this.track.width * .33;
+      g.strokeStyle = dark ? '#050e251f' : '#123d6b1c';
+      g.lineCap = 'round';
+      g.stroke(this.polished);
       if (this.judging)
         for (const [ink, shape] of this.judging) {
           g.fillStyle = ink;

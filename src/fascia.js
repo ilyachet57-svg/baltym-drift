@@ -16,6 +16,7 @@ import {
 import { piece } from './coach-doors.js';
 import { portion } from './livery.js';
 import { strap } from './recovery.js';
+import { firstNose, firstTail, firstRail } from './early-saloon.js';
 
 // Give the trim, lens, reflector and plate the same rake as the steel panel.
 function panel(x, y, z, dir = 1, slope = 0) {
@@ -128,12 +129,13 @@ function plate(b, front) {
   const y = front ? (classic ? 0.361 : 0.369) : wagon ? 0.626 : classic ? 0.609 : 0.611;
   // Replacement rails have two mounting pads 18.5 mm ahead of the
   // datum. Keep the whole registration in front of those pads.
-  const z = front ? d.nose - (b.cfg.kit ? 0.025 : 0.009) : wagon ? 2.207 : classic ? 2.297 : 2.303;
+  const z = front ? (b.custom?.noFront ? d.front - 0.013 : d.nose - (b.cfg.kit ? 0.025 : 0.009))
+    : wagon ? 2.207 : classic ? 2.297 : 2.303;
   const dir = front ? -1 : 1,
     tilt = !front && wagon ? 0.318 : 0,
     loc = panel(0, y, z, dir, tilt);
   trim.box(0, y, z - dir * 0.016, 0.548, 0.132, 0.031, black, [-Math.atan(tilt), 0, 0], low ? 0 : 0.005);
-  if (front && classic && !b.cfg.kit) trim.box(0, y, z + 0.045, 0.483, 0.088, 0.053, rubber);
+  if (front && (classic || b.custom?.noFront) && !b.cfg.kit) trim.box(0, y, z + 0.045, 0.483, 0.088, 0.053, rubber);
   stamp(decals, loc, 0.522, 0.112, portion(0, 768, 560, 122), 0.004);
   if (!low)
     for (const side of [-1, 1]) {
@@ -195,6 +197,7 @@ function nose(b) {
   inset(trim, grille, 0.073, 0.114, 0.006, black, 0.021);
   frame(metal, grille, 0.065, 0.097, 0.006, 0.005, 0.004, chrome, 2, 0.023);
   stamp(decals, grille, 0.056, 0.088, portion(482, 903, 78, 116), 0.028);
+  if (b.custom?.frontLamps) return;
   if (classic) {
     for (const s of [-1, 1]) {
       const surround = panel(0.532 * s, y, z, -1);
@@ -275,7 +278,7 @@ function tail(b) {
     const badge = panel(0.473, 0.764, d.rear + 0.022, 1, 0.246);
     inset(metal, badge, 0.254, 0.041, 0.005, satin, 0.006);
     stamp(decals, badge, 0.241, 0.033, portion(265, 904, 201, 41), 0.009);
-    if (classic && !b.coachbuilt) {
+    if (classic && !b.coachbuilt && !d.early) {
       casing(trim, rear, 1.453, 0.235, 0.03, -0.064, 0.005, low);
       inset(trim, rear, 1.441, 0.218, 0.021, 0x1d2227, 0.005);
       frame(metal, rear, 1.453, 0.235, 0.03, 0.011, 0.01, chrome, 4, 0.005);
@@ -286,7 +289,7 @@ function tail(b) {
       frame(recess, rear, 0.616, 0.169, 0.012, 0.007, -0.006, 0xd9dadc, 2, -0.013);
     }
   }
-  if (b.coachbuilt) return;
+  if (d.early || b.coachbuilt || b.custom?.rearLamps) return;
   for (const s of [-1, 1]) {
     const x = wagon ? 0.662 : classic ? 0.521 : 0.526;
     const lamp = (u, v, t) => rear(s * (x + u), v, t - (wagon ? 0.013 : 0));
@@ -348,7 +351,9 @@ function tail(b) {
 }
 
 export function lamps(b) {
-  if (b.coachbuilt) {
+  const e = b.custom || {};
+  if (b.size.early) firstNose(b);
+  else if (b.coachbuilt) {
     // The crest is part of the player's own texture sheet. The rally lamps
     // and tow eye also depend on the build, and stay separate from the die.
     const [, y, z] = b.size.lamp;
@@ -360,14 +365,14 @@ export function lamps(b) {
       portion(482, 903, 78, 116),
       0.041
     );
-    if (!b.cfg.tow && !b.cfg.kit && b.cfg.vinyl !== 2) {
+    if (!b.cfg.tow && !b.cfg.kit && !e.noFront && b.cfg.vinyl !== 2) {
       const tip = b.size.nose;
       b.trim.pipe([0.442, 0.29, -1.577], [0.442, 0.281, tip + 0.014], 0.012, red);
       b.metal.ring([0.442, 0.248, tip + 0.018], [0, 0, 1], 0.036, 0.008, 0xde321c, 14, 5);
     }
   } else nose(b);
   const snow = b.cfg.kit === 3;
-  if (snow || b.cfg.lights === 2) {
+  if ((snow || b.cfg.lights === 2) && !e.frontLamps && !e.noFront) {
     const bracket = piece(b,0,'Rally lights');
     for (const s of [-1,1]) {
       fog(bracket,(snow ? 0.099 : 0.269)*s,false);
@@ -375,9 +380,37 @@ export function lamps(b) {
     }
   }
   tail(piece(b, 6, 'Rear trim'));
+  if (b.size.early) firstTail(b);
+  else {
+    for (const front of [true,false]) {
+      if (!(front ? e.frontLamps : e.rearLamps)) continue;
+      const { trim, metal } = piece(b,0,front ? 12 : 21);
+      const [x,y,z] = front ? b.size.lamp : b.size.tailLamp;
+      const w = front ? 0.364 : b.wagon ? 0.151 : b.classic ? 0.323 : 0.364;
+      const h = front ? 0.162 : b.wagon ? 0.239 : 0.146;
+      for (const s of [-1,1]) {
+        const loc = panel(s*(front ? (b.classic ? 0.54 : 0.55) : (b.wagon ? x : .525)),front ? y : .615,z,
+          front ? -1 : 1,front ? .055 : b.wagon ? .318 : 0);
+        inset(trim,loc,w,h,.014,black,.012);
+        frame(trim,loc,w,h,.014,.011,-.006,charcoal,2,.017);
+        for(const k of [-1,1]) metal.pipe(loc(k*(w/2-.01),0,.012),loc(k*(w/2-.01),0,.019),.004,satin,6);
+      }
+    }
+  }
   for (const front of [true, false]) {
-    if (!b.coachbuilt && !b.cfg.kit) bumper(b, front);
+    const removed = front ? e.noFront : e.noRear;
+    if (removed) {
+      const { trim, metal } = piece(b,0,front ? 'Front apron' : 'Rear apron');
+      const z=front ? b.size.front : b.size.rear, dir=front ? -1 : 1;
+      for(const s of [-1,1]) {
+        trim.box(.416*s,.367,z-dir*.018,.082,.054,.072,rubber);
+        metal.pipe([.416*s,.367,z],[.416*s,.367,z+dir*.025],.013,satin,6);
+      }
+    } else if (!b.cfg.kit) {
+      if (b.size.early) firstRail(b,front);
+      else if (!b.coachbuilt) bumper(b, front);
+    }
     if (b.cfg.tow) strap(piece(b,0,front ? 30 : 31),front);
-    plate(piece(b, !front && b.wagon ? 6 : 0, front ? 'Front plate' : 'Rear plate'), front);
+    plate(piece(b, !front && b.wagon ? 6 : 0, front ? (removed ? 'Front apron' : 'Front plate') : 'Rear plate'), front);
   }
 }

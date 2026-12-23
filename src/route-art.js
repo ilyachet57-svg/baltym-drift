@@ -4,6 +4,7 @@ import { markCup } from './cup-marks.js';
 import { meetingGround } from './plaza-art.js';
 import * as T from 'three';
 import { castSun } from './sun-shadow.js';
+import { markOuter } from './clip-guide.js';
 import { sectorCull } from './visibility.js';
 import { floodlights } from './floodlights.js';
 import { movingCones } from './slalom.js';
@@ -254,6 +255,7 @@ export function course(t, maps, theme = t.theme) {
     }
   }
   // Flags and striped snow poles mark the clipping zone. Chevrons face entry.
+  markOuter(t, lit);
   for (const cp of t.clips) {
     const side = cp.side,
       s = cp.s;

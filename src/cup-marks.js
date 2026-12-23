@@ -1,5 +1,6 @@
 import { markSchool } from './school-marks.js';
 import { laneAt } from './cup-course.js';
+import { markOuter } from './clip-guide.js';
 
 const dark = 0x14344b,
   white = 0xf5ffff,
@@ -86,6 +87,16 @@ export function markCup(t, { lit, stake, cone }) {
     for (let key of digits[z.index + 1]) rect(...led[key], white, 0.047);
     if (kind === 'IC') {
       marker(z.centre, x, 1.7);
+      // Short high-contrast arrows bring the driver's eye from the
+      // middle of the road to the exact cone, not to the snow bank.
+      for (let i = 1; i <= 2; i++) {
+        const s = z.centre - 2.7 - 1.48 * i;
+        const aim = x - side * (0.65 + 0.39 * i);
+        for (const sign of [-1, 1]) {
+          band(s - .13, s + .52, aim + sign*.47, aim + side*.24, dark, .024, .67);
+          band(s, s + .34, aim + sign*.47, aim + side*.24, red, .032, .67);
+        }
+      }
       // Concentric corner diamonds with an open centre for the cone.
       for (let sign of [-1, 1])
         for (let dir of [-1, 1]) {
@@ -114,12 +125,15 @@ export function markCup(t, { lit, stake, cone }) {
       post(u, edgeA, ink, n ? 1.12 : 1.75);
     }
     post(end, x + 0.24 * side, ink, 1.75);
-    for (const s of [start, end]) band(s - 0.14, s + 0.14, x, inner - 0.28 * side, ink, 0.03);
+    for (const s of [start, end]) {
+      band(s - .28, s + .28, x, inner - .4 * side, dark, .03);
+      band(s - .14, s + .14, x, inner - .28 * side, ink, .04);
+    }
   }
 }
 
 export function paintCup(t, markers) {
-  if (!t.cup && !t.school) return null;
+  if (!t.cup && !t.school && !t.clips?.length) return null;
   const layers = new Map();
   const path = (ink) => {
     if (!layers.has(ink)) layers.set(ink, new Path2D());
@@ -130,7 +144,7 @@ export function paintCup(t, markers) {
     p.moveTo(x + r, z);
     p.arc(x, z, r, 0, Math.PI * 2);
   };
-  const draw = t.school ? markSchool : markCup;
+  const draw = t.school ? markSchool : t.cup ? markCup : (track, art) => markOuter(track, art.lit);
   draw(t, {
     stake: (x, z, h, ink) => dot(x, z, 0.25, ink),
     cone: (x, z, scale) => (markers ? markers.push({ x, z, scale }) : dot(x, z, scale * 0.33, red)),

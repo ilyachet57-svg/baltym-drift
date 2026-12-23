@@ -1,6 +1,6 @@
 import { qualCode, qualLink, cleanAddress, pastedQual, whenVisible } from './invites.js';
 import { qualifyingMark } from './cup-series.js';
-import { sheet, finished } from './qualifying.js';
+import { sheet, finished, podium } from './qualifying.js';
 import { QualRoom } from './qual-room.js';
 import * as display from './qual-ui.js';
 
@@ -95,7 +95,7 @@ export class QualDesk {
         }
         this.issue = reasonText(reason);
         this.dialog = '';
-        if (finishedRoom(room)) this.issue = 'Квала завершена. Комната закрыта.';
+        if (finishedRoom(room)) this.issue = 'Серия завершена. Комната закрыта.';
         if (this.driving) this.toast(this.issue + ' Можно закончить проезд.');
         else if (this.last) this.update();
         else this.setup(code, this.issue);
@@ -116,16 +116,28 @@ export class QualDesk {
       this.desk.zone = 0;
       this.open('qual', display.lobby(r, this.fallback));
       if (this.fallback) this.fillLink(r);
-    } else if (this.last) this.open('qual', display.board(r, this.last, this.view, this.issue));
+    } else if (this.last) {
+      const t=r.grid;
+      const top = podium(t);
+      if (top && t.seeds.includes(r.slot) && this.awarded !== t.drawId) {
+        this.awarded = t.drawId;
+        const place = top[0] === r.slot ? 1 : top[1] === r.slot ? 2 : 3;
+        window.dispatchEvent(new CustomEvent('baltym:bracket',{
+          detail:{id:t.drawId, place, players:t.seeds.length, won:place===1},
+        }));
+      }
+      this.open('qual', display.board(r, this.last, this.view, this.issue));
+    }
   }
   result(run) {
     if (this.last?.run === run) return this.update();
     if (!this.room || !this.driving) return;
     const self = run.result().self;
-    this.last = { run, self, pb: this.desk.records.save(run.track.id, qualifyingMark(self)) };
+    const qualification = run.cup.attempt <= 2;
+    this.last = { run, self, pb: qualification && this.desk.records.save(run.track.id, qualifyingMark(self)) };
     const report = sheet(self);
     this.room.finish(run.cup, report);
-    if (this.round && this.passes.length === run.cup.attempt - 1) {
+    if (qualification && this.round && this.passes.length === run.cup.attempt - 1) {
       this.passes.push(report);
       this.last.earned = this.desk.stats.cupResult(this.round, this.passes);
     }
@@ -184,6 +196,7 @@ export class QualDesk {
     if (action === 'qual-copy' || action === 'qual-share') return this.share(action === 'qual-share');
     if (action === 'qual-ready') return room.toggle();
     if (action === 'qual-go') return room.go();
+    if (action === 'qual-draw') return room.tournament();
     if (action === 'qual-again' || action === 'qual-rematch') {
       this.dialog = '';
       return room.again(action === 'qual-again' ? room.grid.id : n);

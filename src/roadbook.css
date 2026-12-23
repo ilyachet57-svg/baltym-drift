@@ -1,0 +1,30 @@
+.roadbook,.driverRank,.questRow,.badges35 section,.firstRoad{display:grid;gap:8px;align-content:start}
+.window.roadWindow{width:min(94vw,630px)}
+.roadbook{font-size:14px;min-width:0;padding:2px}
+.roadbook h3{margin:8px 0 2px;font-size:17px}
+.roadbook p,.firstRoad p{margin:0;color:#b9d6ec;font-size:13px;line-height:1.42}
+.driverRank,.questRow,.badges35 section,.firstRoad{border:1px solid #33536c;border-radius:14px;background:#142b40;padding:12px}
+.driverRank{background:linear-gradient(112deg,#244869,#0d2136 72%);gap:7px}
+.driverRank strong{font:italic 24px/1.12 'Russo One',sans-serif}
+.roadbook small,.firstRoad small{font-size:12px;color:#b4d7f0}
+.roadbook progress{appearance:none;display:block;width:100%;height:7px;border-radius:5px;border:none;overflow:hidden;background:#061524;accent-color:#83efff}
+.roadbook progress::-webkit-progress-bar{background:#061524}
+.roadbook progress::-webkit-progress-value{background:linear-gradient(90deg,#35bbdf,#8cfaff)}
+.bookActions,.bookStats,.badges35{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.bookStats{grid-template-columns:repeat(4,1fr)}
+.bookStats span{display:grid;gap:5px;color:#abcee5;font-size:11px}
+.bookStats strong{font-size:16px;color:#fff}
+.badges35{grid-template-columns:repeat(2,minmax(0,1fr))}
+.roadbook .earned{border-color:#e8843d;color:#ffbe72}
+.roadbook button,.firstRoad button,.dayTop .careerGo{font-weight:700;color:#e8faff;background:#254765;border-radius:9px;font-size:13px;padding:8px;min-height:42px}
+.roadbook button:first-child,.firstRoad div button:first-child{color:#082433;background:#80e7f8}
+.questRow{grid-template-columns:1fr auto;gap:6px}
+.questRow progress,.questRow small{grid-column:span 2}
+.questRow em{color:#81eaf7;font-style:normal}
+.champRow{display:flex;justify-content:space-between;border-bottom:1px solid #456076;padding:10px 0}
+.firstRoad{position:fixed;z-index:4;width:min(315px,41vw);right:max(4vw,env(safe-area-inset-right));top:50%;transform:translateY(-50%);background:linear-gradient(130deg,#173550f7,#0b172afc);box-shadow:0 10px 42px #04142266;pointer-events:auto}
+.firstRoad div{display:flex;gap:6px}
+.firstRoad strong{font:italic 19px/1.2 'Russo One',sans-serif}
+.firstRoad .dismissRoad{position:absolute;right:5px;top:3px;color:#cce9f7;background:transparent;width:40px;font-size:23px}
+@media(max-width:540px){.bookActions,.bookStats{grid-template-columns:repeat(2,1fr)}.firstRoad{width:min(88vw,330px);top:31%;right:50%;transform:translate(50%,-50%)}}
+@media(max-height:360px){.firstRoad{max-height:68vh;overflow:auto;gap:4px;padding:10px}}

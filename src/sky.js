@@ -172,19 +172,10 @@ export function lighting(scene, maps) {
         float ang=atan(dot(d,vec3(-center.z,0.,center.x)),dot(d,center));
         float el=asin(clamp(d.y,-1.,1.));
         vec3 tex=texture2D(panorama,vec2(.604-ang*.15915494,.552+max(el,0.)*.281)).rgb;
-        vec3 base=tex*tint*1.21;
-        vec3 sky=mix(base, vec3(.20,.40,.71)*tint, smoothstep(.06,.59,d.y)*.47);
+        vec3 sky;
         float dl=distance(d,uSun);
-        float strip=exp(-abs(el)*6.);
-        sky+=vec3(.98,.32,.09)*strip*warm*(.04+.32*exp(-dl*2.));
-        sky=mix(sky,fogTint,.76*(1.-smoothstep(-.05,.082,d.y)));
-        float aa=max(.001,fwidth(dl)*.67);
-        float size=mix(.017,.024,night);
-        float disk=1.-smoothstep(size-aa,size+aa,dl);
-        vec3 shine=vec3(1.,.53,.19);
-        sky+=mix(shine,vec3(.6,.75,1.),night)*((exp(-dl*8.)*.74+exp(-dl*29.)*.8)*warm + .17*exp(-dl*11.));
-        sky+=disk*vec3(2.,1.27,.86);
-        sky+=vec3(1.,.61,.26)*exp(-length(vec2(ang*1.7,(d.y-uSun.y)*25.))*1.6)*warm*.13;
+        // Uniform branches. Dusk and night used to discard the entire
+        // daytime sun calculation for every visible and reflected pixel.
         if(twilight>.5) {
           float band=1.-smoothstep(.012,.59,d.y);
           vec3 blue=mix(vec3(.029,.082,.163),vec3(.158,.247,.338),band);
@@ -192,8 +183,9 @@ export function lighting(scene, maps) {
           sky=blue*(.65+.69*cloud)+tex*vec3(.054,.058,.062);
           sky+=vec3(.29,.127,.052)*exp(-abs(d.y-.055)*12.)*exp(-dl*1.75);
           sky=mix(sky,fogTint,.68*(1.-smoothstep(.0,.095,d.y)));
-        }
-        if(night>.5) {
+        }else if(night>.5) {
+          float aa=max(.001,fwidth(dl)*.67);
+          float disk=1.-smoothstep(.024-aa,.024+aa,dl);
           float lift=1.-smoothstep(.03,.62,d.y);
           vec3 dark=mix(vec3(.002,.005,.019),vec3(.021,.05,.117),lift);
           dark+=tex*vec3(.018,.025,.042)*(.55+.45*lift);
@@ -207,6 +199,17 @@ export function lighting(scene, maps) {
           sky+=vec3(.33,.56,1.)*(.084*exp(-dl*4.)+.24*exp(-dl*22.)+.35*exp(-dl*58.));
           float detail=.83+.10*sin(d.z*411.+sin(d.x*233.))*cos(d.y*265.);
           sky=mix(sky,vec3(.86,.93,1.)*detail+.135,disk);
+        }else {
+          vec3 base=tex*tint*1.21;
+          sky=mix(base, vec3(.20,.40,.71)*tint, smoothstep(.06,.59,d.y)*.47);
+          float strip=exp(-abs(el)*6.);
+          sky+=vec3(.98,.32,.09)*strip*warm*(.04+.32*exp(-dl*2.));
+          sky=mix(sky,fogTint,.76*(1.-smoothstep(-.05,.082,d.y)));
+          float aa=max(.001,fwidth(dl)*.67);
+          float disk=1.-smoothstep(.017-aa,.017+aa,dl);
+          sky+=vec3(1.,.53,.19)*((exp(-dl*8.)*.74+exp(-dl*29.)*.8)*warm + .17*exp(-dl*11.));
+          sky+=disk*vec3(2.,1.27,.86);
+          sky+=vec3(1.,.61,.26)*exp(-length(vec2(ang*1.7,(d.y-uSun.y)*25.))*1.6)*warm*.13;
         }
         gl_FragColor=vec4(sky,1.);
         #include <colorspace_fragment>

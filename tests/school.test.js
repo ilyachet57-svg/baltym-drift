@@ -31,7 +31,7 @@ function drive(i, assist = 2, model = 0, constant = null) {
 }
 for (const [i, lesson] of LESSONS.entries()) {
   test('School with digital input on every stock car and steering mode / ' + lesson.name, () => {
-    for (let model = 0; model < 3; model++)
+    for (let model = 0; model < newProfile().garage.length; model++)
       for (const assist of [0, 1, 2]) {
         const r = drive(i, assist, model);
         assert.equal(r.success, true, [model, assist, r.reason].join(' '));

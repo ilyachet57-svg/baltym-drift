@@ -14,6 +14,10 @@ export const adjustments = {
   diff: {base:100, price:2700},
   rearGrip: {base:0, price:1300},
   brakes: {base:60, price:1100},
+  camber:{base:-15,price:1400},caster:{base:40,price:1800},toe:{base:0,price:900},
+  pressure:{base:180,price:500},height:{base:0,price:1200},rate:{base:0,price:1600},
+  gear2:{base:210,price:1900},gear3:{base:136,price:1900},gear4:{base:100,price:1900},
+  boost:{base:0,price:3500},lockTrim:{base:0,price:1800},
 };
 const book = new Map();
 for (const [k,band] of Object.entries(levels))

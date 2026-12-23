@@ -211,8 +211,26 @@ function skidPlate({ metal, trim, size: d, low }) {
 }
 
 export function aero(b) {
+  const custom = b.custom || {};
+  if (custom.lip && !custom.noFront) {
+    const part = piece(b,0,30);
+    const {row,foot,snow} = bumperFit(b,true);
+    const floor = !b.cfg.kit || snow ? .189 : foot-.002;
+    const rise = !b.cfg.kit || snow ? .326 : foot+.028;
+    // A continuous return below the apron, with either a shallow splitter
+    // or two raised end fences. Follow the kit's corner and sill spacing.
+    const length = custom.lip === 1 ? .052 : .084;
+    skin(part.trim, [row(rise,-.011),row(floor+.024,.012),row(floor+.016,length),
+      row(floor,length),row(floor,-.042)],shade(.018));
+    if (custom.lip === 2) for(const side of [-1,1]) {
+      const x = side*.73, z = b.size.nose;
+      part.paint.quad([x,floor,z-.075],[x,floor+.015,z-.075],[x,floor+.106,z+.073],[x,floor+.009,z+.073],white);
+      part.metal.pipe([x,floor+.015,z-.075],[x,floor+.106,z+.073],.005,satin,5);
+    }
+  }
   if (!b.cfg.kit) return;
   for (const front of [true,false]) {
+    if (front ? custom.noFront : custom.noRear) continue;
     const part = piece(b,0,front ? 30 : 31);
     const jig = bumperFit(b,front);
     beam(part,jig);

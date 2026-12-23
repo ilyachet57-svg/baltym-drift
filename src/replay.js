@@ -1,5 +1,5 @@
 import { Tape } from './motion.js';
-import { PLACES } from './tracks.js';
+import { PLAYBACK_PLACES } from './pair-routes.js';
 import { schoolTrack } from './school-track.js';
 import { CUP_TRACKS } from './cup-course.js';
 import { icon, iconButton as btn } from './icons.js';
@@ -24,7 +24,7 @@ export class Replays {
     this.ready = recorder.store
       .loadReplay()
       .then((data) => {
-        if (!this.changed) this.latest = Tape.restore(data, PLACES);
+        if (!this.changed) this.latest = Tape.restore(data, PLAYBACK_PLACES);
       })
       .catch(() => {});
     this.bindCanvas(recorder.source);
@@ -131,7 +131,7 @@ export class Replays {
         ? schoolTrack(t.exercise)
         : t.mode === 'cup' && CUP_TRACKS[t.track]
           ? CUP_TRACKS[t.track]
-          : PLACES[t.track];
+          : PLAYBACK_PLACES[t.track];
     this.mode = t.mode;
     this.exercise = t.exercise;
     this.car = t.drivers[0].car;

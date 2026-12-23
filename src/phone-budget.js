@@ -17,6 +17,7 @@ export class PhoneBudget {
   }
   reset() {
     this.bestRate = this.bestLevel = this.cooldown = 0;
+    this.onTime = this.flatRate = 0;
     this.resetWindow();
   }
   resetWindow() {
@@ -55,6 +56,14 @@ export class PhoneBudget {
     this.good = rate >= target * 0.994 && !uneven ? this.good + this.seconds : 0;
     this.seconds = this.frames = this.misses = this.late = this.beyond = 0;
     const was = this.level;
+    // When the compositor presents at a fixed lower rate, two cheaper
+    // trials can prove that fewer pixels don't help. Avoid reallocating
+    // three framebuffers every 20 seconds until throughput actually changes.
+    if (this.flatRate) {
+      if (Math.abs(rate / this.flatRate - 1) < 0.08 && !this.stalls) return false;
+      this.flatRate = 0;
+      if (rate < this.bestRate * .83 || this.stalls) this.cooldown = this.bestRate = 0;
+    }
     if (this.liveMirror && (heavy || slow)) {
       // Back off the extra pass before reducing the main view. The mirror
       // still updates on alternate frames, using motion correction in between.
@@ -85,6 +94,7 @@ export class PhoneBudget {
       } else if (was - this.bestLevel >= 2 && this.bestRate >= 25 && this.stalls < 4) {
         this.level = this.bestLevel;
         this.cooldown = 20;
+        if (Math.abs(rate / this.bestRate - 1) < 0.03) this.flatRate = rate;
         this.resetWindow();
         return true;
       }

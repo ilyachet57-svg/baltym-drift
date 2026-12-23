@@ -4,6 +4,7 @@ import { PLAZA_SIZE, areaName } from './plaza.js';
 import { heatName, callout, turnName } from './cup-guide.js';
 import { MiniMap } from './map.js';
 import { bodyGap } from './tandem.js';
+import { clipCall } from './clip-guide.js';
 import { formatTime, number, clamp, damp } from './math.js';
 
 const decimal = (n) => n.toFixed(1).replace('.', ',');
@@ -25,7 +26,13 @@ const gasCues = {
   caught: ['Угол удержан!', 'Средний газ'],
 };
 const setText = (el, str) => {
-  if (el.textContent !== String(str)) el.textContent = str;
+  const value = String(str);
+  const node = el.firstChild;
+  // Keep the text node of a rapidly changing instrument. Replacing it
+  // for every tick leaves hundreds of detached nodes between collections.
+  if (node?.nodeType === 3 && !node.nextSibling && value) {
+    if (node.data !== value) node.data = value;
+  } else if (el.textContent !== value) el.textContent = value;
 };
 export class Hud {
   constructor(root, onView) {
@@ -38,6 +45,7 @@ export class Hud {
       meet = t.arena && online;
     this.root.classList.toggle('isCup', !!run.cup);
     this.lastCup = -1;
+    this.clipInk = '';
     this.previousInput = null;
     this.root.classList.toggle('isMeet', !!t.arena);
     this.root.classList.toggle('venueLive', !!meet);
@@ -233,7 +241,13 @@ export class Hud {
         el.lapFill.style.transform = 'scaleX(' + run.fraction + ')';
       }
     } else if (!run.school) {
-      setText(el.gate, wrong ? '↶ Назад' : 'Круг ' + (run.completed + 1) + '/' + (run.lapLimit || '∞'));
+      const clip = !wrong && clipCall(run);
+      setText(el.gate, wrong ? '↶ Назад' : clip ? clip.label : 'Круг ' + (run.completed + 1) + '/' + (run.lapLimit || '∞'));
+      const ink = clip?.ink || '';
+      if (this.clipInk !== ink) {
+        el.gate.style.color = ink;
+        this.clipInk = ink;
+      }
       el.gate.classList.toggle('wrong', wrong);
       setText(el.progress, pct + '%');
       el.lapFill.style.transform = 'scaleX(' + run.fraction + ')';

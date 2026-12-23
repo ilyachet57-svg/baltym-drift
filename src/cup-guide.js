@@ -13,7 +13,7 @@ export function instruction(zone) {
 export function heatName(cup) {
   if (cup.type === 'demo') return 'Показ';
   if (cup.type === 'train') return 'Пристрелка';
-  if (cup.type === 'live') return 'Онлайн · Q' + cup.attempt;
+  if (cup.type === 'live') return 'Онлайн · ' + (cup.roundName || 'Q' + cup.attempt);
   if (cup.type === 'qual') return 'Квала ' + cup.attempt + '/2';
   return (cup.lead ? 'Лидер' : 'Погоня') + ' ' + cup.heat + '/2';
 }

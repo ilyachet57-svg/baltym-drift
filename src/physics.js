@@ -43,7 +43,8 @@ export class Car {
     this.spec = vehicleSpec(config);
     this.a = WB * (1 - this.spec.front);
     this.b = WB - this.a;
-    this.ratios = ratios.map((v) => v * (this.spec.tune.finalDrive / 100));
+    const box=this.spec.tune;
+    this.ratios = ratios.map((v,i) => (i>0&&i<4?box['gear'+(i+1)]/100:v) * (box.finalDrive / 100));
     // Both shift modes operate the same linkage. Shortening its throw
     // reduces the torque interruption, not the driver's clutch travel.
     this.shiftScale = this.spec.shifter ? 0.7 : 1;
@@ -95,6 +96,8 @@ export class Car {
       freeGas: 0,
       driveLoad: 0,
       lift: 0,
+      shiftGuard: 0,
+      bodySlip: 0,
       couplingTime: 0,
       throttle: 0,
       brake: 0,
@@ -245,7 +248,16 @@ export class Car {
     // Once a braked rear wheel stops rolling, the studs slide on the ice.
     // Recover grip as the tread speeds back up. The front axle always keeps
     // its own contact forces and still responds to steering and foot brake.
-    const underSpeed = (abs(u) - abs(this.wheel)) / Math.max(2, abs(u));
+    // On a backwards entry the contact patch keeps sliding across the ice
+    // even when forward speed crosses zero. A held lever must not restore
+    // rear grip abruptly at the apex. Lateral speed only counts for a
+    // nearly stopped, braked axle and does not apply the foot brake.
+    // Full assistance also replays the pre-recorded Cup inputs. Retain its
+    // calibrated response so a published demonstration keeps its line.
+    const guided = assist === 2 && (this.assistPercent ?? 100) === 100;
+    const crossing = guided ? 0 : hand * smooth(0.65, 0.1, abs(this.wheel)) * smooth(5, 1, abs(u));
+    const ground = Math.max(abs(u), abs(rv) * crossing);
+    const underSpeed = (ground - abs(this.wheel)) / Math.max(2, ground);
     const lockSlip = this.handRecovery ? smooth(0.09, 0.91, underSpeed) * smooth(2, 6, speed) : 0;
     this.lockedSlip = damp(this.lockedSlip, lockSlip, lockSlip > this.lockedSlip ? 28 : 10, dt);
     const slidingMu = mu * (1 - 0.51 * this.lockedSlip * (1 - 0.6 * off));
@@ -271,16 +283,33 @@ export class Car {
     const driveSpeed = abs(this.wheel),
       shift = (this.shift = Math.max(0, this.shift - dt));
     const rpmAt = (gear) => shaftRpm(driveSpeed, ratios[gear - 1]);
+    this.shiftGuard = Math.max(0, this.shiftGuard - dt);
     if (!manual && !rev && !shift && !this.handRecovery && this.clutch < 0.1) {
       // A spinning driven wheel alone is not a request for the next gear.
       const ratio = assist === 0 && this.gear === 2 ? this.upshiftSlip : 1.55;
+      // The AI meters its own throttle with an existing shift schedule.
+      // Both shift maps use the same physical ratios, torque and limits.
+      const sliding = guided ? 0 : smooth(6, 18, abs(beta) / DEG) * smooth(5, 10, speed);
+      const loaded = smooth(0.38, 0.9, t) * sliding;
       const limit = assist === 0 && abs(beta) > 0.18 ? 1.2 : ratio;
-      if (this.gear < 5 && rpmAt(this.gear) > 6940 && driveSpeed < Math.max(14, speed * limit)) {
+      const inGear = rpmAt(this.gear);
+      // Avoid dropping out of third on a loaded corner entry. Distinguish
+      // true road speed from a burst of wheelspin. At the limiter a fast
+      // enough car can still pull the next gear, even under lateral load.
+      const ceiling = this.gear >= 3 ? mix(limit, 1.07, loaded) : limit;
+      // If the engine bogs on exit from third, request second under power.
+      // Give a fresh shift time to couple and never kick down on a blip.
+      const low = this.gear === 3 ? 2760 + 780 * loaded : 2760;
+      if (this.gear < 5 && inGear > 6940 && driveSpeed < Math.max(14, speed * ceiling)
+          && (guided || (!this.shiftGuard && u > 0 && (!sliding || !this.lift)))) {
         this.gear++;
         this.shift = 0.13 * this.shiftScale;
-      } else if (this.gear > 1 && rpmAt(this.gear) < 2760 && rpmAt(this.gear - 1) < 6520) {
+        this.shiftGuard = guided ? 0 : 0.42;
+      } else if (this.gear > 1 && inGear < low && rpmAt(this.gear - 1) < 6520 &&
+          (guided || inGear < 1850 || (!this.shiftGuard && (!sliding || this.lift < 0.25)))) {
         this.gear--;
         this.shift = 0.09 * this.shiftScale;
+        this.shiftGuard = guided ? 0 : 0.42;
       }
     }
     const gearIndex = Math.max(1, this.gear);
@@ -334,7 +363,8 @@ export class Car {
     // Reflect the flywheel through the selected ratio while there is excess
     // wheel speed. No throttle, target attitude or force on the body is added.
     const overrun =
-      this.lift * smooth(0.45, 2.3, driveSpeed - abs(u)) * coupled * 0.53 * clamp(1 - pedal / 0.4);
+      this.lift * smooth(0.45, 2.3, driveSpeed - abs(u)) * coupled *
+      (guided ? 0.53 : 0.82) * (guided ? clamp(1 - pedal / 0.4) : smooth(0.4, 0.16, pedal));
     const inertiaEq = 44 + overrun * Math.min(125, this.engineInertia * (ratios[gearIndex - 1] / wheelRadius) ** 2);
     this.wheel += (dt * (drive - wheelForce)) / inertiaEq;
     const linePressure = hand * (1400 + 5300 * hand);
@@ -376,13 +406,14 @@ export class Car {
     for (let side = -1; side < 2; side += 2) {
       const arm = side * TRACK * 0.5,
         fu = u - r * arm;
-      const a = side < 0 ? this.steerL : this.steerR;
+      const a = (side < 0 ? this.steerL : this.steerR) - side*tune.toe*0.1*DEG;
       const s = Math.sin(a),
         q = Math.cos(a);
       const long = fu * q + fv * s,
         lat = fv * q - fu * s;
       const normal = frontN * (0.5 - side * cross),
-        f = normal * mu * (1 + 0.01 * c.trim) * (1 + 0.055 * side * cross * 2);
+        f = normal * mu * (1 + 0.01 * c.trim) * (1 + 0.055 * side * cross * 2)
+          * (1+(-15-tune.camber)*0.001*(smooth(0.03,0.12,abs(cross))*1.65-0.8));
       const relaxation =
         side < 0
           ? (this.slipFL += settleF * (lat - this.slipFL))
@@ -414,6 +445,10 @@ export class Car {
     this.u = u;
     this.v = v;
     this.beta = beta;
+    // Keep the folded tyre angle used by v1 packets and scoring. This
+    // separate signed angle measures entries past 90° without a protocol
+    // change or artificial extra drift points while reversing.
+    this.bodySlip = speed > 1 ? Math.atan2(-v, u) : 0;
     this.speed = speed;
     this.frontSpin = wrap(
       this.frontSpin - (dt * (u * Math.cos(this.steer) + fv * Math.sin(this.steer))) / wheelRadius

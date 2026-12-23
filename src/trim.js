@@ -4,11 +4,12 @@ import { lampTint } from './instruments.js';
 // The dashboard and wheel share one material and a short depth pass.
 // passing floodlights wash across a grainy dashboard, the gauge cluster casts
 // a softer coloured light onto the steering rim and hands.
-export function interiorFinish(maps) {
+export function interiorFinish(maps, accent) {
   const u = {
     ...maps.cabinLight.uniforms,
     interiorGrain: { value: maps.normal },
     glowColor: { value: new T.Color() },
+    rgbGlow: { value: new T.Color(accent || 0) },
     cold: { value: new T.Color() },
     carFrame: { value: new T.Vector4() },
     outside: { value: new T.Vector3() },
@@ -43,7 +44,7 @@ export function interiorFinish(maps) {
         varying vec3 lampCoord,part,vTint,localPoint,localNormal,look;
         uniform highp sampler2DShadow trimShade;
         uniform vec2 softness;
-        uniform vec3 glowColor,cold,outside,poleLight;
+        uniform vec3 glowColor,cold,outside,poleLight,rgbGlow;
         uniform float dusk,timber;
         uniform sampler2D interiorGrain;
         float litSurface(){
@@ -102,6 +103,9 @@ export function interiorFinish(maps) {
           color+=glowColor*(sq(panel)+sq(radio)*.61)*(.005+.043*sky+.014*grazing)*(.55+textile);
           float textureGain=(.52*grain.x+.44*grain.y)*(1.-.78*polished);
           color*=footwell*(1.+textureGain);
+          float line=max(.0,1.-abs(p.y-.804)*7.);
+          float led=max(.0,1.-min(abs(p.z+.207),abs(abs(p.x)-.671))*5.);
+          color+=rgbGlow*(sq(line*led)*.21+sq(1.-footwell)*.15)*(.42+.58*dusk);
           gl_FragColor=vec4(color,1.);
           #include <colorspace_fragment>
         }`,

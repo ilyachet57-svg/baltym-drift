@@ -63,6 +63,19 @@ export const ADJUSTMENTS = [
     unit: '%',
     note: 'Сдвинь назад для доворачивания на тормозе, вперёд для устойчивости.',
   },
+  ...[
+    ['camber','Развал',-45,0,5,-15,'°','Передние колёса. Больший минус помогает внешней шине в повороте, на прямой пятно контакта сокращается.'],
+    ['caster','Кастер',25,85,5,40,'°','Больше угол — быстрее руль возвращается вслед за передними колёсами.'],
+    ['toe','Схождение',-6,6,1,0,'°','Отрицательное значение разводит передние колёса, меняя начальный отклик.'],
+    ['pressure','Давление',130,240,5,180,' бар','Больше давление — меньше пятно контакта и быстрее срыв на льду.'],
+    ['height','Клиренс',-15,30,5,0,' мм','Выше центр тяжести — заметнее разгрузка осей на торможении.'],
+    ['rate','Жёсткость',-15,25,5,0,'%','Больше жёсткость — кузов быстрее успокаивается после перекладки.'],
+    ['gear2','Вторая',185,230,5,210,'','Короткая вторая даёт больше тяги в медленной шпильке.'],
+    ['gear3','Третья',120,155,1,136,'','Подбери третью так, чтобы мотор оставался в тяге при переходе со второй.'],
+    ['gear4','Четвёртая',88,116,2,100,'','Меньше число — длиннее четвёртая и ниже обороты.'],
+    ['boost','Мощность',-15,10,5,0,'%','Ограничь тягу для тренировки или добавь мощность для длинной дуги.'],
+    ['lockTrim','Выворот',-10,3,1,0,'°','Меняет механический предел поворота передних колёс относительно установленной рейки.'],
+  ].map(([key,label,low,high,step,base,unit,note])=>({key,label,low,high,step,base,unit,note})),
 ];
 export function tuneValues(source) {
   const values = {};
@@ -79,6 +92,8 @@ export function tuneValues(source) {
   return values;
 }
 export function tuneLabel(item, value) {
+  if(['gear2','gear3','gear4','pressure'].includes(item.key))return (value/100).toFixed(2).replace('.',',')+item.unit;
+  if(['camber','caster','toe'].includes(item.key))return (value/10).toFixed(1).replace('.',',')+item.unit;
   if (item.key === 'finalDrive') return (value / 100).toFixed(2).replace('.', ',');
   return (value > 0 && item.low < 0 ? '+' : '') + value + item.unit;
 }
@@ -130,11 +145,11 @@ const drivingPresets = [
     ],
   },
 ];
-const carBuilds = [0, 1, 2].map((model) => [
+const carBuilds = [0, 1, 2, 3].map((model) => [
   { name: 'Завод', ...mechanicalSetup() },
   ...drivingPresets.map(({ name, parts, brakes, byCar }) => ({
     name,
-    ...mechanicalSetup(parts, { ...byCar[model], brakes }),
+    ...mechanicalSetup(parts, { ...(byCar[model]??byCar[0]), brakes }),
   })),
 ]);
 export const BUILDS = carBuilds[0];

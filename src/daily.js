@@ -41,7 +41,7 @@ export function dailyScreen(data,linked,notice='') {
   const claimed=tasks.filter(t=>t.claimed).length;
   const label=linked?`На счёте ${spikes(wallet.balance)}`:'Гостевой режим';
   return panel('Задания дня',`
-    <div class="dayTop"><span>${label}</span><button data-action="wall">${icon('trophy')} Стена почёта</button></div>
+    <div class="dayTop"><span>${label}</span><button class="careerGo" data-action="career">Карьера</button><button data-action="wall">${icon('trophy')} Стена почёта</button></div>
     ${notice?`<div class="dayNotice" role="status">${notice}</div>`:''}
     <div class="dayGrid">
       <section class="dayMissions">

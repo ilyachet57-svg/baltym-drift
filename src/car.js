@@ -15,6 +15,7 @@ import { lamps } from './fascia.js';
 import { fitPanels } from './coachwork.js';
 import { AXLES, dimensions, sprungPose } from './dimensions.js';
 import { wheelTrack } from './fitment.js';
+import { details } from './build-detail.js';
 import { decalAtlas } from './livery.js';
 import { receiveLamps, shafts } from './lights.js';
 import { WB } from './physics.js';
@@ -144,9 +145,15 @@ export function createVehicle(scene, config, maps, low = false, crowd = false, w
   const group = new T.Group(),
     chassis = new T.Group(),
     body = new T.Group();
-  const cfg = cleanConfig(config),
-    spec = vehicleSpec(cfg),
+  const saved = cleanConfig(config),
+    custom = details(saved),
+    cfg = { ...saved },
+    spec = vehicleSpec(saved),
     color = PAINT[cfg.paint][1];
+  // Only the drawing uses these visual substitutions. Never overwrite the
+  // driver's purchased parts, tyre physics, cloud save or network identity.
+  if (custom.arches) cfg.shell = custom.arches === 1 ? 2 : 3;
+  if (custom.rims) cfg.wheels = custom.rims + 6;
   const env = maps.env;
   const size = dimensions(cfg.model);
   const panels = maps.coachwork?.[cfg.model];
@@ -165,10 +172,11 @@ export function createVehicle(scene, config, maps, low = false, crowd = false, w
     driver: new Batch(matte()),
     metal: new Batch(reflections(env, 0xffffff, 0.69, 117, { specular: 0x98a4ac })),
     size,
+    custom,
     glass: new Batch(
-      reflections(env, 0x0e1d32, 0.15, 121, {
+      reflections(env, [0x0e1d32,0x101925,0x070b12][custom.tint], 0.15, 121, {
         transparent: true,
-        opacity: 0.649,
+        opacity: [0.649,0.79,0.93][custom.tint],
         depthWrite: true,
         specular: 0x3c4752,
       })
@@ -186,7 +194,7 @@ export function createVehicle(scene, config, maps, low = false, crowd = false, w
     emissive: new Batch(flat()),
     brakes: new Batch(flat({ color: 0xd62012 })),
     reversing: new Batch(flat({ color: 0xbfc5c8 })),
-    classic: cfg.model === 1,
+    classic: cfg.model === 1 || size.early,
     wagon: cfg.model === 2,
     coachbuilt: !!panels,
     workshop: !!(workshop && panels && !low),
@@ -265,7 +273,8 @@ export function createVehicle(scene, config, maps, low = false, crowd = false, w
     dents,
     swing,
     body,
-    cfg,
+    cfg: saved,
+    custom,
     shadow,
     beams,
     center: chassis.position.z,
@@ -314,7 +323,8 @@ export function createVehicle(scene, config, maps, low = false, crowd = false, w
       b.brakes.mat.color.set(swing?.separation ? 0x8d120e : braking > 0.19 ? 0xff4931 : 0xdc160d);
       b.reversing.mat.color.set(s.gear < 0 ? 0xfff9db : 0x8b9a9f);
       const twilight = maps.ice.dusk.value;
-      beams.visible = !inside && distance < 115 ** 2 && !swing?.separation && !swing?.stripped;
+      beams.visible = !inside && !(custom.frontLamps && custom.rearLamps)
+        && distance < 115 ** 2 && !swing?.separation && !swing?.stripped;
       const haze = beams.material.uniforms;
       haze.brake.value = braking;
       haze.cones.value = +((!world?.show || twilight > 0.22) && (!crowd || distance < 75 ** 2));

@@ -1,0 +1,29 @@
+.bodyOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bodyOptions .goParts{height:42px;width:100%;margin:0;justify-content:center;gap:7px;font-size:13px;min-width:0}
+.bodyOptions .goParts svg:last-child{display:none}
+.bodyOptions .goParts:last-child{background:#204660;border-color:#446c8a}
+.buildGrid,.configCards{display:grid;gap:8px;align-content:start}
+.buildGrid section,.configCards article,.configCards>div{border:1px solid #33506a;background:#132b41;border-radius:12px;padding:10px;display:grid;gap:7px;min-width:0}
+.buildGrid section div,.configCards>div,.configCards article div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.configCards>div span,.configCards input{min-width:0;flex:1}
+.buildGrid strong,.configCards{font-size:13px;font-weight:650}
+.buildGrid button,.configCards button,.garageHeader .extraKit,.carBuildLine .configsBtn{min-height:38px;padding:7px 10px;background:#264763;color:#e3f7ff;border-radius:9px;font-size:12px;font-weight:700}
+.buildGrid button{flex:1}
+.buildGrid .neon button{min-width:34px;padding:4px}
+.buildGrid i{display:block;width:19px;height:19px;margin:auto;border-radius:50%;background:var(--bulb);box-shadow:0 0 12px var(--bulb)}
+.buildGrid button[aria-pressed=true],.configCards button:last-child,.garageHeader .extraKit,.carBuildLine .configsBtn{color:#0a2335;background:#82eaff}
+.configCards input{font-size:16px;background:#0b192c;color:#ecfcff;padding:8px;border:1px solid #41627f;border-radius:6px;user-select:text;-webkit-user-select:text}
+.configCards output,.configCards small,.buildGrid small{color:#a8daec;font-size:13px}
+.window.configWindow{width:min(94vw,540px)}
+.window.tunePage .carBuildLine{position:static;display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;inset:auto;min-height:38px;flex-shrink:0}
+.window.tunePage .carBuildLine .configsBtn{order:2;min-height:38px}
+.window.tunePage .carBuildLine strong{margin-left:auto}
+.window.tunePage .adjustmentGrid .setupParam{height:auto}
+.window.tunePage .driveFoot{position:sticky;bottom:-1px;z-index:2;background:#102234;padding:6px;border-radius:10px}
+@media(max-width:360px){.window.tunePage .carBuildLine .configsBtn{width:100%}}
+.pilotForm .bookActions{grid-column:1/-1}
+.pilotForm .bookActions button{background:#23435d;color:#d4f5ff;font-size:12px;min-height:40px;border-radius:9px}
+.pilotForm .bookActions button:first-child{color:#7ee4f6}
+.tunePage .carBuildLine .configsBtn,.garagePanel .garageHeader .extraKit{min-height:32px;padding:6px 11px;font-size:12px}
+.tunePage .adjustmentGrid:not(.detailGrid){grid-auto-rows:minmax(74px,auto);overflow:visible}
+@media(max-width:425px){.configCards>div span{flex-basis:100%}.garageHeader:has(.extraKit) span{display:none}}

@@ -78,7 +78,7 @@ test('a blocked or corrupted storage does not lock players out', () => {
   assert.equal(p.credits, 0);
   assert.equal(p.garage[0].model, 0);
   assert.equal(p.garage[0].tires, 3);
-  assert.equal(p.model, 2);
+  assert.equal(p.model, p.garage.length-1);
 });
 
 test('rosters are bounded and player names and car indices are normalized', () => {

@@ -53,7 +53,8 @@ export function schoolDriver(run) {
           steer = released ? -1 : 1;
           break;
         case 5:
-          steer = aim(clamp(c.speed * (manual ? 1.6 : 1.5), 10, 29), 0, manual ? 5 : 0.105, 0.32, 0.65);
+          // Look a little farther through the corner with the longer coast.
+          steer = aim(clamp(c.speed * (manual ? 1.68 : 1.5), 10, 29), 0, manual ? 5 : 0.105, 0.32, 0.64);
           if (manual) {
             if (Math.abs(angle) > 33) gas = 0;
             else if (Math.abs(angle) < 15) gas = 1;

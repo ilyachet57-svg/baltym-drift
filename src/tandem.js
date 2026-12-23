@@ -169,7 +169,11 @@ export function pacePartner(bot, run, dt) {
   // Return to the racing line if the partner runs wide or turns around.
   const bias = clamp(p.beta / 0.46, -1, 1) * (chasing ? (style?.bias ?? tuning.bias) : -tuning.offset);
   const apex = style && !chasing ? style.apex * clamp(mid.k * 38, -1, 1) : 0;
-  const path = clamp(run.near.offset * (chasing ? (style?.line ?? 0.32) : 0.18) + bias + apex, -3.7, 3.7);
+  // A missed apex is repeatable for the same pilot, not random input noise.
+  // The least experienced drivers leave more space on quick reversals.
+  const wobble = !style ? 0 : (1-style.mirror)*Math.sin(bot.dist*0.068+style.number)*
+    smooth(0.003,0.022,Math.abs(mid.k))*smooth(6,11,v);
+  const path = clamp(run.near.offset * (chasing ? (style?.line ?? 0.32) : 0.18) + bias + apex + wobble, -3.7, 3.7);
   bot.offset = damp(bot.offset, path, 2.65, dt);
   const previousSteer = bot.steer;
   // Faster studs allow a higher corner speed. Without this margin a
@@ -187,14 +191,19 @@ export function pacePartner(bot, run, dt) {
   const aimSteer = clamp(mix(bot.steer, command, 0.18), -1, 1);
   const travelError = wrap(travel - (p.yaw - p.beta) - mid.k * clamp(course, -7, 7));
   const adjust = -off * 0.075 - travelError * 1.9;
-  // At wide lock slip peaks well after the driver has begun to unwind.
-  // Follow the steering cue earlier to line up the next transition.
+  // Estimate the other car's next attitude from its travel direction and
+  // yaw velocity. The same pilot works with recorded poses and no pedals.
   const wide = smooth(43, 55, p.spec.lock);
-  const lag = tandem ? 0.7 - 0.5 * wide : 0.55 * (1 - wide);
+  const courseRate=(p.ay*Math.cos(p.beta)+p.ax*Math.sin(p.beta))/Math.max(p.speed,4);
+  const rate=clamp(p.r-courseRate,-2.4,2.4);
+  const forecast=clamp((p.beta+rate*(0.255+0.07*wide))/(0.57+0.2*wide),-1,1);
+  // The driving-school line uses the turn signal as an earlier cue. In
+  // competitive pairs the pilot can only observe position and motion.
+  const cue=tandem?forecast:mix(p.turn,p.beta/0.66,chasing?0.55*(1-wide):0.22);
   const match = chasing
-    ? mix(p.turn, p.beta / 0.66, lag) * (tandem ? 0.91 - 0.09 * grip : 0.82) +
+    ? cue * (tandem ? 0.91 - 0.09 * grip : 0.82) +
       adjust * (tandem ? 1.3 - 0.2 * grip : 1)
-    : mix(p.turn, p.beta / 0.66, 0.22);
+    : tandem?mix(aimSteer,forecast,0.55):cue;
   const tracing =
     close *
     (1 - smooth(1.5, 5, Math.abs(off))) *
@@ -224,7 +233,8 @@ export function pacePartner(bot, run, dt) {
     acceleration + (0.42 + 0.38 * grip) * push,
     (bot.desiredSpeed + 1.62 + push * 1.15 - v) * 2
   );
-  const baseline = Math.max(0.135 + drift * 0.82, chasing ? 0.68 * p.throttle : 0);
+  const traction = smooth(-3.4,-1.7,playerAccel);
+  const baseline = Math.max(0.135 + drift * 0.82, chasing ? 0.68 * traction : 0);
   bot.gas = clamp(baseline + Math.max(demand, 0) * 0.36) * (1 - smooth(2, 5.1, -demand));
   bot.brake = clamp((baseline * 3.25 - drift * 1.84 - demand) * 0.17);
   if (v < 0.55 && demand <= 0) {
@@ -234,20 +244,18 @@ export function pacePartner(bot, run, dt) {
     bot.gas = 0;
     bot.brake = v > 0.42 ? 0.87 : 0;
   }
-  if (p.throttle > 0.025 && p.gear > 0 && p.speed < 4 && role * gap > 0 && (gap < 6.6 || chasing)) {
+  if (playerAccel>0.1 && p.u>=0 && p.speed < 4 && role * gap > 0 && (gap < 6.6 || chasing)) {
     bot.gas = 1;
     bot.brake = 0;
   }
-  // Brake lights precede the filtered acceleration estimate. React to them
-  // while closing on a driver's bumper, especially when stopping on the ice.
+  // Closing speed and braking distance also work when the leader is coasting.
   if (chasing && course < 0 && course > -7 && v > 0.5) {
     const cue =
-      smooth(0.07, 0.46, p.brake - p.paceBrake) *
-      (1 - smooth(0.84, 1, p.throttle)) *
+      smooth(1, 3.4, -playerAccel) * (1-smooth(5,9,v)) *
       smooth(-1.4, -0.18, v - p.speed);
     bot.brake = Math.max(bot.brake, cue);
     bot.gas *= 1 - cue;
-    if (p.speed < 1.9 && -course < 4.95 && p.throttle < 0.1 && v > p.speed - 0.15) {
+    if (p.speed < 1.9 && -course < 4.95 && playerAccel < 0.1 && v > p.speed - 0.15) {
       bot.gas = 0;
       bot.brake = Math.max(bot.brake, 0.82);
     }

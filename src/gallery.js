@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { panel, tabs } from './menu.js';
-import { PLACES } from './tracks.js';
+import { PLAYBACK_PLACES } from './pair-routes.js';
 import { LESSONS } from './school-track.js';
 import { duration } from './recorder.js';
 import { CLIP_LIMIT, savePreferences } from './clip-store.js';
@@ -15,9 +15,9 @@ const fileSize = (n) => (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' МБ'
 const course = (c) =>
   c.mode === 'practice' && LESSONS[c.exercise]
     ? LESSONS[c.exercise].name
-    : PLACES[c.track].arena && c.mode === 'pair'
+    : PLAYBACK_PLACES[c.track].arena && c.mode === 'pair'
       ? 'Колонна'
-      : PLACES[c.track].name;
+      : PLAYBACK_PLACES[c.track].name;
 const title = (c) => course(c) + ' · ВАЗ-' + String(c.car).replace(/\D/g, '').slice(0, 5);
 const button = (action, text, symbol = '') =>
   `<button class="textButton" data-action="${action}">${symbol ? icon(symbol) : ''}${text}</button>`;

@@ -12,7 +12,7 @@ const HONORS = 'baltym-cup-honors-v1';
 // identity, pending runs, login credentials, recordings or room data.
 const fields = [
   'name', 'avatar', 'country', 'enrolled', 'credits', 'repairPoints', 'dents',
-  'model', 'garage', 'tuning', 'tech', 'savedSetups', 'owned', 'customLooks', 'records', 'laps', 'school',
+  'model', 'garage', 'tuning', 'tech', 'savedSetups', 'owned', 'customLooks', 'records', 'laps', 'school', 'library','career',
 ];
 const select = (p) => Object.fromEntries(fields.map((k) => [k, p[k]]));
 // Only cosmetic options sold for in-game credits. Real-money entitlements
@@ -35,12 +35,13 @@ const caps = {
 
 export function normalizeProgress(input) {
   const p = input?.profile;
+  const count=p?.garage?.length;
   if (
     input?.v !== 1 ||
     !row(p) ||
     p.enrolled !== true ||
     typeof p.name !== 'string' ||
-    !fields.every((k) => k === 'tech' || p[k] !== undefined) ||
+    !fields.every((k) => ['tech','library','career'].includes(k) || p[k] !== undefined) ||
     (p.tech !== undefined && !Array.isArray(p.tech)) ||
     !amount(p.credits) ||
     !amount(p.repairPoints) ||
@@ -49,11 +50,12 @@ export function normalizeProgress(input) {
     !row(p.records) ||
     !row(p.customLooks) ||
     !list(p.school, LESSONS.length) ||
-    !list(p.dents, CARS.length) ||
-    !list(p.savedSetups, CARS.length) ||
-    !list(p.tuning, CARS.length) ||
+    (count!==3 && count!==CARS.length) ||
+    !list(p.dents, count) ||
+    !list(p.savedSetups, count) ||
+    !list(p.tuning, count) ||
     !p.tuning.every(row) ||
-    !list(p.garage, CARS.length) ||
+    !list(p.garage, count) ||
     !p.garage.every((cfg, i) => row(cfg) && cfg.model === i) ||
     !list(input.cup, CUP_TRACKS.length) ||
     !input.cup.every(row) ||
@@ -126,6 +128,9 @@ export function mergeProgress(local, remote, wallet) {
   a.school = a.school.map((stars, i) => Math.max(stars, g.school[i]));
   a.savedSetups = a.savedSetups.map((tune, i) => tune ?? g.savedSetups[i]);
   a.customLooks = { ...g.customLooks, ...a.customLooks };
+  a.library=a.library.map((item,i)=>item||g.library[i]);
+  // Keep the most advanced career. Merging copies never doubles XP.
+  if(g.career.xp>a.career.xp)a.career=g.career;
   if (wallet) setCollection(a,wallet.grants);
   for (const [i, best] of Object.entries(g.records)) {
     const current = a.records[i] || best;

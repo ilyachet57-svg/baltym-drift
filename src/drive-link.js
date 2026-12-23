@@ -232,6 +232,7 @@ export class DriveLink {
           }
           this.lastPong = now;
           if (now - this.openTime > 2500) this.failures = 0;
+          this.meanRtt = this.meanRtt === undefined ? rtt : this.meanRtt * 0.72 + rtt * 0.28;
           this.rtt = rtt;
           this.active = true;
         }
@@ -264,6 +265,7 @@ export class DriveLink {
     this.timer = undefined;
     this.lastPong = -Infinity;
     this.bestRtt = undefined;
+    this.meanRtt = undefined;
     this.probedAt = undefined;
     this.probeAfter = 0;
     this.described = false;

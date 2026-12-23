@@ -2,6 +2,7 @@ import { spikes } from './spikes.js';
 import { PARTNERS, partnerId } from './partners.js';
 import { pedalPower } from './tuning.js';
 import { STANDARD_CONTROLS } from './pad-layout.js';
+import { partsGrid } from './workbench.js';
 import { cloudField } from './cloud-ui.js';
 import { shopForm, startingPrice } from './shop.js';
 import { avatar, avatarField } from './avatars.js';
@@ -15,6 +16,7 @@ import { current, stylePrice } from './profile.js';
 import { CARS, PARTS, STYLES, PAINT, vehicleSpec } from './specs.js';
 import { PLAZA_SIZE } from './plaza.js';
 import { TRACKS } from './tracks.js';
+import { PAIR_ROUTES } from './pair-routes.js';
 import { LIGHTS, LIGHT_ICONS, LAPS, themeFor } from './rules.js';
 
 const action = (id, text, ic = 'go', cls = 'primary') =>
@@ -23,7 +25,7 @@ const sound = (p) =>
   btn(p.settings.sound ? 'sound' : 'mute', 'audio', p.settings.sound ? 'Выключить звук' : 'Включить звук');
 const full = () => btn(document.fullscreenElement ? 'shrink' : 'fullscreen', 'fullscreen', 'На весь экран');
 const vehicleSelector = (p) => {
-  const c = vehicleSpec(current(p));
+  const c = vehicleSpec({...current(p),tune:p.tuning[p.model]});
   return `<div class="modelPicker">${btn('prev', 'prev-car', 'Предыдущая машина')}
     <button class="modelName" data-action="garage" aria-label="Открыть гараж">
       <strong>ВАЗ-${c.id}</strong><span>${c.motor} л <i></i> ${c.hp} л.с. <i></i> RWD</span>
@@ -135,6 +137,10 @@ export function routes(p, network = false) {
         ${icon(p.track === t.id ? 'tick' : 'next')}
       </button>`;
     }).join('')}</div>
+    ${!network && p.mode === 'pair' ? `<section class="reversePair">
+      <div><b>Реверс</b><small>Заезд с ботом вне рейтинга</small></div>
+      ${PAIR_ROUTES.map(t => `<button data-action="pair-reverse" data-value="${t.id}" aria-label="На старт · ${t.name}">${mapSVG(t)}<span>${t.name.split(' · ')[0]}<small>${distance(t)} · На старт</small></span>${icon('next')}</button>`).join('')}
+    </section>` : ''}
     ${network ? '' : `<button data-action="meet" class="meetLink">${icon('chat')}Большой лёд · площадка до ${PLAZA_SIZE} машин ${icon('next')}</button>`}
     <div class="raceRules">
       <div class="lapChoice" role="group" aria-label="Круги"><span>Круги</span>${tabs(
@@ -199,7 +205,7 @@ function garageCabin(s) {
 }
 function visuals(p, preview) {
   const cfg = current(p);
-  return `<button class="goParts" data-action="parts">${icon('shop')}<span>Магазин деталей</span><b>Примерить</b>${icon('next')}</button><div class="paints">
+  return `<div class="bodyOptions"><button class="goParts" data-action="parts">${icon('shop')}<span>Магазин</span>${icon('next')}</button><button class="goParts" data-action="extra-kit">${icon('tune')}<span>Разборка</span>${icon('next')}</button></div><div class="paints">
     <div class="paintLabel"><b>Кузов</b><span>${PAINT[cfg.paint][0]}</span>
       <label>№ <input id="number" type="text" inputmode="numeric" maxlength="2" value="${cfg.number}" aria-label="Номер машины"></label>
     </div>
@@ -233,7 +239,7 @@ export function garage(p, style, preview, selected) {
       <div class="garageHeader"><h2>Гараж</h2><span>${c.mass} кг · ${c.lock}°</span></div>
       <div class="tabs garageTabs" role="group" aria-label="Раздел гаража">${modes.map(([id,label])=>
         `<button data-action="category" data-value="${id}" class="${id === tab ? 'active' : ''}" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>
-      <div class="garageParts" data-tab="${tab}">${fix ? bodyShop(p, selected) : inside ? garageCabin(p.settings) : style ? visuals(p, preview) : mechanical(p)}</div>
+      <div class="garageParts" data-tab="${tab}">${style==='extra'?partsGrid(current(p)):fix ? bodyShop(p, selected) : inside ? garageCabin(p.settings) : style ? visuals(p, preview) : mechanical(p)}</div>
       <p class="garageFoot" ${fix ? 'hidden' : ''}>${inside ? 'Посадка и подсветка видны в камере из салона.' : preview ? 'Примерка. Нажми на цену для покупки.' : style ? 'Шипы меняют только внешний вид.' : 'Техника за очки · одна покупка на все машины'}</p>
       ${inside ? action('cab-start', 'Сесть за руль', 'steer') : action('start', 'На старт')}
     </div>
@@ -287,7 +293,7 @@ export function profile(p, policy, first = false, code = '', analysis = false) {
     <label class="driveConsent"><input id="driveShare" type="checkbox" ${analysis&&policy!=='off'?'checked':''} ${policy==='off'?'disabled':''}>
       <span>Помочь настроить физику <small>Разрешаю автору видеть по заездам сводку управления, скорость, угол и ошибки. Без записи маршрута и нажатий.</small></span>
       ${analysis ? '<span class="driveRemove">Отключить анализ <small>Нажми «Сохранить». Игра удалит прежние сводки, как только появится связь. Результаты останутся.</small></span>' : ''}</label>
-    ${first ? '' : `<button type="button" class="profileWall" data-action="wall">${icon('trophy')} Стена почёта <small>Кругов · ${number(p.laps)}</small></button>`}
+    ${first ? '' : `<div class="bookActions"><button type="button" data-action="career">Карьера · ${number(p.career?.xp||0)} XP</button><button type="button" data-action="friends">Друзья</button><button type="button" data-action="wall">Стена почёта</button></div>`}
     <button class="primary skew" type="submit"><span>${first ? join : 'Сохранить'}</span>${icon(first ? 'go' : 'tick')}</button>
   </form>`;
   if (!first) return panel('Профиль пилота', form, 'pilotEdit');
@@ -359,14 +365,17 @@ export function settings(p, canPractice = false) {
     `
     <div class="options">
       <div class="driverLinks">
-        <button type="button" data-action="pedals">${icon('engine')}Педали и КПП</button>
+        <button type="button" data-action="pedals">${icon('engine')}<span class="pedalLink"><b>Педали и КПП</b><small>Газ · Ручник · Сцепление</small></span></button>
         <button type="button" data-action="layout">${icon('edit')}Раскладка</button>
         <button type="button" data-action="controller">${icon('gamepad')}Геймпад<small id="padSummary" hidden></small></button>
         <button type="button" data-action="cabin">${icon('camera')}Камера</button>
       </div>
-      <div><label>Управление</label>${tabs('steering', ['Кнопки', 'Ползунок', 'Наклон'], ['keys', 'slider', 'tilt'].indexOf(s.controls))}</div>
+      <div class="steerChoice"><label>Управление</label>${tabs('steering', ['Кнопки', 'Ползунок', 'Наклон', 'Руль'], ['keys', 'slider', 'tilt', 'wheel'].indexOf(s.controls))}
+        ${s.controls === 'wheel' ? '<small>Веди пальцем по ободу. Отпусти, чтобы вернуть руль в центр.</small>' : ''}
+      </div>
       <div><label>Отклик руля</label>${tabs('response', ['Мягкий', 'Средний', 'Быстрый'], s.response)}</div>
       <div><label>Помощник</label>${tabs('assist', ['Сам', 'Спорт', 'Помощь'], s.assist)}</div>
+      <label class="assistRange" for="assistLevel">Сила помощи<input id="assistLevel" type="range" min="0" max="100" step="1" value="${s.assistPercent??s.assist*50}"><output id="assistLabel">${s.assistPercent??s.assist*50}%</output></label>
       <p class="helpText">${['Лови занос контррулением, угол меняй газом.', 'Руль помогает поймать занос и смягчает перекладку. Угол меняй газом, тормози сам.', 'Контрруление и плавное торможение перед крутыми поворотами и при сближении в паре.'][s.assist]}${canPractice && s.assist === 0 ? ' <button class="tryControl" type="button" data-action="practice">Попробовать на льду</button>' : ''}</p>
       ${
         s.controls === 'tilt'

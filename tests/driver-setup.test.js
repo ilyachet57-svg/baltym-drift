@@ -127,7 +127,7 @@ test('Clutch isolates the wheels and opening it has a stronger effect with store
   assert.equal(c.couplingTime, 0);
   assert.equal(c.gear, 1);
 });
-test('All six setup dials affect the driving model, including wheel speed difference on an open diff', () => {
+test('All original setup dials affect the driving model, including wheel speed difference on an open diff', () => {
   function sample(key, value) {
     const c = new Car({ tune: { [key]: value } });
     c.reset(start, 12);
@@ -147,7 +147,7 @@ test('All six setup dials affect the driving model, including wheel speed differ
     return data[key];
   }
   const deltas = { trail: 0.08, pedal: 0.23, finalDrive: 1000, diff: -0.2, rearGrip: -0.07, brakes: 0.65 };
-  for (const { key, low, high } of ADJUSTMENTS) {
+  for (const { key, low, high } of ADJUSTMENTS.filter(({key})=>Object.hasOwn(deltas,key))) {
     const delta = sample(key, high) - sample(key, low);
     assert.ok(delta / deltas[key] > 1, key + ' ' + delta);
   }
@@ -213,6 +213,7 @@ test('Legacy profiles retain existing parts. Setup import clamps invalid sliders
     tune: { trail: 4, pedal: 'max', rearGrip: -60, brakes: 777, finalDrive: 387, diff: -1, unknown: 1 },
   };
   assert.deepEqual(vehicleSpec(cfg).tune, {
+    ...tuneValues(),
     trail: 5,
     pedal: 50,
     rearGrip: -10,

@@ -36,6 +36,11 @@ import { SchoolRun } from './school.js';
 import { shopLink, telegram } from './shop.js';
 import { avatarId, chooseAvatar } from './avatars.js';
 import { QualDesk } from './qual.js';
+import { Friends } from './friends.js';
+import { Configs,fitDetail } from './workbench.js';
+import './workbench.css';
+import './roadbook.css';
+import { Roadbook,introduction } from './roadbook.js';
 import { livePause } from './qual-ui.js';
 import { CupRun } from './cup-run.js';
 import { CUP_TRACKS } from './cup-course.js';
@@ -64,6 +69,7 @@ import {
 } from './profile.js';
 import { STYLES, CARS } from './specs.js';
 import { TRACKS, PLACES } from './tracks.js';
+import { PAIR_ROUTES, PLAYBACK_PLACES } from './pair-routes.js';
 import { LOT_ID } from './plaza.js';
 import { Convoy } from './convoy.js';
 import { LAPS, themeFor } from './rules.js';
@@ -221,6 +227,10 @@ const network = new Multiplayer({
   isRacing: () => screen === 'drive',
   isLobby: () => popup === 'lobby',
 });
+const friends=new Friends({cloud,net:network,qual,profile:()=>dialog('profile'),idle:()=>screen==='home'&&popup!=='welcome'});
+const configs=new Configs(p,openDialog,()=>driverOptions.show('setup'),toast,()=>cloud.schedule());
+const road=new Roadbook({cloud,open:openDialog,p,save,toast,net:network,group:friends});
+let tourStep=-1;
 function save() {
   if (stats.name !== stats.state.lastName) stats.flush();
   if (!saveProfile(p)) toast('Браузер не разрешил сохранить прогресс');
@@ -290,10 +300,12 @@ function openDialog(kind, html) {
   if (screen === 'drive' && controls.active === !!kind) controls.enable(!kind);
   stopReadout?.();
   overlay.innerHTML = html || '';
+  if(kind)ui.querySelector('.firstRoad')?.remove();
+  friends.decorate(overlay,kind);
   if (kind === 'shop') orderDraft();
   if (kind === 'welcome' || kind === 'profile') cloudPanel.mount();
   else if (!kind && screen === 'home' && cloud.deferred) cloud.schedule(50);
-  stopReadout = kind === 'exit' && network.ready ? linkReadout(overlay, network) : undefined;
+  stopReadout = (kind === 'exit' || kind === 'lobby') && network.ready ? linkReadout(overlay, network) : undefined;
   controls.setupTilt(kind === 'settings');
   if (network.ready && kind === 'result') {
     overlay.querySelector('header h2')?.insertAdjacentHTML('afterend', network.voice.markup(true));
@@ -324,6 +336,8 @@ function drawSetup() {
     return;
   }
   ui.innerHTML = screen === 'garage' ? menu.garage(p, style, preview, world.repairSpot?.index) : menu.home(p, mileage.view().data);
+  friends.badge();
+  if(tourStep>=0&&screen==='home'&&!popup)ui.insertAdjacentHTML('beforeend',introduction(tourStep));
   if (screen === 'garage' && style === 'inside' && !world.lite) {
     world.garageSeat = true;
     world.storeView = 'steering';
@@ -335,7 +349,7 @@ function drawSetup() {
 }
 function saveMeeting(end = true) {
   if (!run?.track.arena || !run.started || run.done) return;
-  if (end) run.finishSession();
+  if (end) {run.finishSession();road.finish(run)}
   else {
     // On mobile, hiding the tab can be the last event before the OS drops it.
     // Bank the current drift once without ending the continuing session.
@@ -409,6 +423,7 @@ function dialog(kind) {
   else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps, p.settings.assist));
 }
 function closeDialog() {
+  if(popup==='configCards')return configs.handle('wb-close');
   if (popup==='wall'||popup==='daily') {
     if(['#wall','#daily','#profile'].includes(location.hash)) history.replaceState(null,'',location.pathname+location.search);
     if(screen==='result' && run?.cup) return resultWindow();
@@ -605,7 +620,7 @@ function start(
       ? schoolTrack(course.exercise)
       : mode === 'cup'
         ? CUP_TRACKS[id]
-        : PLACES[id];
+        : mode === 'pair' ? PLAYBACK_PLACES[id] : PLACES[id];
   saveMeeting();
   if (track.school) run = new SchoolRun(track, localConfig(), p.settings.assist);
   else if (mode === 'cup') run = new CupRun(track, localConfig(), course.cup);
@@ -617,13 +632,14 @@ function start(
         ? new Lesson(track, localConfig(), p.settings.assist)
         : new Run(track, localConfig(), slot, mode, course.lead, course.lapLimit);
   run.car.noDamage = mode === 'practice' || !!run.practice66 || !!run.cup;
+  road.start(run);
   run.model = run.demo ? STOCK.model : p.model;
   run.car.manual = !run.demo && p.settings.manual;
   if (!run.car.noDamage) run.car.dents = p.dents[p.model];
   if (track.arena && mode === 'online') network.place(run);
   const handover = run.practice66 && (replays.isDemo ? replays.playing : demo66());
   run.view = course.view;
-  stats.begin(run.practice66 || run.cup ? null : run);
+  stats.begin(run.practice66 || run.cup || track.localPair ? null : run);
   run.odometer = stats.local().metres;
   world.metres = run.odometer;
   accumulator = 0;
@@ -706,6 +722,7 @@ function resume() {
   sound.unlock();
 }
 function finish() {
+  road.finish(run);
   stats.end();
   recorder.end();
   if (replays.finish() && run) run.hasReplay = true;
@@ -809,10 +826,33 @@ async function fullscreen() {
   }
 }
 function dispatch(id, value) {
+  if(friends.panel.open)return;
+  if(id==='friends')return friends.open();
+  if(popup==='configCards')return configs.handle(id,value);
+  if(id==='config-list'&&popup==='setup')return configs.show();
+  if(screen==='garage'&&!popup&&!fitting){
+    if(id==='extra-kit'){
+      style=style==='extra'?true:'extra';
+      preview=null;focusDent();refreshGarage(true);return;
+    }
+    if(id==='wb-fit'&&style==='extra'&&fitDetail(p,value)){
+      save();refreshGarage();return;
+    }
+  }
   if ((id === 'close' || id === 'escape') && cloudPanel.close()) return;
   if ((id === 'avatars' || id === 'avatar') && (popup === 'welcome' || popup === 'profile'))
     return chooseAvatar(id, Number(value));
   if (screen === 'boot' || popup === 'welcome') return;
+  if(id==='tour'||id==='tour-next'||id==='tour-skip'){
+    if(screen!=='home')switchMenu();
+    openDialog('','');
+    tourStep=id==='tour'?0:id==='tour-next'?Math.min(2,tourStep+1):-1;
+    return drawSetup();
+  }
+  if(tourStep>=0){tourStep=-1;ui.querySelector('.firstRoad')?.remove()}
+  if(id==='tour-school')return startSchool(0);
+  if(id==='career')return road.screen();
+  if(id==='season'||id==='season-in'||id==='season-out')return road.season(id==='season-in'?'enroll':id==='season-out'?'withdraw':'board');
   if (id === 'mic' && (!network.active || !network.ready)) return;
   const n = Number(value);
   if(id==='wall')return openDialog('wall',honorWall(p,stats,cloud.active()));
@@ -1046,6 +1086,8 @@ function dispatch(id, value) {
       view: run.view === 7 ? undefined : run.view,
     });
   if (id === 'start') return start();
+  if (id === 'pair-reverse' && popup === 'tracks' && p.mode === 'pair' && !network.active &&
+      PAIR_ROUTES.some(t => t.id === n)) return start('pair', n);
   if (id === 'prev-car' || id === 'next-car') return changeCar(id === 'prev-car' ? -1 : 1);
   if (['how', 'profile', 'tracks', 'settings', 'graphics'].includes(id)) return dialog(id);
   if (id === 'mode') {
@@ -1164,11 +1206,15 @@ function dispatch(id, value) {
   }
   if (id === 'control-standard' && popup === 'settings') {
     Object.assign(p.settings, STANDARD_CONTROLS);
+    p.settings.assistPercent=0;
     toast('Сам · газ, сцепление и ручник кнопками');
   }
-  else if (id === 'assist' && [0, 1, 2].includes(n)) p.settings.assist = n;
+  else if (id === 'assist' && [0, 1, 2].includes(n)) {
+    p.settings.assist=n;
+    p.settings.assistPercent=n*50;
+  }
   else if (id === 'response' && [0, 1, 2].includes(n)) p.settings.response = n;
-  else if (id === 'steering' && [0, 1, 2].includes(n)) p.settings.controls = ['keys', 'slider', 'tilt'][n];
+  else if (id === 'steering' && [0, 1, 2, 3].includes(n)) p.settings.controls = ['keys', 'slider', 'tilt', 'wheel'][n];
   else if (id === 'tilt-response' && [0, 1, 2].includes(n)) p.settings.tiltSensitivity = n;
   else if (id === 'tilt-reverse') p.settings.tiltReverse = !p.settings.tiltReverse;
   else if (id === 'vibration') {
@@ -1216,6 +1262,7 @@ document.addEventListener('submit', (e) => {
     input.blur();
     if (first) {
       openDialog('', '');
+      if(!inviteCode()&&!qualCode(location)&&!location.hash&&!location.search&&!p.career.starts)tourStep=0;
       drawSetup();
       save();
       openAddress(!!window.baltymArrival?.manual);
@@ -1244,6 +1291,18 @@ document.addEventListener('paste', (e) => {
   } else e.target.value = code;
 });
 document.addEventListener('input', (e) => {
+  if(e.target.id==='assistLevel'){
+    const level=e.target.valueAsNumber;
+    p.settings.assistPercent=level;
+    p.settings.assist=level===0?0:level<=50?1:2;
+    $('assistLabel').textContent=level+'%';
+    for (const b of overlay.querySelectorAll('[data-action="assist"]')){
+      const on=Number(b.dataset.value)===p.settings.assist;
+      b.classList.toggle('active',on);
+      b.setAttribute('aria-pressed',String(on));
+    }
+    return;
+  }
   if (e.target.id === 'nickname') e.target.setCustomValidity('');
   if (controller.slider(e.target)) return;
   if (e.target.id === 'volume') {
@@ -1254,6 +1313,11 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'number') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2);
 });
 document.addEventListener('change', (e) => {
+  if(e.target.id==='assistLevel'){
+    save();
+    dialog('settings');
+    return;
+  }
   if (popup === 'shop' && (e.target.id === 'shopCar' || e.target.name === 'shopAccess')) {
     orderDraft();
   }
@@ -1445,7 +1509,9 @@ function tick(dt, now, draw) {
       ? { gas: 0, brake: run.car.speed > 1.35 ? 1 : 0, hand: 1, steer: 0, manual: p.settings.manual }
       : controls.value;
     run.convoy?.step(run.car, inputs);
+    run.car.assistPercent=p.settings.assistPercent;
     run.step(inputs, p.settings.assist, others);
+    if(online&&run.partner)road.onIce(run,STEP);
     if (stats.state.analysis) stats.sample(run,inputs,controls,STEP);
     if (run.track.arena && run.view === 7 && (!run.car.parked || inputs.gas || inputs.brake)) {
       run.view = undefined;

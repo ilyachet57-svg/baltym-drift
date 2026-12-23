@@ -4,6 +4,7 @@ import { SCREEN, SIDE_GLASS, mirrorMount } from './dimensions.js';
 import { skin, bead, inset, frame, white, black, rubber, chrome } from './panels.js';
 import { portion } from './livery.js';
 import { racer } from './racer.js';
+import { palette } from './build-detail.js';
 
 function roofPanel({ paint, trim, metal, wagon, classic, size: d, low, coachbuilt }) {
   const rear = d.roof;
@@ -386,7 +387,7 @@ function sides(b, s) {
       portion(16, 903, 236, 117)
     );
   }
-  if (b.coachbuilt) return;
+  if (b.coachbuilt || b.custom?.mirrors || b.size.early) return;
   const { x: cx, y, z, angle } = mirrorMount(classic, s);
   trim.pipe(x(0.906, z + 0.009), [cx, 0.945, z], 0.015, rubber, 6);
   const rotation = [0.034, angle, 0];
@@ -405,22 +406,75 @@ function sides(b, s) {
   metal.box(cx - s * 0.008, y + 0.001, z + 0.037, 0.12, 0.068, 0.005, 0xb1bfca, rotation);
 }
 
+// The housing and its stalk turn with the front door in the workshop.
+function sideMirror(b, side, type) {
+  const { trim, paint, metal } = piece(b, side < 0 ? 2 : 3, 'Door mirror');
+  const { x, y, z, angle } = mirrorMount(b.classic, side);
+  const at = (u, v, d) => [
+    x + u * Math.cos(angle) + d * Math.sin(angle), y + v, z - u * Math.sin(angle) + d * Math.cos(angle)
+  ];
+  const mount = flank(side, 0.905, z, 0.008);
+  const rot = [0.034, angle, 0];
+  if (type === 1) {
+    const n = b.low ? 10 : 20;
+    metal.pipe(mount, at(0, -0.024, -0.019), 0.012, chrome, 7, 0.009);
+    metal.pipe(at(0, 0, -0.037), at(0, 0, 0.031), 0.019, chrome, n, 0.061, true);
+    trim.pipe(at(0, 0, 0.031), at(0, 0, 0.035), 0.058, rubber, n, 0.058, true);
+    metal.pipe(at(0, 0, 0.035), at(0, 0, 0.037), 0.054, 0xb7c9dc, n, 0.054, true);
+    return;
+  }
+  const sport = type === 2;
+  (sport ? trim : metal).pipe(mount, at(0, -0.015, 0), 0.016, sport ? rubber : chrome, 7, 0.012);
+  if (sport) trim.pipe(flank(side, 0.908, z + 0.062), at(0, 0, 0.008), 0.01, black, 6);
+  (sport ? paint : metal).box(x, y, z, 0.148, sport ? 0.073 : 0.094, 0.062,
+    sport ? white : chrome, rot, b.low ? 0 : 0.021);
+  trim.box(...at(0, 0, 0.032), 0.136, sport ? 0.063 : 0.078, 0.004, black, rot);
+  metal.box(...at(0, 0, 0.035), 0.121, sport ? 0.053 : 0.066, 0.004, 0xb7c9dc, rot);
+}
+
+// Use a reserved UV range within the existing lamps batch. These strips
+// remain lit when the external optics have been removed.
+function accent(light, color, x, y, z, w, d) {
+  const first = light.uv.length;
+  light.box(x, y, z, w, 0.008, d, color);
+  for (let i = first; i < light.uv.length; i += 2) light.uv[i] += 2;
+}
+
 export function cabin(b) {
   const { driver, trim, wagon, low, cfg } = b;
+  const { interior, neon, mirrors } = b.custom || {};
+  const cage = interior === 2 ? 0xf3552d : cfg.vinyl === 2 ? 0x393e46 : 0xa7acb3;
   roofPanel(piece(b, 0, 'Roof'));
   windshields(piece(b, 0, 'Windshields'));
+  if (neon) accent(piece(b, 0, 'Dashboard LED').emissive, palette[neon], 0, 0.804, -0.207, 1.277, 0.009);
+  if (interior === 2) {
+    trim.pipe([-0.554, 1.285, 0.307], [0.554, 1.285, 0.307], 0.023, cage);
+    trim.pipe([-0.554, 0.947, 0.307], [0.554, 0.947, 0.307], 0.019, cage);
+  }
   for (const side of [-1, 1]) {
     if (b.coachbuilt && !low) glazedSide(b, side);
     else sides(b, side);
-    if (b.workshop) continue;
-    const cage = cfg.vinyl === 2 ? 0x393e46 : 0xa7acb3;
+    if (mirrors || b.size.early) sideMirror(b, side, mirrors);
+    if (neon) accent(piece(b, side < 0 ? 2 : 3, 'Door LED').emissive,
+      palette[neon], side * 0.671, 0.804, -0.121, 0.009, 0.735);
+    if (b.workshop && interior !== 2) continue;
     trim.pipe([side * 0.559, 0.45, 0.305], [side * 0.554, 1.285, 0.307], 0.023, cage);
     trim.pipe([side * 0.554, 1.285, 0.307], [-side * 0.482, 0.707, wagon ? 1.79 : 1.117], 0.026, cage);
-    trim.pipe([side * 0.554, 1.307, 0.307], [side * 0.605, 1.324, -0.237], 0.019, 0x171d25);
+    if (interior === 2) {
+      trim.pipe([side * 0.554, 1.285, 0.307], [side * 0.592, 1.27, -0.237], 0.02, cage);
+      trim.pipe([side * 0.592, 1.27, -0.237], [side * 0.636, 0.82, -0.59], 0.02, cage);
+      trim.pipe([side * 0.636, 0.82, -0.59], [side * 0.636, 0.414, -0.59], 0.02, cage);
+      trim.pipe([side * 0.554, 0.82, 0.307], [side * 0.636, 0.414, -0.59], 0.023, cage);
+    } else trim.pipe([side * 0.554, 1.307, 0.307], [side * 0.605, 1.324, -0.237], 0.019, 0x171d25);
+    if (b.workshop) continue;
     driver.box(side * 0.345, 0.853, 0.187, 0.44, 0.477, 0.149, black, [0.204, 0, 0], low ? 0 : 0.049);
     driver.box(side * 0.345, 1.128, 0.231, 0.239, 0.216, 0.139, black, [0.018, 0, 0], low ? 0 : 0.045);
-    for (const off of [-0.087, 0.087])
-      driver.box(side * 0.345 + off, 0.915, 0.117, 0.042, 0.284, 0.018, 0xda3020, [0.204, 0, off * 0.76]);
+    for (const off of [-0.087, 0.087]) {
+      if (interior) driver.box(side * 0.345 + off * 1.8, 1.113, 0.185, 0.093, 0.166, 0.222,
+        interior === 1 ? 0x821f2a : 0x394352, [0.087, off * 2.4, 0], low ? 0 : 0.024);
+      driver.box(side * 0.345 + off, 0.915, 0.117, 0.042, 0.284, 0.018,
+        interior === 1 ? 0xffc530 : 0xda3020, [0.204, 0, off * 0.76]);
+    }
   }
   if (b.workshop) return;
   driver.box(0, 0.832, -0.437, 1.421, 0.081, 0.4, black);

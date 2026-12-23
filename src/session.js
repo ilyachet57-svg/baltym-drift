@@ -209,6 +209,11 @@ export class Run {
             t.arena ? 0 : cornerPressure(this, input)
           )
         : input;
+    if(actual!==input && c.assistPercent!=null && c.assistPercent<100){
+      const k=clamp((c.assistPercent-50)/50);
+      actual.gas=mix(input.gas||0,actual.gas,k);
+      actual.brake=mix(input.brake||0,actual.brake,k);
+    }
     c.step(actual, dt, assist);
     if (t.arena && !c.parked) this.drivingTime += dt;
     this.metres += c.speed * dt;

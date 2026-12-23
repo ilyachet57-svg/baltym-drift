@@ -13,6 +13,9 @@ import {
   readGrid,
   inRun,
   finished,
+  draw,
+  due,
+  roundName,
 } from './qualifying.js';
 
 const CUP = 'baltym-q1';
@@ -52,7 +55,7 @@ export class QualRoom {
       accept: (link) => this.accept(link),
       lost: (reason) => this.fail(reason),
     }));
-    const error = await radio.begin({ op: 'hi', cup: CUP, name: this.name, avatar: this.avatar });
+    const error = await radio.begin({ op: 'hi', cup: CUP, name: this.name, avatar: this.avatar, bracket: 1 });
     if (this.closed) return;
     if (error) return this.fail(error);
     if (!this.host) {
@@ -83,6 +86,7 @@ export class QualRoom {
           SEND(link, { op: 'refuse', reason: !invited ? 'format' : t.attempt ? 'running' : 'full' });
           return;
         }
+        link.bracket = msg.bracket === 1;
         this.links.set(slot, link);
         this.sync('seat', slot);
         return;
@@ -104,6 +108,17 @@ export class QualRoom {
     const t = readGrid(msg.grid, msg.slot);
     if (!t) return;
     const old = this.grid;
+    if (old?.series === t.series) {
+      // Draw once, only after the two-pass board. A same-series update
+      // must not replace any immutable marks or rearrange the draw.
+      if (old.seeds && (old.drawId !== t.drawId || JSON.stringify(old.seeds) !== JSON.stringify(t.seeds))) return;
+      if (!old.seeds && t.seeds && (msg.op !== 'standings' || !finished(old))) return;
+      if (old.attempt && (old.drivers.length !== t.drivers.length ||
+        old.drivers.some(p=>{
+          const next=t.drivers.find(row=>row.slot===p.slot);
+          return !next || p.scores.some((v,i)=>v!==null && JSON.stringify(next.scores[i])!==JSON.stringify(v));
+        }))) return;
+    }
     if (msg.op === 'seat') {
       if (t.attempt || this.online) return;
       this.slot = msg.slot;
@@ -116,7 +131,7 @@ export class QualRoom {
         old.attempt + 1 !== t.attempt ||
         t.id !== old.id ||
         t.light !== old.light ||
-        !this.me?.ready ||
+        (due(old,this.me) && !this.me.ready) ||
         !inRun(t)
       )
         return;
@@ -128,6 +143,11 @@ export class QualRoom {
       return;
     this.grid = t;
     if (msg.op === 'run') {
+      if (this.me.scores[t.attempt - 1] !== null) {
+        this.pending=undefined;
+        this.update();
+        return;
+      }
       const now = performance.now();
       const wait = this.radio.clock.remaining(msg.stamp, now);
       this.drive(now + (wait === undefined ? 3000 : Math.max(1000, wait)));
@@ -146,7 +166,7 @@ export class QualRoom {
     if (op !== 'run') this.update();
   }
   toggle() {
-    if (!this.online || this.host || this.pending !== undefined || inRun(this.grid) || finished(this.grid))
+    if (!this.online || this.host || this.pending !== undefined || inRun(this.grid) || finished(this.grid) || !due(this.grid,this.me))
       return;
     this.pending = !this.me.ready;
     SEND(this.radio.link, {
@@ -157,20 +177,30 @@ export class QualRoom {
     });
     this.update();
   }
+  get supportsDraw() {
+    return this.host && [...this.links.values()].every(link=>link.bracket);
+  }
+  tournament() {
+    if (!this.online || !this.supportsDraw || !draw(this.grid)) return;
+    this.sync();
+  }
   go() {
     if (!this.online || !this.host || !launch(this.grid)) return;
     const when = performance.now() + 3650;
     this.sync('run', undefined, this.radio.clock.stamp(when));
     // Never let an unresponsive tab hold everyone at the finish line.
     this.limit = setTimeout(() => this.expire(), TIME + GRACE + 3650);
-    this.drive(when);
+    if (this.me.scores[this.grid.attempt - 1] === null) this.drive(when);
+    else this.update(); // A spectator host still schedules the final and enforces the timer.
   }
   drive(when) {
     this.pending = undefined;
     this.end = when + TIME;
     this.timer = setTimeout(() => this.timedOut(), Math.max(0, this.end - performance.now()));
     const { series, attempt, id, light } = this.grid;
-    this.start(id, light, when, { type: 'live', series, attempt, until: this.end });
+    const cup = { type: 'live', series, attempt, until: this.end };
+    if (this.grid.seeds) cup.roundName = roundName(this.grid,attempt);
+    this.start(id, light, when, cup);
   }
   timedOut() {
     if (!this.end) return;

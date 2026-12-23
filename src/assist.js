@@ -71,7 +71,7 @@ function freeRack(car, u, speed, beta, frontVelocity, raw) {
   const rolling = smooth(2, 7, speed) * smooth(1, 3.5, u);
   // Mechanical trail acts on the released wheel. Keeping the same input
   // won't hold a drift angle: full steering still overrides the return.
-  const trail = Math.pow(car.spec.tune.trail * 0.01, 0.44);
+  const trail = Math.pow(car.spec.tune.trail * 0.01, 0.44)*(1+(car.spec.tune.caster-40)*0.003);
   const road = Math.atan2(frontVelocity, Math.max(1.8, u));
   const path = (car.ay * Math.cos(beta) + car.ax * Math.sin(beta)) / Math.max(4, speed);
   const counter = smooth(2, 16, (-Math.sign(steer) * beta) / DEG);
@@ -106,7 +106,13 @@ export function steeringTarget(
   const spec = car.spec,
     steer = car.turn,
     t = car.throttle;
-  const raw = (steer * spec.lock * DEG) / (1 + speed * (mode === 0 ? 0.055 : 0.115));
+  // At a backwards entry there can be ample sideways speed but very
+  // little rolling speed across the front axle. Preserve the driver's
+  // available rack travel as the car passes through 90 degrees.
+  const rackPace = mode === 0 && car.gear > 0
+    ? mix(speed, Math.abs(u), smooth(62, 84, Math.abs(beta) / DEG))
+    : speed;
+  const raw = (steer * spec.lock * DEG) / (1 + rackPace * (mode === 0 ? 0.055 : 0.115));
   if (mode === 0 || car.gear < 0 || u <= 1.5) {
     car.swingLoad = car.flick = 0;
     car.charge = car.throttle;
@@ -133,7 +139,9 @@ export function steeringTarget(
   // In Sport, include the turn of the actual velocity vector. Ease off
   // steering effort before the body outruns the countersteer. A collision
   // can still turn the car faster: no hard clamp on yaw or sideslip.
-  const rate = mode === 1 ? mix(pathRate, course, 0.48 * (1 - swing)) : pathRate;
+  const strength = clamp((car.assistPercent ?? mode*50)/50,0,2);
+  const intervention=mode===2?clamp(strength-1):0;
+  const rate = mix(pathRate, course, 0.48 * (1 - swing)*(1-intervention));
   let angularAcceleration = (desired - beta) * stiffness + (rate - car.r) * damping;
   // With the rear tyres sliding under the lever, let the driver change yaw
   // with the front axle instead of trying to hold an entry angle.
@@ -146,21 +154,27 @@ export function steeringTarget(
   } else if (side * turn >= -0.08 && side * angularAcceleration < 0 && !car.brake) {
     // Cutting the throttle with neutral steering is not a request for
     // opposite lock. Ease the return until the driven wheels regain grip.
-    const coast = (course - car.r) * 3.8 - beta * 1.6;
+    // A little maintenance throttle should retain more angle than a full
+    // lift. Relax the rack near neutral only; a deliberate counter-tap
+    // and a powered side change still use the driver's normal response.
+    // The path follower already meters its own corrections at 20 Hz.
+    const fullHelp = mode===2 && intervention===1;
+    const feather = fullHelp ? 0 : smooth(0.04, 0.3, t) * smooth(0.74, 0.42, t);
+    const coast = (course - car.r) * 3.8 - beta * (1.6 - 0.95 * feather);
     const relaxed =
       smooth(0.55, 0.03, Math.abs(steer)) *
-      smooth(0.6, 0.05, t) *
+      (fullHelp ? smooth(0.6, 0.05, t) : smooth(0.79, 0.39, t)) *
       smooth(3, 17, Math.abs(beta) / DEG) *
       smooth(3, 8, speed) *
       smooth(0.05, 0.65, Math.abs(car.swingLoad));
-    angularAcceleration = mix(angularAcceleration, coast, Math.max(car.lift * 0.91, relaxed * 0.71));
+    angularAcceleration = mix(angularAcceleration, coast, Math.max(car.lift * 0.91, relaxed * (0.71 + 0.245 * feather)));
   }
-  if (mode === 1) {
+  if (intervention < 1) {
     const shift = car.r - course;
     const sign = Math.sign(shift);
     const edge = smooth(62, 105, Math.abs(shift) / DEG);
     const cap = (94 * DEG - Math.abs(shift)) * 7.5;
-    angularAcceleration -= sign * edge * Math.max(0, sign * angularAcceleration - cap);
+    angularAcceleration -= (1-intervention) * sign * edge * Math.max(0, sign * angularAcceleration - cap);
   }
   const momentAim = angularAcceleration * spec.inertia;
   const requested = clamp((momentAim - rearMoment) / (car.a * frontGrip), -0.91, 0.91);
@@ -168,8 +182,11 @@ export function steeringTarget(
   const counter = Math.atan2(frontVelocity, Math.max(3.8, Math.abs(u))) + slipAngle;
   const antiSpin = smooth(8, 24, Math.abs(beta + 0.17 * (car.r - course)) / DEG);
   const engagement =
-    smooth(0.8, 2.6, u) * smooth(1.6, 5.5, speed) * (mode === 2 ? 1 : mix(0.897, 0.992, antiSpin));
-  return mix(raw, counter, engagement);
+    smooth(0.8, 2.6, u) * smooth(1.6, 5.5, speed) * mix(mix(0.897, 0.992, antiSpin),1,intervention);
+  const guided = mix(raw,counter,engagement);
+  if(strength>=1)return guided;
+  const rack=freeRack(car,u,speed,beta,frontVelocity,(steer*spec.lock*DEG)/(1+speed*0.055));
+  return mix(rack,guided,strength);
 }
 
 // Look ahead at most 90 m at 20 Hz. v² = lateral acceleration / curvature.

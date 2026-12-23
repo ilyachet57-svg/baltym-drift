@@ -158,6 +158,29 @@ function raceWing(b, form, twin, rear) {
 // All surfaces go to the joint-6 batches supplied by shell(), including the
 // brackets and hardware. No additional scene nodes or per-frame updates.
 export function spoilers(b, form) {
+  if (b.custom?.spoiler) {
+    const rear = b.wagon ? hatchShoes(b) : null;
+    if (b.custom.spoiler === 1) {
+      // Low black rubber lip fixed to the trailing edge. The wagon carries
+      // a short upper visor on the tailgate rather than a saloon boot lip.
+      if (b.wagon) return visor(b, false, rear);
+      const shape = span(b.low).map(u=>{
+        const x=u*.65, z=b.size.rear-.024-.043*u**6;
+        const y=deck(b,form,x,z);
+        return [[x,y-.008,z-.059],[x,y+.01,z-.057],[x,y+.047,z+.017],
+          [x,y+.045,z+.026],[x,y+.012,z+.013],[x,y-.007,z]];
+      });
+      solid(b.trim,rubber,shape);
+      return;
+    }
+    raceWing(b,form,true,rear);
+    // Matching bridge between the two blades, tied to the boot-lid joint.
+    const z=b.wagon?b.size.roof+.22:b.size.rear-.107;
+    const y=b.wagon?1.418:deck(b,form,.46,z-.045)+.232;
+    for(const s of [-1,1])
+      plate(b.metal,satin,s*.283,.012,[[y,z-.052],[y+.1,z-.026],[y+.093,z+.066],[y,z+.037]]);
+    return;
+  }
   const id = b.cfg.wing;
   if (id === 1) return;
   const rear = b.wagon ? hatchShoes(b) : null;

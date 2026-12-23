@@ -355,6 +355,7 @@ export function headlights(material, six, ice, workshop = false) {
      }
      float glint=1.-smoothstep(.01,.036+fwidth(p.y),abs(p.y-.315+.11*p.x));
      outgoingLight=mix(lamp,blinker,marker)+vec3(.145,.19,.24)*(glint+.53*smoothstep(.28,.48,p.y))*seam;
+     if(lightUV.x>1.5) outgoingLight=diffuseColor.rgb*(1.12+.32*dusk);
      #include <opaque_fragment>
   `
       );

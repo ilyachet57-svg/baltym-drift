@@ -1,6 +1,7 @@
 import { sampleCourse, sectorProjection } from './cup-guide.js';
 import { BAYS, RINGS, SLALOM } from './plaza.js';
 import { number } from './math.js';
+import { ZONE_HALF } from './clip-guide.js';
 
 export function projection(track, w = 150, h = 100, pad = 10) {
   const b = track.bounds;
@@ -44,11 +45,15 @@ export class MiniMap {
     this.pos = sector ? sector.pos : projection(t, 240, 194, 18);
     this.rotation = sector?.angle || 0;
     this.marks = t.cup?.zones.map((z) => this.pos(t.at(z.centre, z.side * z.edge)));
+    if (!t.cup && !t.school && !t.arena)
+      this.outside = t.clips?.map(z => this.pos(t.at(z.s, z.side * (t.half - 1))));
     this.g = canvas.getContext('2d');
     this.path = new Path2D();
     this.points = path.map((p) => this.pos(p));
     for (const p of this.points) this.path.lineTo(...p);
     if (!t.cup) this.path.closePath();
+    this.progress = new Path2D();
+    this.visited = 0;
   }
   draw(run, others) {
     const g = this.g;
@@ -65,16 +70,21 @@ export class MiniMap {
     g.lineWidth = this.track.arena ? 2.5 : 6;
     g.strokeStyle = '#f6fcffcf';
     g.stroke(this.path);
-    g.beginPath();
     const cup = this.track.cup;
     const fraction = cup
       ? Math.max(0, Math.min(1, (run.approach - cup.spawn) / (cup.finish - cup.spawn)))
       : run.fraction;
     const count = Math.round(fraction * this.points.length);
-    for (let i = 0; i < count; i++) g.lineTo(...this.points[i]);
+    // Append only newly passed segments. Rebuild at the lap boundary
+    // or when scrubbing a replay backwards.
+    if (count < this.visited) {
+      this.visited = 0;
+      this.progress = new Path2D();
+    }
+    while (this.visited < count) this.progress.lineTo(...this.points[this.visited++]);
     g.lineWidth = 6;
     g.strokeStyle = '#ff5424';
-    g.stroke();
+    g.stroke(this.progress);
     const dot = (pt, c, r) => {
       g.fillStyle = c;
       g.beginPath();
@@ -106,11 +116,23 @@ export class MiniMap {
       dot(this.points[this.points.length - 1], '#fff', 6);
       for (const z of cup.zones) {
         const i = z.index;
-        const ink = i < j.next ? (j.fills[i] > 0.1 ? '#91ffd1' : '#a2b3c1') : z.color;
+        const ink = i < j.next
+          ? j.fills[i] >= .75 ? '#91ffd1' : j.fills[i] > 0 ? '#ffd06a' : '#ff695c'
+          : z.color;
         if (i === j.next) dot(this.marks[i], '#fff', 12);
         dot(this.marks[i], ink, i === j.next ? 9 : 6.5);
       }
-    } else dot(this.points[0], '#fff', 6);
+    } else {
+      dot(this.points[0], '#fff', 6);
+      if (this.outside && run.clips) {
+        for (let i = 0; i < this.outside.length; i++) {
+          const zone = this.track.clips[i];
+          const hit = run.clips.has(zone);
+          const passed = run.started && run.distance >= 0 && run.near?.s >= zone.s + ZONE_HALF;
+          dot(this.outside[i], hit ? '#78ffcf' : passed ? '#ff8961' : '#ffcd56', hit ? 5.3 : 4.1);
+        }
+      }
+    }
     for (const o of others)
       if (o.id !== run.focusId) dot(this.pos(o), '#5afff3', this.track.arena ? 4.65 : 8);
     const friend = run.focusId && others.find((o) => o.id === run.focusId);

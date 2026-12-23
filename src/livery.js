@@ -171,7 +171,7 @@ export function decalAtlas(config, reduced = false) {
     // must not bleed into the glass when the mip level changes.
     g.fillStyle = '#14181f';
     g.fillRect(262, 901, 208, 48);
-    lettering(g, ['ЖИГУЛИ  2105', 'LADA  1600', 'ЛАДА  2104'][config.model], 365, 927, 32, '#d6d6ce', 194);
+    lettering(g, ['ЖИГУЛИ  2105', 'LADA  1600', 'ЛАДА  2104','ЖИГУЛИ  2101'][config.model], 365, 927, 32, '#d6d6ce', 194);
     g.fillStyle = config.model === 1 ? '#90221f' : '#192232';
     g.fillRect(477, 901, 88, 122);
     g.strokeStyle = '#ece8dc';

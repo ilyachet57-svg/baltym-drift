@@ -61,6 +61,7 @@ function crowdShell(shell, trim, bulbs, stop, lights) {
 
 export function outline(body, b, crowdLights = null, mirrors = false) {
   const { size: d, classic, wagon, cfg } = b;
+  const custom = b.custom || {};
   const low = b.low || mirrors;
   const shell = new Batch(b.paint.mat),
     trim = new Batch(b.trim.mat);
@@ -175,7 +176,7 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
           [x + sign * 0.102, 0.296, z],
           [x + sign * 0.108, 0.296, z],
           0.168,
-          [0xbdbfc0, 0x45474c, 0x976333, chrome, 0x999ba0, 0xed507f, 0xa2e9ff][cfg.wheels],
+          [0xbdbfc0, 0x45474c, 0x976333, chrome, 0x999ba0, 0xed507f, 0xa2e9ff, 0xd9e1eb, 0xdeb66e][cfg.wheels],
           10
         );
         trim.pipe([x + sign * 0.108, 0.296, z], [x + sign * 0.111, 0.296, z], 0.073, 0x54575d, 6);
@@ -207,7 +208,8 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
       shell,
       [[z - sgn * 0.055, 0.26], [z, 0.419], upper].map((p) => spread(p, 0.776))
     );
-    if (cfg.kit) {
+    const open = front ? custom.noFront : custom.noRear;
+    if (cfg.kit && !open) {
       // Same mounting stations as the close mesh, just three profile rows.
       const {foot,row,snow,race,at} = bumperFit(b,front);
       const profile = [[foot,-0.01],[0.393,0],[0.437,-0.065]];
@@ -219,7 +221,9 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
       else if (!race) band(0.71,0.352,0.027,rubber);
       if (front && !snow) band(race ? 0.412 : 0.37,foot+0.036,0.09,black);
       if (!front && race) band(0.711,foot,0.143,rubber);
-    } else trim.box(0,0.378,front ? d.nose+0.045 : d.tail-0.045,1.641,0.112,0.094,classic ? chrome : 0x6c747e);
+    } else if (!open) trim.box(0,0.378,front ? d.nose+0.045 : d.tail-0.045,1.641,0.112,0.094,classic ? chrome : 0x6c747e);
+    if (front && custom.lip && !open)
+      trim.box(0, cfg.kit === 2 ? .148 : .194, d.nose - .011, 1.586, .039, .127, rubber);
     if (!low) continue;
     if (cfg.tow) {
       const p = (dx,y,dz) => [strapX(cfg,front)+dx,y,(front ? d.nose : d.tail)+sgn*dz];
@@ -230,7 +234,8 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
       mat.quad([x - w, y - h, z], [x + w, y - h, z], [x + w, y + h, z], [x - w, y + h, z], tint, uv);
     if (front) {
       trim.box(0, 0.623, z - 0.021, 1.462, 0.213, 0.032, black);
-      lamp(stripe, 0, 0.369, d.nose - (cfg.kit ? 0.029 : 0.023), -0.264, 0.058, white, portion(0, 768, 560, 122));
+      lamp(stripe, 0, 0.369, open ? d.front-.018 : d.nose - (cfg.kit ? 0.029 : 0.023), -0.264, 0.058, white, portion(0, 768, 560, 122));
+      if (custom.frontLamps) continue;
       for (const s of [-1, 1]) {
         lamp(
           bulbs,
@@ -241,26 +246,28 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
           0.078,
           cfg.lights === 1 ? 0xd2eeff : 0xffde98
         );
-        if (classic) lamp(bulbs, s * 0.45, 0.63, z - 0.049, 0.075, 0.075, 0xe8ce98);
+        if (classic && !d.early) lamp(bulbs, s * 0.45, 0.63, z - 0.049, 0.075, 0.075, 0xe8ce98);
+        if (open) continue;
         if (cfg.kit === 3) lamp(bulbs,0.099*s,0.546,d.nose-0.061,0.076,0.077,0xffcb67);
         if (cfg.lights === 2) lamp(bulbs,(cfg.kit===3 ? 0.297 : 0.269)*s,0.546,d.nose-0.061,0.076,0.077,0xffcb67);
       }
     } else {
-      for (const s of [-1, 1])
+      if (!custom.rearLamps) for (const s of [-1, 1])
         lamp(
           stop,
-          s * (wagon ? 0.65 : 0.515),
+          s * (wagon ? 0.65 : d.early ? 0.555 : 0.515),
           0.625,
           z + 0.034,
-          wagon ? 0.089 : 0.185,
-          wagon ? 0.123 : 0.085,
+          wagon ? 0.089 : d.early ? 0.121 : 0.185,
+          wagon ? 0.123 : d.early ? 0.054 : 0.085,
           white
         );
       lamp(stripe, 0, 0.611, z + 0.026, 0.265, 0.059, white, portion(0, 768, 560, 122));
     }
   }
-  const twin = cfg.wing === 4;
-  if (twin || cfg.wing === 2) {
+  const wing = custom.spoiler ? (custom.spoiler === 2 ? 4 : 0) : cfg.wing;
+  const twin = wing === 4;
+  if (twin || wing === 2) {
     const z = wagon ? B+0.22 : R-0.107;
     const h = wagon ? 1.418 : (classic ? 0.849 : 0.845)+(twin ? 0.232 : 0.184);
     const width = (wagon ? 1.384 : 1.496)+(twin ? 0.046 : 0);
@@ -272,8 +279,8 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
         [x,h,z+0.05],[x,h,z-0.048],black);
       if (twin) trim.box(sign*width/2,h+0.045,z+0.016,0.012,0.15,0.22,black);
     }
-  } else if (cfg.wing !== 1) {
-    const duck = cfg.wing === 3;
+  } else if (wing !== 1) {
+    const duck = wing === 3;
     if (wagon) trim.box(0,duck ? 1.368 : 1.35,B+(duck ? 0.148 : 0.11),1.282,0.036,0.315,rubber);
     else shell.box(0,duck ? 0.865 : 0.827,R-(duck ? 0.11 : 0.077),1.31,duck ? 0.115 : 0.068,0.187,white);
   }
@@ -290,7 +297,7 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
     meshes = [shell.finish(body)];
   } else if (crowdLights) {
     meshes = [crowdShell(shell, trim, bulbs, stop, crowdLights).finish(body), stripe.finish(body)];
-  } else meshes = [shell, trim, stripe, bulbs, stop].map((batch) => batch.finish(body));
+  } else meshes = [shell, trim, stripe, bulbs, stop].map((batch) => batch.finish(body)).filter(Boolean);
   for (const [i, m] of meshes.entries()) {
     // In large meetings the shell and running gear already cover the tiny lamp and decal faces.
     if (crowdLights ? i === 0 : !mirrors || i < 2) m.layers.set(2);

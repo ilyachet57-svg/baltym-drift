@@ -5,9 +5,9 @@ import { wheelOffset, wheelTrack } from './fitment.js';
 import { skin, frame, inset } from './panels.js';
 import { smooth, TAU } from './math.js';
 
-const rims = [0xf5f5ec, 0x44484b, 0xda9247, 0xced4dc, 0x999ba0, 0xed507f, 0xa2e9ff];
-const spokes = [10, 6, 8, 18, 0, 5, 12];
-const widths = [0.032, 0.045, 0.037, 0.023, 0, 0.073, 0.032];
+const rims = [0xf5f5ec, 0x44484b, 0xda9247, 0xced4dc, 0x999ba0, 0xed507f, 0xa2e9ff, 0xd9e1eb, 0xdeb66e];
+const spokes = [10, 6, 8, 18, 0, 5, 12, 14, 4];
+const widths = [0.032, 0.045, 0.037, 0.023, 0, 0.073, 0.032, 0.028, 0.068];
 const slotsFor = (model) => (model === 1 ? 16 : model === 2 ? 12 : 8);
 // The steel wheel has a rolled outer flange and recessed pressed centre.
 // The 1600 gets a dished stainless hub cap. The other two use exposed bolts.
@@ -39,7 +39,7 @@ function pressedWheel(w, disk, sides, model, low) {
     inset(w, locate, width, 0.016, 0.0075, 0x0f1319, 0.0045, low ? 2 : 4);
     if (!low) frame(w, locate, width + 0.006, 0.022, 0.01, 0.003, -0.002, 0x727d85, 3, 0.005);
   }
-  if (model === 1) {
+  if (model === 1 || model === 3) {
     if (low) disk(0.072, 0.109, 0.111, rim, 0.065, sides);
     return;
   }
@@ -207,7 +207,16 @@ export function wheelGeo(style, mat, low, model = 0, workshop = false, offset = 
   for (let i = 0; i < cnt; i++) {
     const a = (i * TAU) / cnt;
     const p = (x, r, d) => [x, r * Math.cos(a) - d * Math.sin(a), r * Math.sin(a) + d * Math.cos(a)];
-    const twist = style === 3 ? 0.028 : style === 6 ? -0.02 : 0;
+    const twist = style === 7 ? .048 : style === 3 ? 0.028 : style === 6 ? -0.02 : 0;
+    if (style === 8) {
+      const plate=[p(.092,.044,-.029),p(.108,.159,-.037),p(.108,.159,.037),p(.092,.044,.029)];
+      const deep=plate.map(([x,y,z])=>[x-.021,y,z]);
+      w.face(plate,rim);
+      for(let j=0;j<4;j++) w.quad(plate[j],plate[(j+1)%4],deep[(j+1)%4],deep[j],0x815326);
+      for(const k of [-1,1])w.pipe(p(.095,.137,k*.021),p(.102,.182,k*.044),.015,rim,7);
+      w.quad(p(.094,.066,-.009),p(.11,.15,-.013),p(.11,.15,.013),p(.094,.066,.009),0x6a4624);
+      continue;
+    }
     if (!low) {
       // A forged spoke widens at the barrel and blends into the hub.
       // Five cross sections share vertices through the shoulder highlights.
@@ -390,7 +399,7 @@ export function wheels(parent, cfg, mat, low, metal, workshop = false) {
   }
   const tyres = set(geo, mat);
   tyres.name = 'Tyres';
-  const caps = cfg.model === 1 && steel && !low ? set(capGeometry(metal), metal) : null;
+  const caps = (cfg.model === 1 || cfg.model === 3) && steel && !low ? set(capGeometry(metal), metal) : null;
   const pivot = new T.Euler(0, 0, 0, 'YXZ');
   const pose = new T.Matrix4(),
     turn = new T.Matrix4();

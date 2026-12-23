@@ -4,7 +4,8 @@ export const READY_LAYOUTS = ['Классика', 'Спорт', 'Левша'];
 export const PIECES = {
   left: 'Влево',
   right: 'Вправо',
-  slider: 'Руль',
+  slider: 'Ползунок',
+  wheel: 'Руль',
   zero: 'Центр',
   gas: 'Газ',
   brake: 'Тормоз',
@@ -133,7 +134,10 @@ export function pedalRects(settings, layout, w, h, wide, analog, tilt, autoFit =
   const leftY = bottom - unit * (sport ? 0.64 : 0.5);
   const step = unit * 1.14;
   const left = L + unit * 0.5;
-  if (analog) box('slider', L + unit * (wide ? 1.19 : 1.06), leftY, wide ? 2.38 : 2.12, 0.8);
+  const wheel = settings.controls === 'wheel';
+  const diameter = wide ? 1.94 : 1.91;
+  if (wheel) box('wheel', L + unit * diameter * .5, bottom - unit * diameter * .5, diameter, diameter);
+  else if (analog) box('slider', L + unit * (wide ? 1.19 : 1.06), leftY, wide ? 2.38 : 2.12, 0.8);
   else {
     box('left', left + (mirror ? step : 0), leftY, 1, 1);
     box('right', left + (mirror ? 0 : step), leftY, 1, 1);
@@ -144,7 +148,10 @@ export function pedalRects(settings, layout, w, h, wide, analog, tilt, autoFit =
   const side = sport ? 'hand' : 'clutch';
   const opposite = sport ? 'clutch' : 'hand';
   if (!sport || settings.clutch) box(opposite, other, bottom - unit * 1.49, 0.97, 0.74);
-  if (sport || settings.clutch) box(side, left + (tilt ? step : wide ? unit * 1.19 : step), auxY, 1.01, 0.72);
+  if (sport || settings.clutch) {
+    if (wheel) box(side, L + unit * (wide ? 2.57 : .96), bottom - unit * (wide ? 1.43 : 2.54), 1.01, .72);
+    else box(side, left + (tilt ? step : wide ? unit * 1.19 : step), auxY, 1.01, 0.72);
+  }
   if (tilt) {
     const single = sport || settings.clutch;
     box(

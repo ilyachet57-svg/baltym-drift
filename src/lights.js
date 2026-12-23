@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { dimensions } from './dimensions.js';
+import { details } from './build-detail.js';
 import { clamp } from './math.js';
 
 // The beam origin follows the rendered chassis, including the model-specific
@@ -14,15 +15,16 @@ export function lampUniforms() {
     dusk: { value: 0 },
   };
 }
-export function placeLight(u, slot, car, cfg, offset) {
+export function placeLight(u, slot, car, cfg, offset, custom = details(cfg)) {
+  const { frontLamps, rearLamps } = custom;
   const fx = Math.sin(car.yaw),
     fz = -Math.cos(car.yaw);
   u.carLight.value[slot].set(car.x - offset * fx, car.z - offset * fz, fx, fz);
   u.beam.value[slot].set(
     cfg.lights === 1 ? 1 : 0,
-    cfg.lights === 2 ? 1.38 : 1,
+    frontLamps ? 0 : cfg.lights === 2 ? 1.38 : 1,
     clamp(Math.max(car.brake, car.hand)),
-    car.gear < 0 ? 1 : 0
+    rearLamps ? -1 : car.gear < 0 ? 1 : 0
   );
   u.lightsOn.value = slot + 1;
 }
@@ -59,6 +61,9 @@ uniform int lightsOn;
 uniform float dusk;
 vec3 lightSpill(vec3 p, vec3 n, float ground) {
   vec3 power=vec3(0.);
+  // At the 34 m range limit the upper edge is below 2 m. No cone
+  // reaches the treetops, high flakes or the top of a banner.
+  if(p.y>=2.)return power;
   for(int i=0;i<4;i++){
     if(i>=lightsOn)break;
     vec4 lamp=carLight[i];
@@ -71,6 +76,7 @@ vec3 lightSpill(vec3 p, vec3 n, float ground) {
     float z=s-1.73;
     if(z>0.){
       float reach=19.+15.*dusk+9.*(bulb.y-1.);
+      if(z>=reach || p.y>=1.06+.028*z)continue;
       float spread=.273+z*.158;
       float delta=abs(x-.552-.026*z);
       float lobe=1./(1.+1.62*delta*delta/(spread*spread));
@@ -90,7 +96,7 @@ vec3 lightSpill(vec3 p, vec3 n, float ground) {
       float facing=mix(.24+.89*max(0.,-dot(n.xz,lamp.zw)),1.,ground);
       vec3 tint=mix(vec3(1.,.792,.558),vec3(.515,.82,1.),bulb.x);
       power+=tint*bulb.y*(.21+.54*dusk)*cutoff*facing*(flood+near);
-    } else if(s< -1.78 && s> -9. && x<4.){
+    } else if(s< -1.78 && s> -9. && x<4. && bulb.w>=0.){
       float back=-s-2.32;
       float stripe=abs(x-.605);
       float width=.41+max(0.,back)*.25;
@@ -144,12 +150,14 @@ export function receiveLamps(material, u) {
 // a vertical slice facing the eye. The rendered body and surface still
 // occlude the light at its real depth, including through a tandem pass.
 export function shafts(parent, cfg, u) {
+  const custom = details(cfg);
   const g = new T.BufferGeometry();
   const { lamp, tailLamp } = dimensions(cfg.model);
   const points = [],
     corners = [],
     indices = [];
   for (let part = 0; part < 3; part++) {
+    if (part === 2 ? custom.rearLamps : custom.frontLamps) continue;
     const [span, y, z] = part === 2 ? tailLamp : lamp;
     for (const s of [-1, 1]) {
       const base = points.length / 3;

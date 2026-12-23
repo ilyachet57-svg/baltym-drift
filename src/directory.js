@@ -107,6 +107,7 @@ export class Directory {
         `
       ${message ? `<p class="warning">${message}${retry ? ` <button class="textButton" data-action="rooms-retry">${retry.host ? 'Создать заново' : 'Повторить вход'}</button>` : ''}</p>` : ''}
       <div class="openFilters">${tabs('room-filter', allNames, this.filter)}${btn('reset', 'rooms-reload', 'Обновить комнаты')}</div>
+      <div id="roomTotals" class="roomTotals" hidden><span>В открытых комнатах</span><strong></strong><span></span></div>
       <div id="openList"><p class="helpText" role="status">Ищем свободные места…</p></div>
       <div class="openPages" id="openPages" hidden>${btn('prev', 'rooms-prev', 'Предыдущая страница')}<span></span>${btn('next', 'rooms-next', 'Следующая страница')}</div>
       <div class="openActions">${action('rooms-create', 'Создать', 'users')}${action('online-code', 'По коду', 'share', 'secondary')}</div>
@@ -142,6 +143,13 @@ export class Directory {
       if (!Array.isArray(data.rooms)) throw Error('missing rooms');
       if (this.request !== abort || !target.isConnected) return;
       const rooms = data.rooms.slice(0, 24).filter(validListing);
+      const totals = $('roomTotals');
+      totals.hidden = !Number.isSafeInteger(data.online) || !Number.isSafeInteger(data.available)
+        || data.online < data.available || data.available < 0;
+      if (!totals.hidden) {
+        totals.children[1].textContent = 'Онлайн ' + data.online;
+        totals.children[2].textContent = 'Комнат ' + data.available;
+      }
       this.more = data.more === true && rooms.length > 0;
       const pages = $('openPages');
       pages.hidden = this.pages.length === 1 && !this.more;
@@ -169,6 +177,7 @@ export class Directory {
     } catch {
       if (this.request !== abort || !target.isConnected) return;
       failed = true;
+      $('roomTotals').hidden = true;
       retry = attempt < 2 && navigator.onLine !== false &&
         (!status || status === 200 || status === 408 || status === 429 || status >= 500);
       this.current = [];

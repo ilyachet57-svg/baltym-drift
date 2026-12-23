@@ -71,9 +71,15 @@ export function bankMaterial(maps) {
         vec3 normal=normalize(mix(n,face,.72*max(compaction.x,compaction.y)));
         vec3 slope=normalize(normal+vec3(micro.x+grain.x,0.,micro.y+grain.y)*(.72-.3*compaction.x));
         float light=dot(slope,sun);
-        float ao=.69+.32*smoothstep(.0,.36,p.y+.26*(h-.49));
+        float ao=.62+.42*smoothstep(.0,.41,p.y+.26*(h-.49));
         vec3 snow=snowColor*col*ao*(.88+.33*h);
         snow*=vec3(.68,.74,.85)+sunTint*(.065+.47*max(0.,light))+.13*light;
+        // A cooler cut face and a wind-packed crest remain readable in
+        // a whiteout. Both follow displaced vertices after an impact.
+        float wall=(1.-smoothstep(.45,.94,normal.y))*(1.-compaction.x);
+        float crown=smoothstep(.31,.67,p.y+.19*grain.x)*(1.-compaction.x);
+        snow*=1.-vec3(.22,.127,.041)*wall;
+        snow+=snowColor*crown*(.102+.169*h);
         snow*=1.-.20*compaction.x+.16*compaction.y*(1.-compaction.x);
         snow*=1.-vec3(1.,.87,.68)*castShade(p);
         if(dusk>.23){
@@ -115,7 +121,8 @@ export function drift(bank, points, rnd, height = 1, scale = 1) {
   const loose = [];
   for (let i = 0; i < rows; i++) {
     const p = points[i];
-    const h = (0.78 + rnd() * 0.23 + 0.145 * Math.sin(p.s * 0.56) + 0.09 * Math.sin(p.s * 0.204)) * height;
+    const h = (0.83 + rnd() * 0.23 + 0.145 * Math.sin(p.s * 0.56) + 0.09 * Math.sin(p.s * 0.204)
+      + 0.067 * Math.sin(p.s * 1.17)) * height;
     for (let j = 0; j < width; j++) {
       const [w, y] = cols[j],
         l = (w + (rnd() - 0.5) * 0.228) * scale;

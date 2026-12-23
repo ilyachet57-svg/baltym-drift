@@ -29,12 +29,14 @@ export function fallingSnow(scene, lights) {
       ...lights,
       clock: { value: 0 },
       height: { value: 1 },
+      extent: { value: new T.Vector2() },
       motion: { value: new T.Vector3() },
       street: { value: new T.Vector3() },
     },
     vertexShader: `
       ${headlamps}
       uniform float clock,height;
+      uniform vec2 extent;
       uniform vec3 motion,street;
       attribute vec2 seeds;
       varying vec4 snow;
@@ -49,7 +51,10 @@ export function fallingSnow(scene, lights) {
         vec4 mv=viewMatrix*vec4(pos,1.);
         gl_Position=projectionMatrix*mv;
         float dist=-mv.z;
-        if(dist<.66||pos.y<.027||dot(p,p)>width*width*.25){
+        // Most flakes are behind or beside the camera. Include the
+        // whole 20 px point sprite before skipping its light calculation.
+        if(dist<.66||pos.y<.027||dot(p,p)>width*width*.25||
+           any(greaterThan(abs(gl_Position.xy),extent*gl_Position.w))){
            gl_Position=vec4(-2.,0.,0.,1.);gl_PointSize=1.;snow=tint=vec4(0.);return;
         }
         vec3 lamp=lightSpill(pos,vec3(0.,1.,0.),1.);
@@ -95,6 +100,8 @@ export function fallingSnow(scene, lights) {
   snow.onBeforeRender = (renderer) => {
     const target = renderer.getRenderTarget();
     mat.uniforms.height.value = target ? target.height : span;
+    const surface = target || renderer.domElement;
+    mat.uniforms.extent.value.set(1 + 22 / surface.width, 1 + 22 / surface.height);
   };
   return {
     snow,
@@ -163,6 +170,14 @@ export class Spray {
           alpha*=mix(1.,.32*smoothstep(2.7,7.,d),reflected);
           bool chip=data.w>.5&&data.w<1.5;
           if(chip)alpha*=smoothstep(1.18,3.5,d);
+          // A rotated UV does not rotate the billboard. Its widest
+          // half-extent is .745 and the tallest is .5. Include view offsets.
+          vec2 stretch=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+          vec2 centre=mv.xy*stretch+mv.z*projectionMatrix[2].xy;
+          vec2 bound=vec2(d)+stretch*vec2(.75,.51)*data.x;
+          if(alpha<.003||d<.55||any(greaterThan(abs(centre),bound))){
+            gl_Position=vec4(-2.,0.,0.,1.);state=vec4(0.);tex=vec2(0.);tint=vec3(0.);return;
+          }
           float s=sin(data.z),c=cos(data.z);
           vec2 corner=position.xy;
           tex=mat2(c,-s,s,c)*corner;
@@ -178,7 +193,6 @@ export class Spray {
           if(chip)tint=hue*(1.03+.39*c)+lamp;
           if(data.w>1.5)tint=mix(tint,vec3(.58,.66,.76),.38);
           gl_Position=projectionMatrix*mv;
-          if(alpha<.003 || d<.55)gl_Position=vec4(-2.,0.,0.,1.);
         }`,
       fragmentShader: `
         varying vec4 state;
@@ -484,15 +498,17 @@ export class Tracks {
           float ridge=1.-smoothstep(.0,.18+aa,abs(x-.736+.057*ripple));
           // Narrow centre grooves and staggered V-shaped winter tread.
           // Fade the tread at distance instead of letting it shimmer.
-          float grooves=1.-smoothstep(.015,.068+aa,abs(x-.245));
-          float stride=imprint.z*8.6+.63*x;
+          float grooves=1.-smoothstep(.015,.063+aa,min(abs(x-.245),abs(x-.485)));
+          // A stagger between the left and right tread blocks exposes the
+          // direction of travel. At high slip the blocks blend into a smear.
+          float stride=imprint.z*8.6+.73*x+.26*smoothstep(-.046,.046,imprint.x);
           float tread=1.-smoothstep(.0,.19,abs(fract(stride)-.5));
           float detail=(1.-smoothstep(.19,.74,fwidth(stride)))*(1.-imprint.w*.86);
-          float ink=(.67+.135*imprint.w+.07*ripple)-(grooves*.41+tread*.32)*detail;
+          float ink=(.69+.165*imprint.w+.07*ripple)-(grooves*.38+tread*.34)*detail;
           vec3 ice=mix(vec3(.13,.24,.34),vec3(.030,.070,.14),dusk);
           vec3 lip=mix(vec3(.924,.981,1.),vec3(.465,.58,.72),dusk);
           float start=smoothstep(.0,.68,imprint.z);
-          gl_FragColor=vec4(mix(ice,lip,ridge),imprint.y*start*(core*ink+(.31+.19*ripple)*ridge));
+          gl_FragColor=vec4(mix(ice,lip,ridge),imprint.y*start*(core*ink+(.32+.19*ripple+.09*imprint.w)*ridge));
         }`,
     });
     m.forceSinglePass = true;

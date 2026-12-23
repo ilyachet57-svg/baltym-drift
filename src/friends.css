@@ -1,0 +1,42 @@
+.paddock{box-sizing:border-box;margin:auto;padding:0;width:min(94vw,514px);max-height:calc(95dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));border:1px solid #48728d;border-radius:20px;background:#0d1e30;color:#f5fbff;overscroll-behavior:contain;touch-action:pan-y}
+.window label.assistRange{display:flex;align-items:center;gap:12px;width:100%;margin:2px 0;color:#c7e2f5;font-weight:600;font-size:13px}
+.assistRange output{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;color:#85edff}
+.assistRange input{flex:1;min-width:60px;height:38px;padding:0;accent-color:#74ebff;touch-action:none}
+.paddock::backdrop{background:#040d1bd9}
+.paddock section{padding:clamp(14px,4vw,25px);background:linear-gradient(145deg,#19354a,#0c192a 75%);display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.paddock section>*,.paddock footer small,.paddock article>div{min-width:0;overflow-wrap:anywhere}
+.paddock header,.myTag,.askFriend,.paddock article,.paddock aside,.paddock footer{display:flex;align-items:center;gap:8px}
+.paddock h2{color:#fff;font-size:23px;margin:0 auto 0 0;text-transform:uppercase;font-style:italic}
+.paddock button,.friendsEntry{font-size:13px;font-weight:700;color:#e3f8ff;background:#23415b;min-height:40px;padding:6px 12px;border-radius:10px}
+.friendsEntry{display:flex;align-items:center;margin-left:auto;justify-content:center;min-height:36px;font-size:12px;flex-shrink:0}
+.friendsEntry i:not(:empty){border-radius:8px;padding:2px 6px;background:#ff6231;margin-left:4px}
+.hasMail::after{content:'';position:absolute;right:9px;top:7px;width:9px;height:9px;border-radius:50%;background:#ff6836}
+.paddock .ice,.myTag [data-social=copy]{background:#78e6ff;color:#092332}
+.paddock .danger{background:#c0331d;color:white}
+.paddock output,.paddock small,.myTag span{display:block;color:#a6c1d9;font-size:12px;line-height:1.4}
+.paddock .active,.paddock output{color:#77e9fe}
+.paddock footer{padding-top:10px}
+.paddock footer button{flex:none}
+.myTag{flex-wrap:wrap}
+.myTag [data-social=copy]{font:700 15px monospace;letter-spacing:1px}
+.paddock input{flex:1;min-width:0;padding:9px 10px;background:#081827;border:1px solid #335571;border-radius:9px;color:white;font:16px system-ui;user-select:text;-webkit-user-select:text}
+.paddock article{padding:10px 0;border-top:1px solid #31495f;flex-wrap:wrap}
+.paddock strong{font-size:15px}
+.paddock .pilotArt{width:37px;height:37px;border-radius:11px}
+.paddock aside{margin-left:auto}
+@media(max-width:519px){.paddock aside{flex-wrap:wrap;justify-content:flex-end}.paddock button{padding-inline:9px}.friendsEntry{font-size:11px;padding:6px 8px}.window header:has(.friendsEntry) h2{font-size:clamp(15px,4.6vw,22px)}}
+@media(max-width:420px) {
+  .window header:has(.friendsEntry) {gap:8px}
+  .window.lobby .codeBar {gap:6px;flex-wrap:wrap}
+  .window.lobby .codeBar .textButton {padding-inline:6px;min-height:40px}
+  .window.lobby .codeBar .bigCode {font-size:clamp(18px,5.6vw,22px);gap:4px;min-height:40px}
+}
+@media(max-width:360px) {
+  .window.lobby .codeBar [data-action=invite] svg {display:none}
+}
+/* The landscape lobby places the roster in its own column. A second
+   nested two-column grid pushes the header off-screen with long names. */
+@media(max-height:490px) and (min-width:600px) {
+  .window.lobby .drivers {display:block;min-width:0}
+  .window.lobby .codeBar {gap:6px;flex-wrap:wrap}
+}

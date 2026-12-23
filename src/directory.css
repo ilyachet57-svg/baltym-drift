@@ -18,6 +18,19 @@
 .openFilters .tabs {
   flex: 1;
 }
+.roomTotals:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: clamp(11px, 2.8vw, 14px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: #b6cadd;
+}
+.roomTotals strong {
+  color: #8de8eb;
+}
 .openFilters .tabs button {
   min-height: 40px;
 }

@@ -1046,6 +1046,47 @@ h2 {
   flex: 1;
   width: 0;
 }
+.reversePair {
+  display: grid;
+  grid-template-columns: minmax(114px, .7fr) repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 7px;
+  color: #eef7ff;
+}
+.reversePair > div, .reversePair button > span {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+}
+.reversePair > div b {
+  text-transform: uppercase;
+  color: #ffa473;
+  font: 14px var(--display);
+}
+.reversePair button {
+  justify-content: flex-start;
+  min-height: 48px;
+  background: #19374d;
+  border: 1px solid #78daf542;
+  border-radius: 10px;
+  font-size: clamp(12px,1.52vw,14px);
+  font-weight: 650;
+  text-align: left;
+  padding: 6px 9px;
+}
+.reversePair .map {
+  width: 20%;
+  height: 32px;
+  color: #6fddf7;
+}
+.reversePair .icon { width: 16px; height: 16px; margin-left: auto; }
+.reversePair small { color: #b7cfde; font-size: 11px; font-weight: 500; }
+@media (max-width: 700px) {
+  .reversePair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reversePair > div { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; }
+  .reversePair .map { display: none; }
+  .reversePair button { gap: 2px; padding: 5px 7px; }
+}
 @media (max-height: 490px) and (min-aspect-ratio: 19/20) {
   .settings .options {
     grid-template-columns: repeat(2, minmax(0, 1fr));

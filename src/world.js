@@ -327,16 +327,25 @@ export class World {
     }
   }
   clearRivals() {
-    for (const c of this.foes.values()) c.dispose();
+    for (const [id, c] of this.foes) {
+      c.dispose();
+      this.traces.previous.delete(id);
+    }
     this.foes.clear();
+    this.visitors.length = 0;
   }
   introduce(id, config) {
-    this.foes.get(id)?.dispose();
+    this.remove(id);
     this.foes.set(id, createVehicle(this.scene, config, this.maps, true, !!this.track?.arena));
   }
   remove(id) {
-    this.foes.get(id)?.dispose();
+    const geo = this.foes.get(id);
+    if (!geo) return;
+    geo.dispose();
     this.foes.delete(id);
+    const index = this.visitors.indexOf(geo);
+    if (index >= 0) this.visitors.splice(index, 1);
+    this.traces.previous.delete(id);
   }
   // On a tap only. Keep Three and all picking code out of the lite entry.
   // Pick the visible steel/glass/wheel surface, never the contact shadow
@@ -704,7 +713,7 @@ export class World {
       this.driver
     );
     this.spray.tick(dt, this.theme);
-    const updateOnce = this.tuned && !this.show && this.scene.matrixWorldAutoUpdate;
+    const updateOnce = this.scene.matrixWorldAutoUpdate;
     // Cars, track and snow have already moved. The shadow camera, mirrored
     // eye, rear camera and main camera all see the same object transforms.
     if (updateOnce) {
@@ -817,14 +826,20 @@ export class World {
       return;
     }
     const aligned = this.aligned && this.alignment;
-    const target = aligned ? 29 : this.mobile && this.auto ? 49 : this.auto ? 43 : 36;
+    // A long run at 52 FPS used to be classified as healthy, and 60 FPS
+    // on a measured 120 Hz screen could even trigger a costlier preset.
+    // Prefer a small drop in pixels for a missed high-refresh deadline;
+    // a display or CPU ceiling alone must never disable ice reflections.
+    const goal = this.frameCeiling || 60;
+    const resolutionTrial = !aligned && this.auto && this.resScale > 0.83;
+    const target = aligned ? 29 : resolutionTrial ? goal * 0.965 : this.mobile && this.auto ? 49 : this.auto ? 43 : 36;
     this.lowFrames = fps < target ? this.lowFrames + 1 : 0;
-    this.fastFrames = fps > 56 && !this.upgradeDelay ? this.fastFrames + 1 : 0;
+    this.fastFrames = fps > goal * 0.978 && !this.upgradeDelay ? this.fastFrames + 1 : 0;
     if ((this.lowFrames >= 2 || fps < 24) && (this.auto > 0 || this.resScale > 0.731)) {
       // A small drop in pixel count is less intrusive than losing real
       // reflections for a long bend. Keep native-resolution touch targets.
       if (aligned && this.auto === 0) return;
-      if (!aligned && this.mobile && this.auto > 0 && fps >= 36 && this.resScale > 0.83) {
+      if (resolutionTrial && fps >= (this.mobile ? 36 : 43)) {
         this.resScale = Math.max(0.82, this.resScale - 0.09);
       } else if (this.auto > 0) {
         this.auto--;

@@ -132,7 +132,7 @@ function dash(b, street) {
 }
 
 export function furnish(b) {
-  const street = b.cfg.vinyl === 2;
+  const street = b.cfg.vinyl === 2 && !b.custom?.interior;
   const form = pressing(b),
     levels = doorLevels(form.crease(0));
   for (const s of [-1, 1]) {
@@ -170,7 +170,7 @@ function frontSeat(b, s, street) {
   const { trim, metal } = piece(b, 0, s < 0 ? 'Driver seat' : 'Passenger seat');
   const x = 0.343 * s,
     cover = !street ? 0x212b39 : b.classic ? 0x5d3f35 : 0x374251;
-  const insert = !street ? 0x384352 : b.classic ? 0x805c45 : 0x556171;
+  const insert = b.custom?.interior === 1 ? 0x821f2a : !street ? 0x384352 : b.classic ? 0x805c45 : 0x556171;
   for (const a of [-1, 1]) {
     const l = x + 0.153 * a;
     trim.box(l, 0.371, -0.022, 0.044, 0.087, 0.413, black, null, 0.009);
@@ -285,6 +285,9 @@ function frontSeat(b, s, street) {
     }
   }
   trim.box(x, 1.126, 0.237, 0.273, 0.175, 0.125, cover, [0.1, 0, 0], 0.043);
+  if (b.custom?.interior) for (const side of [-1, 1]) {
+    trim.box(x + side * 0.157, 1.113, 0.185, 0.093, 0.166, 0.222, insert, [0.087, side * 0.209, 0], 0.024);
+  }
   trim.box(x, 1.122, 0.188, 0.201, 0.112, 0.032, insert, [0.1, 0, 0], 0.016);
   trim.box(x - 0.254 * s, 0.474, 0.113, 0.045, 0.07, 0.053, black, [0.33, 0, 0], 0.007);
   trim.box(x - 0.254 * s, 0.507, 0.122, 0.036, 0.013, 0.035, red, [0.33, 0, 0], 0.004);

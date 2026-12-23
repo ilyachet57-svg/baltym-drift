@@ -173,7 +173,6 @@ const frag = `
     vec3 grain=texture2D(scratches,q*.082).rgb;
     vec3 micro=texture2D(scratches,mat2(.203,.174,-.174,.203)*q+vec2(.41,.09)).rgb;
     float edge=abs(vUv.x*2.-1.);
-    float worn=texture2D(scratches,vUv*vec2(.92,1.26)).b;
     // Hoarfrost collects at the snowbank and in shallow hollows. A thin
     // film remains translucent. Packed tyre lanes expose the darker ice.
     float crust=.56*flake+.38*h+.045*grain.r+.03*micro.r+tiny.y*.21;
@@ -231,6 +230,7 @@ const frag = `
     if(surface<1.5) {
       // Bands follow the track. Pairs of ruts polish the ice, with a rim
       // of loose snow that breaks up across each side of the wheel path.
+      float worn=texture2D(scratches,vUv*vec2(.92,1.26)).b;
       float path=vUv.x+.097*sin(vUv.y*1.42)+.052*sin(vUv.y*.73+1.);
       float width=clamp(fwidth(path),.001,.058);
       float gap=abs(abs(path-.50)-.029)+.0019*tiny.x;
@@ -239,8 +239,13 @@ const frag = `
       float rut=1.-smoothstep(.003,.013+width,groove);
       float lip=1.-smoothstep(.0,.006+width,abs(groove-.009));
       float sharp=1.-smoothstep(.002,.025,width);
-      ice*=1.-.24*worn-(.098*rut-.054*lip)*sharp*(.43+grain.r);
-      powder=clamp(powder*(1.-.38*rut*sharp)+lip*sharp*(.006+.041*flake),0.,1.);
+      // Overlapping runs clear the packed line. Wide dark blue patches
+      // alternate with powder at the edges without a new texture pass.
+      float polished=(1.-smoothstep(.027,.121,groove+tiny.y*.015))*
+        smoothstep(.33,.72,.44*h+.38*flake+.31*worn+.11);
+      ice*=1.-.24*worn-(.113*rut-.054*lip)*sharp*(.43+grain.r);
+      ice*=mix(vec3(1.),vec3(.62,.72,.79),polished);
+      powder=clamp(powder*(1.-.38*rut*sharp)*(1.-.57*polished)+lip*sharp*(.006+.041*flake),0.,1.);
     }
     if(surface>2.5){
       // Polished wheel paths, with separate braking patches and arcs.
@@ -254,6 +259,15 @@ const frag = `
       powder*=1.-lane*.53-.31*chute;
     }
     vec3 finalColor=mix(ice,diffuse*(1.+.139*blueHour),powder*mix(.87,1.,powder));
+    if(surface<1.5){
+      // The road mesh extends 1.72 m underneath both banks. Follow the
+      // physical shoulder in metres on every route width, including hairpins.
+      float margin=(1.-edge)*poles.y+.115*(flake-.5)+.058*tiny.x;
+      float toe=smoothstep(1.53,1.84,margin)*(1.-smoothstep(1.88,2.54,margin));
+      float ridge=1.-smoothstep(.036,.235,abs(margin-1.6));
+      finalColor*=1.-vec3(.36,.25,.13)*toe;
+      finalColor+=snowColor*ridge*(.105+.25*grain.r);
+    }
     if(surface>2.5){
       float foot=mod(q.x+11.,22.)-11.;
       float pool=length(vec2(foot,(q.y-136.)*.68));
@@ -374,7 +388,7 @@ export function makeIce(maps, lighting, mirror, scene) {
     }
   }
   function light(car, vehicle, camera, slot = 0) {
-    placeLight(uniforms, slot, car, vehicle.cfg, vehicle.center);
+    placeLight(uniforms, slot, car, vehicle.cfg, vehicle.center, vehicle.custom);
     carGlints(uniforms, slot, vehicle.cfg.model, camera.position, vehicle.cfg.paint);
     if (vehicle.swing?.stripped || vehicle.swing?.separation) uniforms.lightsOn.value = 0;
     if (mirror.enabled)

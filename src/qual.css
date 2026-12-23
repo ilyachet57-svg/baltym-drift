@@ -14,6 +14,48 @@
 .qualSheet .cupChart {
   min-height: 0;
 }
+.qualTree, .qualHeat {
+  display: grid;
+  min-width: 0;
+  gap: var(--cupGap, 10px);
+}
+.qualHeat h3 {
+  margin: 0;
+  color: var(--mint);
+  font: 600 1em var(--body);
+}
+.qualPair {
+  border: 1px solid #5d8ca96b;
+  background: linear-gradient(110deg, #10293f, #071522);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.qualPair > div {
+  display: grid;
+  grid-template-columns: 1.45em 1fr auto;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  font: 650 1em var(--body);
+  min-height: 2.4em;
+}
+.qualPair > div + div { border-top: 1px solid var(--hair); }
+.qualPair i { color: #82a2bd; font-style: normal; }
+.qualPair span { overflow-wrap: anywhere; }
+.qualPair b { font-variant-numeric: tabular-nums; }
+.qualPair .won {
+  background: #00c3b926;
+  color: var(--mint);
+  box-shadow: inset 3px 0 var(--mint);
+}
+.qualPair .pending { display: flex; padding-left: 2.65em; color: #94aec2; font-weight: 500; }
+.qualPairMe { color: var(--amber); font-size: 1.08em; overflow-wrap: anywhere; }
+.qualBracket .cupGo button, .qualResults [data-action="qual-draw"] { min-height: 42px; }
+@media (max-height: 480px), (max-width: 530px) {
+  .qualBracket .qualHeat, .qualBracket .qualTree { gap: 5px; }
+  .qualPair > div { min-height: 1.96em; padding: 3px 7px; }
+  .qualPair .pending { padding-left: 2.5em; }
+}
 .qualSheet .cupPlan {
   height: clamp(128px, 22vh, 184px);
 }

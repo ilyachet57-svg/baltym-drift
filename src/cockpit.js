@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mirrorMount } from './dimensions.js';
+import { details, palette } from './build-detail.js';
 import { Batch, flat, canvasMap } from './geometry.js';
 import { clamp, damp, TAU } from './math.js';
 import { cluster } from './instruments.js';
@@ -38,7 +39,7 @@ function vent(b, x, y, z, w = 0.127, h = 0.061, round = false) {
   b.box(x - 0.013, y, z + 0.018, 0.02, 0.006, 0.012, 0xb2b1af, null, 0.002);
 }
 function dash(b, grain, cfg) {
-  const classic = cfg.model === 1;
+  const classic = cfg.model === 1 || cfg.model === 3;
   // The vinyl crash pad, recessed binnacle and a separate glovebox.
   b.box(0, 0.748, -0.457, 1.458, 0.127, 0.389, panel, null, 0.026);
   // Carpet, rubber mats, heater and three ribbed pedals below the column.
@@ -101,7 +102,11 @@ function dash(b, grain, cfg) {
   b.box(0.42, 0.622, -0.231, 0.429, 0.022, 0.125, leather, [-0.21, 0, 0], 0.007);
   b.box(0.42, 0.634, -0.172, 0.427, 0.026, 0.014, edge);
   if (classic) {
-    grain.box(0.406, 0.788, -0.207, 0.365, 0.111, 0.006, 0x784328);
+    if (cfg.model === 3) {
+      b.box(0.406, 0.788, -0.207, 0.365, 0.111, 0.006, 0x343233);
+      b.box(0.406, 0.817, -0.202, 0.365, 0.015, 0.005, steel);
+      for (let i = 0; i < 13; i++) b.box(0.426 + i * 0.011, 0.772, -0.202, 0.004, 0.039, 0.004, black);
+    } else grain.box(0.406, 0.788, -0.207, 0.365, 0.111, 0.006, 0x784328);
 
     b.pipe([0.204, 0.717, -0.199], [0.607, 0.717, -0.199], 0.003, steel, 5);
     b.pipe([0.204, 0.847, -0.199], [0.607, 0.847, -0.199], 0.003, steel, 5);
@@ -178,10 +183,10 @@ function doorway(b, trim, side, classic) {
   for (const z of [-0.016, 0.138])
     b.pipe([side * 0.584, 1.234, z], [side * 0.625, 1.271, z], 0.012, panel, 9);
 }
-function passenger(b) {
-  const cloth = 0x242b35,
+function passenger(b, interior) {
+  const cloth = interior === 1 ? 0x821f2a : 0x242b35,
     cushion = 0x121821,
-    strap = 0xc5361c;
+    strap = interior === 1 ? 0xffc530 : 0xc5361c;
   const x = 0.345;
   b.box(x, 0.838, 0.214, 0.435, 0.511, 0.132, cushion, [0.2, 0, 0], 0.045);
   b.box(x, 0.86, 0.153, 0.315, 0.419, 0.1, cloth, [0.2, 0, 0], 0.032);
@@ -191,6 +196,8 @@ function passenger(b) {
     b.box(x, 0.692 + j * 0.032, 0.065 + j * 0.0065, 0.239, 0.006, 0.009, leather, [0.2, 0, 0], 0.002);
   for (const side of [-1, 1]) {
     const u = x + side * 0.173;
+    if (interior) b.box(x + side * 0.157, 1.113, 0.185, 0.093, 0.166, 0.222,
+      cloth, [0.087, side * 0.209, 0], 0.024);
     b.box(u, 0.844, 0.106, 0.09, 0.384, 0.158, cushion, [0.2, 0.18 * side, 0], 0.037);
     b.box(u, 0.648, 0.042, 0.098, 0.107, 0.367, cushion, [0, 0, 0], 0.036);
     b.pipe([u, 0.694, -0.119], [u, 0.697, 0.171], 0.003, edge, 6);
@@ -218,7 +225,7 @@ function passenger(b) {
   b.box(x, 0.644, -0.05, 0.106, 0.034, 0.055, black, null, 0.012);
   b.pipe([x, 0.635, -0.046], [x, 0.666, -0.053], 0.029, 0xd84224, 16);
 }
-function mirrors(cab, b, maps, classic) {
+function mirrors(cab, b, maps, classic, type) {
   const x = -0.077,
     y = 1.258,
     z = -0.171;
@@ -249,11 +256,18 @@ function mirrors(cab, b, maps, classic) {
     ];
     const left = side < 0 ? 0.988 : 0.49,
       right = side < 0 ? 0.51 : 0.012;
+    if (type === 1) {
+      const curve = Array.from({ length: 20 }, (_, i) => [Math.cos(TAU * i / 20), Math.sin(TAU * i / 20)]);
+      edges.face(curve.map(([u, v]) => corner(u * 0.052, v * 0.052)), 0xffffff,
+        curve.map(([u, v]) => [(left + right) * 0.5 + (right - left) * 0.29 * u, 0.5 + 0.44 * v]));
+      continue;
+    }
+    const h = type === 2 ? 0.025 : 0.032;
     edges.quad(
-      corner(-0.059, -0.032),
-      corner(0.059, -0.032),
-      corner(0.059, 0.032),
-      corner(-0.059, 0.032),
+      corner(-0.059, -h),
+      corner(0.059, -h),
+      corner(0.059, h),
+      corner(-0.059, h),
       0xffffff,
       [
         [left, 0.06],
@@ -320,14 +334,16 @@ function cabinTag(cab, material, cfg) {
 export function makeCockpit(body, maps, cfg) {
   const cab = new T.Group();
   body.add(cab);
-  const finish = interiorFinish(maps);
+  const custom = details(cfg);
+  const classic = cfg.model === 1 || cfg.model === 3;
+  const finish = interiorFinish(maps, palette[custom.neon]);
   const material = finish.material();
   const vinyl = new Batch(material),
     insert = new Batch(finish.material(cfg.model === 1 ? 1 : 0));
   dash(vinyl, insert, cfg);
-  passenger(vinyl);
-  for (const side of [-1, 1]) doorway(vinyl, insert, side, cfg.model === 1);
-  mirrors(cab, vinyl, maps, cfg.model === 1);
+  passenger(vinyl, custom.interior);
+  for (const side of [-1, 1]) doorway(vinyl, insert, side, classic);
+  mirrors(cab, vinyl, maps, classic, custom.mirrors);
   vinyl.box(0, 1.337, 0.277, 1.306, 0.065, 1.105, 0x20242c);
   vinyl.box(0, 1.314, -0.273, 1.256, 0.057, 0.058, leather, [-0.1, 0, 0], 0.014);
   vinyl.pipe([-0.617, 1.283, -0.289], [0.617, 1.283, -0.289], 0.009, black, 8);

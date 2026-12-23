@@ -13,6 +13,11 @@ export function radioEndpoint() {
 }
 const random = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) => n.toString(16).padStart(2, '0')).join('');
+const utf8 = new TextEncoder();
+// The worker accepts at most 160 KiB for the entire POST. A full roster
+// repeated for 19 recipients can exceed that before a single pose is sent.
+// Leave space for admission, listing, the outer request and per-peer keys.
+const hostBudget = 152 * 1024;
 const controls = new Set([
   'hi',
   'body',
@@ -45,6 +50,7 @@ export class RadioLink {
     this.open = true;
     this.callbacks = {};
     this.sent = 0;
+    this.offered = 0;
     this.received = 0;
     this.pending = [];
     this.sizes = [];
@@ -75,16 +81,24 @@ export class RadioLink {
         this.ids = ids;
       }
       if (packet.op === 'run') this.motion.clear();
+      // Collapse adjacent snapshots only before the first send. Never change
+      // the meaning of a command number that may already be in the mailbox.
+      const encoded = JSON.stringify(packet);
+      const bytes = utf8.encode(encoded).byteLength + 1;
+      if (packet.op === 'list' && this.sent > this.offered && this.pending.at(-1)?.op === 'list') {
+        this.pending[this.pending.length - 1] = JSON.parse(encoded);
+        this.sizes[this.sizes.length - 1] = bytes;
+        return;
+      }
       // Expired events must not consume unbounded memory on a bad link.
       if (this.pending.length >= 96) {
         this.close();
         return;
       }
-      const encoded = JSON.stringify(packet);
       this.pending.push(JSON.parse(encoded));
       // Budget wire bytes, not UTF-16 units. Several simultaneous Russian
       // chat messages must still fit the server limit for a 20-car plaza.
-      this.sizes.push(new TextEncoder().encode(encoded).byteLength + 1);
+      this.sizes.push(bytes);
       this.sent++;
       this.owner.wake();
     }
@@ -110,7 +124,9 @@ export class RadioLink {
       pending.push(m);
       size += length;
     }
-    return [this.received, this.sent - this.pending.length + 1, pending, rows];
+    const first = this.sent - this.pending.length + 1;
+    this.offered = Math.max(this.offered, first + pending.length - 1);
+    return [this.received, first, pending, rows];
   }
   take(frame, positionsOnly = false) {
     if (!this.open || !Array.isArray(frame) || frame.length !== 4) return;
@@ -358,6 +374,7 @@ export class RadioRoom {
   start() {
     if (!this.session || this.closed) return;
     this.running = true;
+    this.started = performance.now();
     if (this.first) this.link.take(this.first);
     this.schedule(this.host ? 260 : 25);
   }
@@ -375,6 +392,43 @@ export class RadioRoom {
   }
   wake() {
     if (this.running) this.schedule(12);
+  }
+  online() {
+    if (!this.running || this.closed) return;
+    if (this.lastStatus !== 429) this.cooldown = 0;
+    this.wake();
+  }
+  hostFrames(now) {
+    const frames = {};
+    let remaining = hostBudget;
+    const entries = Array.from(this.links);
+    const n = entries.length;
+    const start = (this.nextPeer || 0) % (n || 1);
+    this.nextPeer = 0;
+    let deferred = false;
+    for (let i = 0; i < n; ++i) {
+      const index = (start + i) % n;
+      const [id, link] = entries[index];
+      const frame = link.frame(now);
+      // Poses are bounded ASCII integers. Measure the large snapshots, use
+      // an inexpensive upper bound for routine motion and small controls.
+      const [ack, first, messages, rows] = frame;
+      let size = 40 + rows.length * 298;
+      for (let k = 0; k < messages.length; k++) size += link.sizes[k];
+      if (size > remaining) size = utf8.encode(JSON.stringify(frame)).byteLength;
+      if (size > remaining) {
+        // Keep the seat and ACK; postpone this recipient's controls and
+        // poses together, never deliver a car ahead of the owning roster.
+        // The next poll starts with the first deferred recipient.
+        frames[id] = [ack, first, [], []];
+        if (!deferred) this.nextPeer = index;
+        deferred = true;
+      } else {
+        frames[id] = frame;
+        remaining -= size;
+      }
+    }
+    return frames;
   }
   moving(now) {
     const resume = now >= this.until;
@@ -401,9 +455,7 @@ export class RadioRoom {
     this.lastStart = start;
     // Keep clocks and lobby heartbeats independent from the motion window.
     this.schedule(start < this.until ? this.motionInterval() : 1750);
-    const frames = this.host
-      ? Object.fromEntries(Array.from(this.links, ([id, p]) => [id, p.frame(start)]))
-      : this.link.frame(start);
+    const frames = this.host ? this.hostFrames(start) : this.link.frame(start);
     const { status, data, advertised } = await this.post(this.host ? 'host' : 'guest', frames);
     this.inflight--;
     if (this.closed) return;
@@ -463,7 +515,7 @@ export class RadioRoom {
     const links = this.host ? Array.from(this.links.values()) : [this.link];
     const delay =
       links.length === 0
-        ? 1450
+        ? this.last - this.started < 9800 ? 530 : 1450
         : links.some((l) => l.pending.length) || this.last < this.until
           ? this.motionInterval()
           : this.host || this.link.received

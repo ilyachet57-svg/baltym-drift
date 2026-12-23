@@ -168,6 +168,7 @@ export class RemoteDriver {
     };
     this.last = 0;
     this.relayUntil = -Infinity;
+    this.recoveryUntil = -Infinity;
   }
   // time is the timestamp in the local simulation clock. Older plaza clients
   // didn't transmit one. In that case recover short intervals from travel,
@@ -210,6 +211,9 @@ export class RemoteDriver {
     // Stay on the same reconciliation path for a short run of fresh packets
     // so a change of route cannot also change the correction in mid-contact.
     if (this.transit > 120 || lag > 190) this.relayUntil = received + 320;
+    // Continue the same smooth correction for a few good packets after a
+    // short outage. The first fresh packet may be several metres ahead.
+    if (previous && received - previous.received > 260) this.recoveryUntil = received + 540;
     this.list.push({ a, time: stamp, received, change });
     if (this.list.length > 8) this.list.shift();
     this.score = a[16];
@@ -230,15 +234,21 @@ export class RemoteDriver {
     const dt = clamp((now - this.last) * 0.001, 0, 0.1);
     const latency = Math.max(0, two.received - two.time);
     const slowLink = live && this.viaServer && (this.transit > 225 || latency > 320) && !this.done;
-    const brakeAt = Math.min(1.6, latency * 0.001 + 0.93);
-    const horizon = !live ? 0.12 : slowLink ? brakeAt + 0.22 : this.viaServer || this.meet ? 0.64 : 0.38;
-    const further = this.done ? 0 : clamp((target - two.time) * 0.001, 0, horizon);
     const value = (k, scale = 100) => mix(a[k], b[k], ratio) / scale;
     const s = this.pose;
     // Blend new samples into the previous prediction for small network
     // corrections only. A recovery or a long outage must snap to the new pose.
     const elapsed = (now - s.predictedTo) * 0.001;
     const smooth = live && !this.done && elapsed >= -0.002 && elapsed < 0.135;
+    const age = now - latest.received;
+    // Losing a burst on a low-latency path used to stop a 54 km/h car in
+    // a single frame, followed by a 3–5 m jump. Keep the visual proxy
+    // coasting. Contact and scoring still stop at the old safety cutoff.
+    const gap = smooth && (age > 250 || now < this.recoveryUntil);
+    const coast = slowLink ? 0.93 : this.viaServer || this.meet ? 0.79 : 0.62;
+    const brakeAt = Math.min(1.6, latency * 0.001 + coast);
+    const horizon = !live ? 0.12 : slowLink || gap ? brakeAt + 0.22 : this.viaServer || this.meet ? 0.64 : 0.38;
+    const further = this.done ? 0 : clamp((target - two.time) * 0.001, 0, horizon);
     if (smooth) advancePose(s, elapsed);
     const px = s.x,
       pz = s.z,
@@ -252,12 +262,11 @@ export class RemoteDriver {
     s.parked = !!(this.meet && b[17]);
     // A relay can receive a whole burst late. Never grant tandem points or
     // apply contact to a stale prediction, even when it is still visible.
-    const age = now - latest.received;
     s.stale = age > (s.parked ? 1900 : this.meet ? 650 : this.viaServer ? 475 : 350);
     if (!s.parked && now - latest.time > 760) s.stale = true;
     s.holdVisible = !!(s.stale && age <= (this.viaServer ? 1150 : 830));
     const recovering = live && this.viaServer && !this.done && !s.stale && latest.received < this.relayUntil;
-    const roll = (slowLink || recovering) && !s.parked;
+    const roll = (slowLink || recovering || gap) && !s.parked;
     if (!pending) {
       // Keep stale prediction strictly visual. On a slow relay a packet may
       // already be 500 ms old when it arrives. Coast, then let speed decay
@@ -321,7 +330,7 @@ export class RemoteDriver {
       const err = dx * dx + dz * dz;
       const blend =
         smooth &&
-        (slowLink && !s.parked
+        ((slowLink || gap) && !s.parked
           ? err < 225
           : !s.stale && err < (this.viaServer || this.meet ? 30.25 : 7.84) && Math.abs(da) < 1.02);
       if (blend && roll) {

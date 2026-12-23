@@ -60,7 +60,7 @@ export class Convoy {
     this.trail = new Trail();
     cfg = cleanConfig(cfg);
     // The heavier estate rolls into its slide later than the two sedans.
-    this.turnLead = [3.75, 4, 3][cfg.model] * smooth(0.72, 0.82, leader.spec.mu);
+    this.turnLead = ([3.75, 4, 3, 3.9][cfg.model]??3.75) * smooth(0.72, 0.82, leader.spec.mu);
     this.fleet = configs.map(([model, paint, number, vinyl], i) => {
       if (i === 0 && cfg.model === 2 && cfg.tires >= 2) model = 2;
       const spec = cleanConfig({

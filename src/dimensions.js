@@ -12,14 +12,16 @@ export const SIDE_GLASS = [
 ];
 
 function measure(model) {
-  const six = model === 1,
+  const early = model === 3,
+    six = model === 1 || early,
     estate = model === 2;
-  const nose = AXLES[0] - (six ? 0.65 : 0.651);
-  const tail = AXLES[1] + (six ? 1.092 : estate ? 1.04 : 1.055);
+  const nose = AXLES[0] - (early ? 0.603 : six ? 0.65 : 0.651);
+  const tail = AXLES[1] + (early ? 1.046 : six ? 1.092 : estate ? 1.04 : 1.055);
   return {
     nose,
     tail,
     estate,
+    early,
     center: (nose + tail) / 2,
     length: tail - nose,
     // Ends of the steel skins. The bumpers and their guards project further.
@@ -28,12 +30,12 @@ function measure(model) {
     half: six ? 0.8055 : 0.81,
     roof: estate ? 1.784 : 1.23,
     rearFoot: estate ? 2.077 : 1.636,
-    lamp: six ? [0.633, 0.634, -1.708] : [0.511, 0.625, -1.721],
-    tailLamp: estate ? [0.657, 0.653, 2.217] : six ? [0.455, 0.61, 2.296] : [0.459, 0.645, 2.309],
+    lamp: early ? [0.592, 0.634, -1.704] : six ? [0.633, 0.634, -1.708] : [0.511, 0.625, -1.721],
+    tailLamp: estate ? [0.657, 0.653, 2.217] : early ? [0.533, 0.62, 2.29] : six ? [0.455, 0.61, 2.296] : [0.459, 0.645, 2.309],
     pipe: estate ? 0.491 : six ? 0.336 : 0.343,
   };
 }
-const measurements = [0, 1, 2].map(measure);
+const measurements = [0, 1, 2, 3].map(measure);
 export const dimensions = (model) => measurements[model] || measurements[0];
 
 export function mirrorMount(six, side) {

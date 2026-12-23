@@ -35,7 +35,7 @@ function build(model, low = false, options = {}, library = null) {
     ...parts,
     cfg,
     low,
-    classic: model === 1,
+    classic: model === 1 || model === 3,
     wagon: model === 2,
     size: dimensions(model),
     coachbuilt: !!library,
@@ -177,11 +177,11 @@ test('Instanced wheels face outwards at full lock and stay sharp on the locked r
 
 test('Bumper stations use the axle origin and model-specific overhangs', () => {
   near(BASE, 2.424);
-  for (const [i, len] of [4.13, 4.166, 4.115].entries()) {
+  for (const [i, len] of [4.13, 4.166, 4.115, 4.073].entries()) {
     const d = dimensions(i);
     near(d.length, len);
-    near(AXLES[0] - d.nose, i === 1 ? 0.65 : 0.651);
-    near(d.tail - AXLES[1], [1.055, 1.092, 1.04][i]);
+    near(AXLES[0] - d.nose, [0.651, 0.65, 0.651, 0.603][i]);
+    near(d.tail - AXLES[1], [1.055, 1.092, 1.04, 1.046][i]);
     const b = build(i, false, { wing: 1, vinyl: 2, wheels: 4 });
     const bump = b.trim.p.filter((_, j) => j % 3 === 2);
     near(Math.min(...bump), d.nose, 0.03);

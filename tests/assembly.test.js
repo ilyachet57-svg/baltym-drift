@@ -88,7 +88,7 @@ function workshop(model, street) {
   });
   const b = {
     cfg,
-    classic: model === 1,
+    classic: model === 1 || model === 3,
     wagon: model === 2,
     size: dimensions(model),
     low: false,
@@ -128,7 +128,7 @@ function workshop(model, street) {
 }
 
 test('all workshop panels move rigidly and reassemble without accumulating vertex or joint errors', () => {
-  for (let model = 0; model < 3; model++)
+  for (const model of shellParts.keys())
     for (const street of [true, false]) {
       const { pose, root, joints, linkage } = workshop(model, street);
       const park = linkage.position.clone();
@@ -227,7 +227,7 @@ test('all workshop panels move rigidly and reassemble without accumulating verte
 });
 
 test('chassis mode isolates running gear in the existing buffers and restores the complete shell', () => {
-  for (let model = 0; model < 3; model++)
+  for (const model of shellParts.keys())
     for (const street of [true, false]) {
       const { pose, root, linkage } = workshop(model, street);
       const batches = root.children.filter((node) => node.isMesh);

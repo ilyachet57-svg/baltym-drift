@@ -28,7 +28,7 @@ export class DriveAnalysis {
     if (touches?.size) {
       for (const touch of touches.values()) {
         if (touch.start === 'turn' || touch.start === 'left' || touch.start === 'right')
-          turn = input.analog ? 'slider' : 'buttons';
+          turn = touch.wheel ? 'wheel' : input.analog ? 'slider' : 'buttons';
         if (touch.start === 'gas') pedal = smoothPedal(settings) ? 'smooth' : 'button';
       }
     }

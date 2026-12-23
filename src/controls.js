@@ -12,6 +12,7 @@ import {
 import { clamp } from './math.js';
 import { icon } from './icons.js';
 import { TiltSteering, tiltMessages } from './tilt.js';
+import { rim, turnWheel, wheelLock } from './touch-wheel.js';
 
 export const driveControlMarkup = (editor = false) => {
   const id = (name) => (editor ? '' : 'id="' + name + '"');
@@ -21,6 +22,7 @@ export const driveControlMarkup = (editor = false) => {
     <button ${key('left')} aria-label="Влево">${icon('prev')}</button>
     <button ${key('right')} aria-label="Вправо">${icon('next')}</button>
     <div ${id('slider')} class="slideSteer" data-piece="slider"><i></i>${icon('steer')}</div>
+    <div ${id('wheel')} class="touchWheel" data-piece="wheel" aria-label="Руль" hidden>${rim}</div>
    </div>
    <button type="button" ${id('tiltZero')} data-piece="zero" ${editor ? '' : 'data-action="tilt-center"'} hidden>${icon('steer')}<span>Центр</span></button>
    <div class="pedals">
@@ -44,7 +46,7 @@ export function positionDeck(el, settings, options = {}) {
   const slider = options.analog ?? wheel.classList.contains('analog');
   const zero = options.tilt ?? !area.querySelector('[data-piece=zero]').hidden;
   const positions = pedalRects(settings, settings.layouts[side], w, h, side === 'wide', slider, zero);
-  const steer = slider ? [positions.slider] : [positions.left, positions.right];
+  const steer = positions.wheel ? [positions.wheel] : slider ? [positions.slider] : [positions.left, positions.right];
   const left = Math.min(...steer.map((r) => r.x)),
     top = Math.min(...steer.map((r) => r.y));
   const right = Math.max(...steer.map((r) => r.x + r.w)),
@@ -62,6 +64,7 @@ export function positionDeck(el, settings, options = {}) {
   }
   place(wheel, left, top, right - left, bottom - top);
   wheel.classList.toggle('analog', slider);
+  wheel.classList.toggle('roundSteering', !!positions.wheel);
   for (const node of area.querySelectorAll('[data-piece]')) {
     const key = node.dataset.piece,
       r = positions[key];
@@ -162,6 +165,16 @@ export class Controls {
     for (const node of el.querySelectorAll('[data-pad]')) this.nodes[node.dataset.pad] = node;
     this.render();
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Safari can start a text loupe after a long hold on a button label.
+    // The driving controls already use pointer events. Scope the touch
+    // default cancellation to those surfaces, leaving chat and menus alone.
+    for (const type of ['selectstart', 'dragstart', 'touchstart', 'touchmove']) {
+      el.addEventListener(type, (e) => {
+        if (this.active && e.cancelable && e.target.closest?.('[data-pad],.slideSteer,.touchWheel')) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+    }
     el.addEventListener('pointerdown', (e) => {
       if (!this.active || e.button !== 0) return;
       const start =
@@ -169,10 +182,16 @@ export class Controls {
       if (!start) return;
       e.preventDefault();
       onTouch();
-      el.setPointerCapture(e.pointerId);
+      const wheel = start === 'turn' && this.settings.controls === 'wheel';
+      if (wheel && [...this.touches.values()].some(t => t.wheel)) return;
+      // Some WebViews can lose capture while changing native overlays.
+      // Release listeners on the window still run if capture was denied.
+      try { el.setPointerCapture(e.pointerId); } catch {}
       if (start === 'up' || start === 'down') action('gear-' + start);
       this.touches.set(e.pointerId, {
         start,
+        pointerType: e.pointerType,
+        wheel: wheel ? { value: 0, previous: null } : null,
         x: e.clientX,
         y: e.clientY,
         origin: e.clientY,
@@ -192,25 +211,45 @@ export class Controls {
             ? Math.max(22, Math.min(innerHeight - e.clientY - 12, this.nodes.gas.offsetHeight * 0.49))
             : 1,
       });
+      if (wheel) turnWheel(this.touches.get(e.pointerId), e.clientX, e.clientY);
       this.read();
     });
     const move = (e) => {
       const p = this.touches.get(e.pointerId);
       if (!p || e.timeStamp < p.time) return;
+      if (p.pointerType === 'mouse' && !(e.buttons & 1)) {
+        this.touches.delete(e.pointerId);
+        this.read();
+        return;
+      }
       p.time = e.timeStamp;
       if (p.x === e.clientX && p.y === e.clientY) return;
       p.x = e.clientX;
       p.y = e.clientY;
+      if (p.wheel) turnWheel(p, p.x, p.y);
       this.read();
     };
     // On supporting browsers, apply the raw position as soon as it arrives.
     // The normal, frame-aligned event also handles Safari and older WebViews.
-    if ('onpointerrawupdate' in window) el.addEventListener('pointerrawupdate', move, { passive: true });
-    el.addEventListener('pointermove', move);
+    if ('onpointerrawupdate' in window) window.addEventListener('pointerrawupdate', move, { passive: true, capture: true });
+    window.addEventListener('pointermove', move, true);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      el.addEventListener(type, (e) => {
+      window.addEventListener(type, (e) => {
+        if (type === 'lostpointercapture' && e.target !== el && el.hasPointerCapture?.(e.pointerId)) return;
         if (this.touches.delete(e.pointerId)) this.read();
-      });
+      }, true);
+    }
+    // A native edge gesture may cancel the entire touch sequence while
+    // an embedded browser omits the last pointerup.
+    for (const type of ['touchend', 'touchcancel']) {
+      window.addEventListener(type, (e) => {
+        if (e.touches?.length || !this.touches.size) return;
+        let changed = false;
+        for (const [id,touch] of this.touches) {
+          if (touch.pointerType === 'touch') changed = this.touches.delete(id) || changed;
+        }
+        if (changed) this.read();
+      }, { passive: true, capture: true });
     }
     window.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' && !this.touchMode) {
@@ -241,6 +280,7 @@ export class Controls {
       if (this.keys.delete(e.code)) this.read();
     });
     window.addEventListener('blur', () => this.reset());
+    window.addEventListener('pagehide', () => this.reset());
     window.addEventListener('orientationchange', () => this.reset());
     window.addEventListener('resize', () => {
       if (this.active) {
@@ -251,7 +291,25 @@ export class Controls {
         this.relayout();
       }
     });
-    document.addEventListener('visibilitychange', () => this.syncTilt());
+    // On iOS the CSS safe area often settles a frame after rotation,
+    // and Telegram's insets can change without window.resize.
+    if (typeof ResizeObserver !== 'undefined') {
+      this.viewportObserver = new ResizeObserver(() => {
+        if (!this.active) return;
+        const area = this.el.querySelector('.driverArea');
+        if (area.clientWidth === this.deckWidth && area.clientHeight === this.deckHeight) return;
+        if (this.touches.size) {
+          this.touches.clear();
+          this.read();
+        }
+        this.relayout();
+      });
+      this.viewportObserver.observe(el.querySelector('.driverArea'));
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.reset();
+      this.syncTilt();
+    });
   }
   render() {
     document.body.classList.toggle('hasTouch', this.touchMode);
@@ -262,7 +320,11 @@ export class Controls {
   }
   relayout() {
     this.el.classList.toggle('linearGas', smoothPedal(this.settings));
-    if (this.active) positionDeck(this.el, this.settings);
+    if (this.active) {
+      const deck = positionDeck(this.el, this.settings);
+      this.deckWidth = deck?.w;
+      this.deckHeight = deck?.h;
+    }
   }
   setupTilt(editing) {
     this.editing = editing;
@@ -283,7 +345,7 @@ export class Controls {
     if (this.previousTiltStatus === status) return;
     this.previousTiltStatus = status;
     const ready = selected && status === 'ready';
-    this.left.classList.toggle('analog', this.settings.controls === 'slider' || ready);
+    this.left.classList.toggle('analog', ['slider','wheel'].includes(this.settings.controls) || ready);
     this.zero.hidden = !selected || status === 'unsupported';
     const text = ready
       ? 'Центр'
@@ -365,8 +427,13 @@ export class Controls {
       hand = key('Space', 'ShiftLeft', 'ShiftRight') || this.pad.hand;
     const maximum = handLimit(this.settings);
     const handClutch = this.settings.handClutch !== false;
-    for (const { start, x, y, origin, originX, travel, area, cross } of this.touches.values()) {
-      if (['left', 'right', 'turn'].includes(start)) {
+    let rimHeld = false;
+    for (const { start, x, y, origin, originX, travel, area, cross, wheel } of this.touches.values()) {
+      if (wheel) {
+        rimHeld = true;
+        steer = wheel.value;
+        analog = true;
+      } else if (['left', 'right', 'turn'].includes(start)) {
         // In the gap between the two arrow buttons the rack is released,
         // even while another finger keeps the pedal pressed.
         const t = clamp((x - area.left - area.width * 0.5) / (0.38 * area.width), -1, 1);
@@ -395,7 +462,11 @@ export class Controls {
     hand = clamp(hand) * maximum;
     if (!this.settings.clutch) clutch = 0;
     const was = this.value;
-    if (was.steer !== steer || !this.styled) this.left.style.setProperty('--turn', steer);
+    if (was.steer !== steer || !this.styled) {
+      this.left.style.setProperty('--turn', steer);
+      this.left.style.setProperty('--wheel-turn', (steer * wheelLock).toFixed(2) + 'deg');
+    }
+    if (this.rimHeld !== rimHeld) this.left.classList.toggle('wheelHeld', (this.rimHeld = rimHeld));
     if (was.gas !== gas || !this.styled) {
       this.nodes.gas.style.setProperty('--pedal', (100 * gas).toFixed(1) + '%');
       this.percent.textContent = Math.round(100 * gas) + '%';

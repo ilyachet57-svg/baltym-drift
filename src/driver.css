@@ -15,10 +15,63 @@
 /* The editor and the race use the same safe-area rectangle and scale. */
 .driverArea {
   position: absolute;
-  inset: calc(87px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
-    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  inset: calc(87px + var(--mt, env(safe-area-inset-top))) max(8px, var(--mr, env(safe-area-inset-right)))
+    max(8px, var(--mb, env(safe-area-inset-bottom))) max(8px, var(--ml, env(safe-area-inset-left)));
   pointer-events: none;
   --turn: 0;
+}
+:is(#controls, .padPreview) .driverArea,
+:is(#controls, .padPreview) .driverArea *,
+#hud .hudTools *, .testLever, .testPedal {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+:is(#controls, .padPreview) .touchWheel {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.touchWheel svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform: rotate(var(--wheel-turn,0deg));
+  transition: transform .145s ease-out;
+}
+.wheelHeld .touchWheel svg {
+  transition: none;
+}
+.touchWheel::before {
+  content: '';
+  position: absolute;
+  inset: 0 47% auto;
+  height: 5%;
+  background: #e8f4fc;
+  clip-path: polygon(0 0,100% 0,50% 100%);
+  z-index: 1;
+}
+.driverLinks .pedalLink {
+  display: grid;
+  text-align: left;
+  gap: 2px;
+}
+.driverLinks .pedalLink small {
+  color: #ffbea4;
+  font: 550 clamp(9px,1.08vw,11px)/1.15 'Golos Text Variable', sans-serif;
+}
+.steerChoice small {
+  display: block;
+  line-height: 1.25;
+  font-size: 12px;
+  color: #bfdaea;
+}
+@media (max-width: 760px) {
+  .window.mainSettings .steerChoice .tabs { gap: 2px; padding: 3px; }
+  .window.mainSettings .steerChoice .tabs button { font-size: clamp(10px,2.9vw,12px); padding-inline: 1px; }
+  .driverLinks button[data-action='pedals'] .icon { display: none; }
+  .driverLinks .pedalLink { text-align: center; }
 }
 :is(#controls, .padPreview) .driverArea .pedals {
   display: contents;
@@ -472,11 +525,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  margin-inline: max(12px, var(--ml, env(safe-area-inset-left))) max(12px, var(--mr, env(safe-area-inset-right)));
   z-index: 2;
 }
 .layoutBar {
-  padding-top: calc(7px + env(safe-area-inset-top));
+  padding-top: calc(7px + var(--mt, env(safe-area-inset-top)));
 }
 .layoutBar .tabs {
   margin-left: auto;
@@ -800,7 +853,7 @@
 }
 @media (orientation: portrait) {
   .driverArea {
-    top: calc(145px + env(safe-area-inset-top));
+    top: calc(145px + var(--mt, env(safe-area-inset-top)));
   }
   .pedalPage header h2 {
     font-size: clamp(18px, 5.6vw, 25px);

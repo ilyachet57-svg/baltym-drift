@@ -66,16 +66,27 @@ export function readPanels(bytes, service = false) {
     )
   )
     throw new Error('Incomplete panel library');
+  // The early saloon shares the door, bonnet, boot and workshop dies with
+  // the 2106. Keep a single copy of their compressed and decoded records.
+  // Its own front, tail, trim and bumpers are made on separate jigs.
+  cars[3] = cars[1];
   return cars;
 }
 
 export function fitPanels(b, parts, closeTandem = false) {
+  const custom = b.custom || {};
+  const early = b.size?.early;
   const bulb = new Color(b.cfg.lights === 1 ? 0xd2eeff : 0xffdfa0);
   for (const { v, kind, section, joint, flags, count, length, start, indices } of parts) {
     if ((flags & 1 && b.low && !closeTandem) || (flags & 2 && b.cfg.vinyl === 2)) continue;
     // Both rails, their caps, guards, fixings and the pendant fog lamp
     // come off as a set. Section 32 belongs to the steel apron underneath.
-    if (b.cfg.kit && (section === 30 || section === 31 || section === 33)) continue;
+    if (section === 30 && (b.cfg.kit || custom.noFront || early)) continue;
+    if ((section === 31 || section === 33) && (b.cfg.kit || custom.noRear || early)) continue;
+    if ((section === 12 || section === 13) && (custom.frontLamps || early)) continue;
+    if ((section === 21 || section === 22) && (custom.rearLamps || early)) continue;
+    if (section === 8 && (custom.mirrors || early)) continue;
+    if (early && [7,10,11,20,32].includes(section)) continue;
     const isLamp = kind === 'beam';
     const group = b.piece?.(joint, section) ?? b;
     const dst = isLamp ? group.emissive : group[kind];

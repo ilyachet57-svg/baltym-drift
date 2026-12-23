@@ -31,6 +31,13 @@ export function inviteCode() {
   return readInvite(location).code;
 }
 const prefix = 'baltym-ice-v4-';
+// A room code alone is never permission to rejoin a live race. The one-use
+// seat ticket is sent only to that direct guest, never in the public roster,
+// invite, storage or console. Both ends forget it on departure.
+const validTicket = (v) => typeof v === 'string' && /^[a-f0-9]{32}$/.test(v);
+const makeTicket = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+  (n) => n.toString(16).padStart(2, '0')).join('');
+const reserveFor = 14500;
 const validTrack = (id) => Number.isInteger(id) && !!TRACKS[id] && id >= 0;
 const nickField = (p) =>
   `<label>Твой ник<input id="netName" aria-label="Твой ник" autocomplete="off" type="text" maxlength="14" value="${p.name}"></label>`;
@@ -84,14 +91,25 @@ export class Multiplayer {
     this.raceNo = 0;
     this.code = '';
     this.live = false;
-    document.addEventListener('visibilitychange', () => {
-      if (!this.ready) return;
-      // Returning from a messenger may resume clocks before network events.
-      this.radio?.wake();
-      if (!document.hidden && !this.isHost) {
+    const wake = () => {
+      if (!this.ready || document.hidden) return;
+      this.radio?.online();
+      if (this.resuming) {
+        this.tryResume();
+        return;
+      }
+      if (!this.isHost) {
         this.lastHost = performance.now();
+        if (!this.radioOnly && this.hostConn && !this.hostConn.open && this.resumeGuest()) return;
         this.ping();
       }
+    };
+    window.addEventListener('online', wake);
+    window.addEventListener('pageshow', wake);
+    document.addEventListener('visibilitychange', () => {
+      // Returning from a messenger may resume clocks before network events.
+      if (document.hidden) this.radio?.wake();
+      else wake();
     });
   }
   followInvite(manual = false) {
@@ -261,6 +279,9 @@ export class Multiplayer {
     const c = this.connections.get(slot);
     const player = this.roster.find((p) => p.slot === slot);
     if (!player || !confirm('Исключить ' + player.name + ' из комнаты?')) return;
+    c.departed = true;
+    c.ticket = null;
+    if (c.expireSeat) return c.expireSeat();
     send(c, { op: 'refuse', reason: 'excluded' });
     setTimeout(() => c.close(), 420);
   }
@@ -483,7 +504,8 @@ export class Multiplayer {
         }
       };
     }
-    const failure = await (warm?.result ?? radio.begin(isHost ? null : { op: 'hi', ...this.assign(-1) }, !only));
+    const back = this.resuming ? { ticket: this.ticket, race: this.raceNo, slot: this.slot } : undefined;
+    const failure = await (warm?.result ?? radio.begin(isHost ? null : { op: 'hi', ...this.assign(-1), back }, !only));
     if (epoch !== this.epoch || radio !== this.radio) return;
     if (failure) {
       if (isHost && this.discoverable) this.setListed(false);
@@ -516,7 +538,7 @@ export class Multiplayer {
       // and assign a seat even after a slow or interrupted HTTPS handshake.
       clearTimeout(this.timeout);
       this.timeout = setTimeout(() => {
-        if (epoch === this.epoch && this.radio === radio && !this.ready) this.fail('waiting');
+        if (epoch === this.epoch && this.radio === radio && (!this.ready || this.resuming)) this.fail('waiting');
       }, this.common ? 20900 : 12500);
       radio.link.on('data', (msg) => {
         if (epoch === this.epoch && this.radio === radio) this.fromHost(msg);
@@ -602,6 +624,7 @@ export class Multiplayer {
     // every seated driver still have working peer-to-peer connections.
     const attemptFailed = (reason) => {
       if (epoch !== this.epoch) return;
+      if (this.ready && !isHost && this.resumeGuest()) return;
       if (!this.ready && backup && reason !== 'unavailable-id' && navigator.onLine !== false) {
         const warm = this.opening;
         this.opening = null;
@@ -654,7 +677,8 @@ export class Multiplayer {
         }, Math.max(0, until - performance.now()));
       });
     }
-    const budget = isHost || this.common ? 6400 : 3000;
+    const embedded = browserChoice(navigator.userAgent, navigator.maxTouchPoints).inside || !!window.Telegram?.WebApp;
+    const budget = isHost || this.common ? 6400 : embedded ? 1300 : 2600;
     this.timeout = setTimeout(() => attemptFailed('failed'), backup ? budget : isHost ? 15000 : 8500);
     try {
       const { Peer } = await import('peerjs');
@@ -677,7 +701,7 @@ export class Multiplayer {
         }
         if (peer.destroyed) {
           if (isHost && this.radio?.running) return;
-          this.fail('network');
+          attemptFailed('network');
           return;
         }
         if (error.type === 'network') this.h.toast('Сервер комнат недоступен. Текущие соединения сохранены');
@@ -709,13 +733,13 @@ export class Multiplayer {
         } else {
           this.waitLabel('Подключаемся к ведущему…');
           clearTimeout(this.timeout);
-          this.timeout = setTimeout(() => attemptFailed('failed'), backup ? 3900 : 8500);
+          this.timeout = setTimeout(() => attemptFailed('failed'), backup ? (embedded ? 1700 : 3300) : 8500);
           const conn = (this.hostConn = peer.connect(prefix + code, {
             reliable: true,
             serialization: 'json',
             label: 'baltym-v1',
           }));
-          conn.on('open', () => send(conn, { op: 'hi', ...this.assign(-1) }));
+          conn.on('open', () => send(conn, { op: 'hi', ...this.assign(-1), recoverable: backup }));
           conn.on('data', (msg) => {
             if (this.epoch === epoch) this.fromHost(msg);
           });
@@ -738,36 +762,79 @@ export class Multiplayer {
       attemptFailed('network');
     }
   }
+  resumeGuest() {
+    if (this.resuming) return true;
+    if (!this.ready || this.isHost || this.radioOnly || !validTicket(this.ticket) || !radioEndpoint()) return false;
+    // Invalidate PeerJS callbacks before closing the dead connection. The
+    // local simulation, score, sequence numbers and room clock keep running.
+    const epoch = ++this.epoch;
+    this.resuming = true;
+    this.radioOnly = true;
+    this.pendingCar = null;
+    clearTimeout(this.retry);
+    clearTimeout(this.timeout);
+    const listen = this.voice.listen;
+    this.voice.close();
+    this.voice.listen = listen;
+    this.hostConn?.drive?.close();
+    this.hostConn = null;
+    this.peer?.destroy();
+    this.peer = null;
+    this.peerID = '';
+    this.h.toast('Восстанавливаем соединение…');
+    this.timeout = setTimeout(() => {
+      if (this.epoch === epoch && this.resuming) this.fail('network');
+    }, reserveFor);
+    this.tryResume();
+    return true;
+  }
+  tryResume() {
+    if (!this.resuming || this.radio || document.hidden || navigator.onLine === false) return;
+    this.attachRadio(this.epoch, true);
+  }
   accept(conn, epoch) {
     let slot = -1,
       admitted = false,
       lastUpdate = 0,
       lastChat = -Infinity,
       closed = false;
+    const expire = () => {
+      if (epoch !== this.epoch || this.connections.get(slot) !== conn) return;
+      clearTimeout(conn.reservation);
+      conn.ticket = null;
+      this.connections.delete(slot);
+      this.relay?.drop(slot);
+      this.h.remove('player' + slot);
+      this.drivers.delete(slot);
+      this.finished.delete(slot);
+      this.finals.delete(slot);
+      this.roster = this.roster.filter((x) => x.slot !== slot);
+      this.broadcastRoster();
+      this.refreshLobby();
+      if (!this.meet && this.h.isRacing()) this.h.toast('Пилот покинул комнату');
+    };
     const close = () => {
       if (epoch !== this.epoch || closed) return;
       closed = true;
       this.awaitingHost?.delete(conn);
       clearTimeout(hold);
       conn.drive?.close();
-      if (admitted) {
-        this.connections.delete(slot);
-        this.relay?.drop(slot);
-        this.h.remove('player' + slot);
-        this.drivers.delete(slot);
-        this.finished.delete(slot);
-        this.finals.delete(slot);
-        this.roster = this.roster.filter((x) => x.slot !== slot);
-        this.broadcastRoster();
+      if (!admitted || this.connections.get(slot) !== conn) return;
+      if (conn.ticket && !conn.departed && this.ready) {
+        conn.expireSeat = expire;
+        conn.reservation = setTimeout(expire, reserveFor);
+        this.setSpeaker(slot, false);
         this.refreshLobby();
-        if (!this.meet && this.h.isRacing()) this.h.toast('Пилот покинул комнату');
+        return;
       }
+      expire();
     };
     const hold = setTimeout(() => {
       if (!admitted && epoch === this.epoch) conn.close();
     }, 10000);
     const receive = (msg) => {
       if (epoch !== this.epoch || closed || typeof msg !== 'object' || !msg) return;
+      if (admitted && this.connections.get(slot) !== conn) return;
       conn.lastPacket = performance.now();
       if (!admitted) {
         if (msg.op !== 'hi') return;
@@ -776,6 +843,44 @@ export class Multiplayer {
         if (!this.ready) {
           this.awaitingHost ??= new Map();
           this.awaitingHost.set(conn, () => receive(msg));
+          return;
+        }
+        if (msg.back && conn.radio) {
+          const previous = this.connections.get(msg.back.slot);
+          const user = this.roster.find((p) => p.slot === msg.back.slot);
+          if (!previous || !user || previous.departed || !validTicket(msg.back.ticket)
+            || msg.back.ticket !== previous.ticket || msg.back.race !== this.raceNo) {
+            send(conn, { op: 'refuse', reason: 'failed' });
+            closed = true;
+            clearTimeout(hold);
+            setTimeout(() => conn.close(), 650);
+            return;
+          }
+          clearTimeout(hold);
+          clearTimeout(previous.reservation);
+          previous.ticket = null;
+          slot = user.slot;
+          admitted = true;
+          conn.bodyEvents = msg.bodyEvents === true;
+          // Replace the transport before closing its predecessor. A delayed
+          // close event must not remove the recovered pilot or free the bay.
+          this.connections.set(slot, conn);
+          previous.drive?.close();
+          previous.close();
+          user.voicePeer = conn.peer;
+          user.talk = false;
+          user.voiceWire = msg.voiceWire === true;
+          user.fastPose = msg.fastPose === true;
+          const remote = this.drivers.get(slot);
+          if (remote) remote.viaServer = true;
+          send(conn, {
+            op: 'seat', resumed: true, public: this.discoverable, bodyEvents: true, meet: this.meet,
+            slot, track: this.track, rules: this.rules, roster: this.roster, race: this.raceNo,
+            plazaTime: this.meet ? this.plazaTime() : undefined,
+          });
+          this.setupDrive(conn, user, receive);
+          this.broadcastRoster();
+          this.refreshLobby();
           return;
         }
         if (this.meet && this.roster.some((p) => p.voicePeer === conn.peer)) {
@@ -795,6 +900,7 @@ export class Multiplayer {
         if (!slot) return;
         admitted = true;
         conn.bodyEvents = msg.bodyEvents === true;
+        if (!conn.radio && msg.recoverable === true && radioEndpoint()) conn.ticket = makeTicket();
         this.connections.set(slot, conn);
         const user = {
           slot,
@@ -811,6 +917,7 @@ export class Multiplayer {
         this.roster.sort((a, b) => a.slot - b.slot);
         send(conn, {
           op: 'seat',
+          ticket: conn.ticket,
           plazaTime: this.meet ? this.plazaTime() : undefined,
           public: this.discoverable,
           bodyEvents: true,
@@ -843,6 +950,7 @@ export class Multiplayer {
         return;
       }
       if (msg.op === 'leave') {
+        conn.departed = true;
         close();
         conn.close();
         return;
@@ -875,6 +983,11 @@ export class Multiplayer {
       }
       if (msg.op === 'ping') {
         send(conn, { op: 'pong', stamp: msg.stamp, hostTime: Date.now() });
+        return;
+      }
+      if (msg.op === 'pong' && !conn.radio && Number.isFinite(msg.stamp) && msg.stamp === conn.probeAt) {
+        conn.pongAt = performance.now();
+        conn.pingMs = conn.pongAt - msg.stamp;
         return;
       }
       if (
@@ -943,7 +1056,7 @@ export class Multiplayer {
       this.lastHost = performance.now();
       this.ping();
     }
-    this.interval = setInterval(() => this.heartbeat(), 4500);
+    this.interval = setInterval(() => this.heartbeat(), 2200);
     if (this.radioOnly)
       this.h.toast(
         this.voice.unavailable ? 'Связь через сервер · Без микрофона' : 'Игра через сервер · Голос напрямую'
@@ -954,40 +1067,47 @@ export class Multiplayer {
   }
   heartbeat() {
     if (!this.ready) return;
+    if (this.resuming) return this.tryResume();
     const now = performance.now();
     // On a hard tab close some mobile RTC implementations never dispatch
     // datachannel.close. Require sustained silence as well as the ICE state.
     const disconnected = (conn, last) => {
       const pc = conn?.peerConnection;
       const state = pc?.connectionState || pc?.iceConnectionState;
-      return now - last > 8300 && ['failed', 'disconnected', 'closed'].includes(state);
+      return now - last > 3200 && ['failed', 'disconnected', 'closed'].includes(state);
     };
     if (this.isHost) {
       if (!document.hidden)
-        for (const conn of this.connections.values())
-          if (!conn.radio && disconnected(conn, conn.lastPacket)) conn.close();
+        for (const conn of this.connections.values()) {
+          if (conn.radio || conn.expireSeat) continue;
+          if (disconnected(conn, conn.lastPacket) || now - conn.lastPacket > 16500) conn.close();
+          else if (conn.ticket && !conn.drive?.active) {
+            conn.probeAt = now;
+            send(conn, { op: 'ping', stamp: now });
+          }
+        }
       return;
     }
     if (
       !this.radioOnly &&
       !document.hidden &&
-      (disconnected(this.hostConn, this.lastHost) || now - this.lastHost > 17000)
+      (disconnected(this.hostConn, this.lastHost) || now - this.lastHost > (this.ticket ? 7500 : 17000))
     )
-      return this.fail('closed');
+      return this.resumeGuest() || this.fail('closed');
     this.ping();
   }
   fromHost(msg) {
     if (!msg || typeof msg !== 'object') return;
     this.lastHost = performance.now();
     if (msg.op === 'refuse') {
-      this.fail(['meetFull', 'excluded', 'full'].includes(msg.reason) ? msg.reason : 'running');
+      this.fail(['meetFull', 'excluded', 'full', 'failed'].includes(msg.reason) ? msg.reason : 'running');
       return;
     }
     if (msg.op === 'stop') {
       this.fail('closed');
       return;
     }
-    if (msg.op === 'seat' && !this.ready) {
+    if (msg.op === 'seat' && (!this.ready || this.resuming)) {
       const meetup = msg.meet === true && msg.track === LOT_ID;
       const roster = validRoster(msg.roster, meetup ? PLAZA_SIZE : ROOM_SIZE);
       if (
@@ -995,20 +1115,36 @@ export class Multiplayer {
         (!meetup && !validTrack(msg.track)) ||
         !roster.some((x) => x.slot === 0) ||
         !roster.some((x) => x.slot === msg.slot && x.voicePeer === this.peerID) ||
-        msg.slot === 0
+        msg.slot === 0 ||
+        (this.resuming && (msg.resumed !== true || msg.slot !== this.slot ||
+          meetup !== this.meet || msg.race !== this.raceNo || (this.live && msg.track !== this.track)))
       )
         return this.fail('failed');
       this.meet = meetup;
       if (meetup) this.syncPlaza(msg.plazaTime);
       this.discoverable = msg.public === true;
       this.hostConn.bodyEvents = msg.bodyEvents === true;
-      if (meetup) this.bay = Number.isInteger(msg.bay) && PARKING[msg.bay] ? msg.bay : msg.slot;
+      this.ticket = !this.radioOnly && validTicket(msg.ticket) ? msg.ticket : null;
+      if (meetup && !this.resuming) this.bay = Number.isInteger(msg.bay) && PARKING[msg.bay] ? msg.bay : msg.slot;
       this.slot = msg.slot;
       this.raceNo = Number.isSafeInteger(msg.race) && msg.race >= 0 ? msg.race : 0;
-      this.roster = roster;
       this.track = msg.track;
       this.rules = courseRules(msg.rules);
-      this.enter();
+      if (this.resuming) {
+        this.resuming = false;
+        clearTimeout(this.timeout);
+        for (const d of this.drivers.values()) d.viaServer = true;
+        this.fromHost({ op: 'list', roster });
+        this.sentDents = undefined;
+        if (this.pendingFinish) send(this.hostConn, this.pendingFinish);
+        if (this.pendingReady) send(this.hostConn, { op: 'ready', race: this.raceNo });
+        this.pendingFinish = this.pendingReady = null;
+        this.ping();
+        this.h.toast('Снова на связи · Микрофон выключен');
+      } else {
+        this.roster = roster;
+        this.enter();
+      }
       const conn = this.hostConn;
       this.setupDrive(
         conn,
@@ -1019,7 +1155,7 @@ export class Multiplayer {
       );
       return;
     }
-    if (!this.ready) return;
+    if (!this.ready || this.resuming) return;
     if (this.meet && ['motion', 'standings', 'course', 'run'].includes(msg.op)) return;
     switch (msg.op) {
       case 'wire': {
@@ -1073,7 +1209,7 @@ export class Multiplayer {
         const r = validRoster(msg.roster, this.meet ? PLAZA_SIZE : ROOM_SIZE);
         if (!r || !r.some((q) => q.slot === this.slot && q.voicePeer === this.peerID)) return;
         for (const q of this.roster)
-          if (!r.some((x) => x.slot === q.slot && x.voicePeer === q.voicePeer)) {
+          if (q.slot !== this.slot && !r.some((x) => x.slot === q.slot && x.voicePeer === q.voicePeer)) {
             this.drivers.delete(q.slot);
             this.finals.delete(q.slot);
             this.h.remove('player' + q.slot);
@@ -1083,11 +1219,8 @@ export class Multiplayer {
           const d = this.drivers.get(q.slot);
           if (d) d.pose.dents = q.dents;
         }
-        if (!this.meet) this.meeting.refreshPeople();
-        if (this.meet) {
-          this.prepare();
-          this.meeting.refreshPeople();
-        }
+        if (this.meet || (this.live && this.h.isRacing())) this.prepare();
+        this.meeting.refreshPeople();
         this.voice.sync();
         const me = r.find((q) => q.slot === this.slot);
         if (me && this.pendingCar === me.cfg.model) {
@@ -1098,8 +1231,15 @@ export class Multiplayer {
         this.refreshLobby();
         break;
       }
+      case 'ping':
+        if (!this.radioOnly && Number.isFinite(msg.stamp)) send(this.hostConn, { op: 'pong', stamp: msg.stamp });
+        break;
       case 'pong': {
         const rtt = Date.now() - msg.stamp;
+        if (rtt > 0 && rtt < 3000) {
+          this.hostConn.pongAt = performance.now();
+          this.hostConn.pingMs = rtt;
+        }
         if (
           Number.isFinite(msg.hostTime) &&
           rtt >= 0 &&
@@ -1259,16 +1399,17 @@ export class Multiplayer {
   lobby() {
     const t = TRACKS[this.track],
       rows = [];
+    const recovering = this.isHost && [...this.connections.values()].some(c => c.expireSeat);
     for (let i = 0; i < ROOM_SIZE; i++) {
       const user = this.roster.find((q) => q.slot === i);
       const row = user
         ? `<i style="background:${playerColor(user.cfg)}"></i>
          <b>${user.name}${this.slot === i ? ' · ты' : ''}</b><em data-voice-slot="${i}" ${user.talk ? '' : 'hidden'}>${icon('mic')}</em>
-         <span>${this.finals.has(i) ? number(this.finals.get(i)) + ' очк.' : 'ВАЗ-' + CARS[user.cfg.model].id}</span>`
+         <span>${this.connections.get(i)?.expireSeat ? 'Ждём сеть…' : this.finals.has(i) ? number(this.finals.get(i)) + ' очк.' : 'ВАЗ-' + CARS[user.cfg.model].id}</span>`
         : '<i></i><span>Свободно</span>';
       rows.push('<div class="roomRow">' + row + '</div>');
     }
-    const enable = this.isHost && this.roster.length >= 2 && !this.live;
+    const enable = this.isHost && this.roster.length >= 2 && !this.live && !recovering;
     const best = Math.max(...this.finals.values());
     const leaders = this.roster.filter((p) => this.finals.get(p.slot) === best);
     const next = this.isHost
@@ -1314,6 +1455,7 @@ export class Multiplayer {
   }
   launch() {
     if (!this.isHost || !this.ready || this.live || this.roster.length < 2) return;
+    for (const link of this.connections.values()) if (link.expireSeat) return;
     this.raceNo++;
     const start = performance.now() + 3200;
     this.broadcast({
@@ -1389,6 +1531,12 @@ export class Multiplayer {
     } else if (slot === this.slot && this.hostConn?.bodyEvents) send(this.hostConn, event);
   }
   publish(run, now, force = false, simulated = now) {
+    if (this.resuming) {
+      if (force && !this.meet)
+        this.pendingFinish = { op: 'motion', race: this.raceNo, slot: this.slot,
+          tick: Math.round(simulated - this.poseStart()), state: packet(run, this.seq++) };
+      return;
+    }
     if (this.live && this.sentDents !== run.car.dents) {
       this.sentDents = run.car.dents;
       this.acceptDents(this.slot, run.car.dents);
@@ -1440,7 +1588,8 @@ export class Multiplayer {
     if (this.isHost) {
       this.finished.add(0);
       this.checkLobby();
-    } else send(this.hostConn, { op: 'ready', race: this.raceNo });
+    } else if (this.resuming) this.pendingReady = true;
+    else send(this.hostConn, { op: 'ready', race: this.raceNo });
     this.h.openDialog('lobby', this.lobby());
   }
   exitPrompt() {
@@ -1558,7 +1707,13 @@ export class Multiplayer {
     if (this.isHost) this.broadcast({ op: 'stop' });
     else send(this.hostConn, { op: 'leave' });
     this.hostConn?.drive?.close();
-    for (const conn of this.connections.values()) conn.drive?.close();
+    for (const conn of this.connections.values()) {
+      clearTimeout(conn.reservation);
+      conn.ticket = null;
+      conn.drive?.close();
+    }
+    this.resuming = false;
+    this.ticket = this.pendingFinish = this.pendingReady = null;
     this.peer?.destroy();
     this.peer = null;
     this.radio?.close();

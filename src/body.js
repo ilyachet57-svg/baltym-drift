@@ -55,7 +55,7 @@ export function pressing({ classic, wagon, size: d }) {
 // the 2106 belt moulding leave very little steel for the mounting flange.
 function fitFlare(o, form, sign, rear, shape, a) {
   const { cfg, low, classic, trim, metal, paint } = o;
-  const dark = cfg.shell === 1,
+  const dark = cfg.shell === 1 || o.custom?.arches === 2,
     smoothFit = cfg.shell === 2;
   const zc = AXLES[+rear];
   const seal = [], root = [], shoulder = [], face = [], lip = [], inside = [];
@@ -91,6 +91,7 @@ function fitFlare(o, form, sign, rear, shape, a) {
   if (!low) skin(trim, [seal, root], gasket);
   const profile = low ? [root, face, lip] : [root, shoulder, face, lip];
   skin(dark ? trim : paint, profile, { tint: (_p, _i, j) => (dark ? 0.024 : 1) * (j ? 1 : 0.59) });
+  if (o.custom?.arches === 1 && !low) bead(metal,face,.0028,satin,4);
   for (const i of [0, shape.length - 1]) {
     const edge = [a[i], ...profile.map((row) => row[i]), inside[i]];
     if (!low) edge.splice(1, 0, seal[i]);

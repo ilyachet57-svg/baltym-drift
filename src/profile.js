@@ -12,6 +12,8 @@ import { courseRules } from './rules.js';
 import { clamp } from './math.js';
 import { readTech, partCost, enforceTech } from './hardware.js';
 import { mechanicalSetup, tuneValues } from './tuning.js';
+import { library } from './tune-code.js';
+import { career } from './career.js';
 
 export function nickname(value) {
   return (
@@ -43,6 +45,8 @@ export const newProfile = () => ({
   garage: CARS.map((car, model) => ({ ...DEFAULT_CONFIG, paint: car.color, number: car.number, model })),
   tuning: CARS.map(() => tuneValues()),
   savedSetups: CARS.map(() => null),
+  library:library(),
+  career:career(),
   owned: [],
   tech: [],
   customLooks: {},
@@ -59,6 +63,7 @@ export const newProfile = () => ({
     tint: 0,
     seat: 1,
     assist: STANDARD_CONTROLS.assist,
+    assistPercent: 0,
     response: 1,
     controls: 'keys',
     tiltSensitivity: 1,
@@ -78,12 +83,14 @@ export function readProfile(store) {
     const p = {
       ...init,
       name: nickname(data.name),
+      library:library(data.library),
+      career:career(data.career),
       avatar: avatarId(data.avatar),
       enrolled: data.enrolled === true,
       country: countryCode(data.country),
       credits: int(data.credits, 999999999, 650),
       dents: CARS.map((_, i) => cleanDents(data.dents?.[i])),
-      model: int(data.model, 2),
+      model: int(data.model, CARS.length-1),
       track: int(data.track, 3),
       ...courseRules(data),
       mode: data.mode === 'pair' ? 'pair' : 'solo',
@@ -133,8 +140,9 @@ export function readProfile(store) {
       tint: int(raw.tint, 2),
       seat: int(raw.seat, 2, 1),
       assist: int(raw.assist, 2, STANDARD_CONTROLS.assist),
+      assistPercent: int(raw.assistPercent,100,int(raw.assist,2,STANDARD_CONTROLS.assist)*50),
       response: int(raw.response, 2, 1),
-      controls: ['tilt', 'slider'].includes(raw.controls) ? raw.controls : 'keys',
+      controls: ['tilt', 'slider', 'wheel'].includes(raw.controls) ? raw.controls : 'keys',
       tiltSensitivity: int(raw.tiltSensitivity, 2, 1),
       tiltReverse: raw.tiltReverse === true,
       vibration: raw.vibration !== false,
@@ -202,6 +210,9 @@ export function reward(p, run) {
   if (laps > (run.paidLaps || 0)) {
     p.laps += laps - (run.paidLaps || 0);
     run.paidLaps = laps;
+    // Local reverse exhibitions pay normal lap earnings, but cannot take
+    // a record slot from a circuit in the standard direction.
+    if (run.track.localPair) return gain;
     const id = run.track.id,
       record = p.records[id];
     const score = run.completed ? run.bestLapScore : run.total,
