@@ -13,7 +13,15 @@ const g = 9.81,
   wheelRadius = 0.298,
   efficiency = 0.9;
 const ratios = [3.67, 2.1, 1.36, 1, 0.82];
+const stockInertia = 0.145, lightInertia = 0.1; // effective engine inertia in kg m²
 const shaftRpm = (velocity, ratio) => (velocity * ratio * 60) / (wheelRadius * 2 * Math.PI);
+// The garage displays road speed in km/h at zero tyre slip. Share the
+// racing gearset, tyre radius and final-drive units (410 means 4.10).
+export function gearSpeed(gear, rpm, finalDrive) {
+  if (!Number.isInteger(gear) || gear < 1 || gear > ratios.length ||
+      !Number.isFinite(rpm) || rpm <= 0 || !Number.isFinite(finalDrive) || finalDrive <= 0) return 0;
+  return (3.6 * rpm) / shaftRpm(1, ratios[gear - 1] * (finalDrive / 100));
+}
 const sign = Math.sign,
   abs = Math.abs,
   sqrt = Math.sqrt;
@@ -36,6 +44,11 @@ export class Car {
     this.a = WB * (1 - this.spec.front);
     this.b = WB - this.a;
     this.ratios = ratios.map((v) => v * (this.spec.tune.finalDrive / 100));
+    // Both shift modes operate the same linkage. Shortening its throw
+    // reduces the torque interruption, not the driver's clutch travel.
+    this.shiftScale = this.spec.shifter ? 0.7 : 1;
+    this.engineInertia = this.spec.flywheel ? lightInertia : stockInertia;
+    this.freeRevRate = 7 * (stockInertia / this.engineInertia);
     // A taller third gear may not have enough wheel torque to keep the rear
     // tyres sliding. In manual steering with the automatic gearbox, let
     // second run longer on those combinations of engine, tyres and gearing.
@@ -121,7 +134,7 @@ export class Car {
     if (next > 0 && shaftRpm(Math.abs(this.u), this.ratios[next - 1]) > 7580) return 'rpm';
     if (requireClutch && Math.max(this.clutchPedal, pedal) < 0.55) return 'clutch';
     this.gear = next;
-    this.shift = next === 0 ? 0 : requireClutch ? 0.052 : 0.118;
+    this.shift = next === 0 ? 0 : (requireClutch ? 0.052 : 0.118) * this.shiftScale;
     this.reverseDelay = 0;
     return 'ok';
   }
@@ -143,7 +156,11 @@ export class Car {
       pedal = pedalPower(clamp(input.gas || 0), tune.pedal),
       stop = clamp(input.brake || 0);
     const lever = clamp(input.hand || 0);
-    this.hand = move(this.hand, lever, dt * (lever > this.hand ? 12 : 22));
+    // The vertical master cylinder follows short pulls and releases more
+    // closely. The pressure curve and the player's lever limit stay intact.
+    const pulling = lever > this.hand;
+    const leverRate = c.hydro ? (pulling ? 20 : 30) : (pulling ? 12 : 22);
+    this.hand = move(this.hand, lever, dt * leverRate);
     // Analogue controls have already gone through a small dead zone.
     // Avoid a second long delay. The preference only affects input rate,
     // never available lock, tyre grip, bot driving or the time step.
@@ -260,10 +277,10 @@ export class Car {
       const limit = assist === 0 && abs(beta) > 0.18 ? 1.2 : ratio;
       if (this.gear < 5 && rpmAt(this.gear) > 6940 && driveSpeed < Math.max(14, speed * limit)) {
         this.gear++;
-        this.shift = 0.13;
+        this.shift = 0.13 * this.shiftScale;
       } else if (this.gear > 1 && rpmAt(this.gear) < 2760 && rpmAt(this.gear - 1) < 6520) {
         this.gear--;
-        this.shift = 0.09;
+        this.shift = 0.09 * this.shiftScale;
       }
     }
     const gearIndex = Math.max(1, this.gear);
@@ -283,9 +300,10 @@ export class Car {
     // the excess rotational energy can reach the rear tyres, in either sign.
     const extra =
       this.couplingTime > 0 && !rev
-        ? clamp(((this.rpm - shaft) * (Math.PI / 30) * 0.145) / 0.155, -62, 165)
+        ? clamp(((this.rpm - shaft) * (Math.PI / 30) * this.engineInertia) / 0.155, -62, 165)
         : 0;
-    this.rpm = damp(this.rpm, coupled === 1 ? shaft : mix(free, shaft, coupled), coupled === 1 ? 15 : 7, dt);
+    this.rpm = damp(this.rpm, coupled === 1 ? shaft : mix(free, shaft, coupled),
+      coupled === 1 ? 15 : this.freeRevRate, dt);
     const torque = this.peakTorque * (1 - 0.28 * ((this.rpm - 4400) / 3800) ** 2);
     let drive =
       (((t * torque + extra) * ratios[gearIndex - 1] * efficiency) / wheelRadius) *
@@ -317,7 +335,7 @@ export class Car {
     // wheel speed. No throttle, target attitude or force on the body is added.
     const overrun =
       this.lift * smooth(0.45, 2.3, driveSpeed - abs(u)) * coupled * 0.53 * clamp(1 - pedal / 0.4);
-    const inertiaEq = 44 + overrun * Math.min(125, 0.145 * (ratios[gearIndex - 1] / wheelRadius) ** 2);
+    const inertiaEq = 44 + overrun * Math.min(125, this.engineInertia * (ratios[gearIndex - 1] / wheelRadius) ** 2);
     this.wheel += (dt * (drive - wheelForce)) / inertiaEq;
     const linePressure = hand * (1400 + 5300 * hand);
     const stopRear = brake * rearN * 0.73 * ((100 - tune.brakes) / 40) + linePressure;

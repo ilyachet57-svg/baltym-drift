@@ -181,7 +181,7 @@ function windshields(b) {
     }
     paint.face(band(-0.096, 0.016, 1.07, 1.025, -0.014), white);
     paint.face(band(0.964, 1.052, 1.037, 1.062, -0.012), white);
-    if (cfg.vinyl !== 2)
+    if (cfg.vinyl !== 2 || (!back && cfg.strip))
       decals.face(
         band(0.819, 0.966, 0.968, 0.955, 0.005),
         white,

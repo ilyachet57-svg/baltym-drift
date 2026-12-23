@@ -67,6 +67,12 @@ export function tuneValues(source) {
   const values = {};
   for (const { key, low, high, step, base } of ADJUSTMENTS) {
     const v = source?.[key];
+    // The short competition pair is also available between the usual
+    // five-hundredth slider steps. Keep its exact ratio across restores.
+    if (key === 'finalDrive' && v === 444) {
+      values[key] = v;
+      continue;
+    }
     values[key] = Number.isFinite(v) ? clamp(low + Math.round((v - low) / step) * step, low, high) : base;
   }
   return values;
@@ -82,6 +88,9 @@ export function mechanicalSetup(cfg, tune) {
     rack: level('rack'),
     engine: level('engine'),
     springs: level('springs'),
+    flywheel: Number(cfg?.flywheel === 1),
+    shifter: Number(cfg?.shifter === 1),
+    hydro: Number(cfg?.hydro === 1),
     tune: tuneValues(tune),
   };
 }
@@ -134,7 +143,7 @@ export function buildsFor(model) {
 export function matchesSetup(value, other) {
   return (
     !!other &&
-    ['tires', 'engine', 'rack', 'springs'].every((k) => value[k] === other[k]) &&
+    ['tires', 'engine', 'rack', 'springs', 'flywheel', 'shifter', 'hydro'].every((k) => (value[k] ?? 0) === (other[k] ?? 0)) &&
     ADJUSTMENTS.every(({ key }) => value.tune[key] === other.tune[key])
   );
 }

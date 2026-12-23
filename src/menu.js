@@ -139,7 +139,8 @@ const partValue = (p, index, c) =>
 function mechanical(p) {
   const cfg = current(p);
   return (
-    `<button class="setupLink" data-action="setup">${icon('tune')}<span>Настроить машину</span>${icon('next')}</button>` +
+    `<button class="setupLink winterLink" data-action="winter">${icon('snow')}<span>Зимний корч</span><small>Сборки и детали</small>${icon('next')}</button>
+    <button class="setupLink" data-action="setup">${icon('tune')}<span>Настроить машину</span>${icon('next')}</button>` +
     PARTS.map((part) => {
       const lv = cfg[part.key];
       return `<div class="part freePart">

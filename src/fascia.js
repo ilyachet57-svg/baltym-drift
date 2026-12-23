@@ -15,6 +15,7 @@ import {
 } from './panels.js';
 import { piece } from './coach-doors.js';
 import { portion } from './livery.js';
+import { strap } from './recovery.js';
 
 // Give the trim, lens, reflector and plate the same rake as the steel panel.
 function panel(x, y, z, dir = 1, slope = 0) {
@@ -113,7 +114,7 @@ function bumper(b, front) {
       inset(trim, port, 0.181, 0.022, 0.008, black, 0.012);
       inset(trim, port, 0.151, 0.01, 0.004, charcoal, 0.016);
     }
-    if (b.cfg.vinyl !== 2) {
+    if (!b.cfg.tow && b.cfg.vinyl !== 2) {
       trim.pipe([0.442, 0.29, -1.577], [0.442, 0.258, z + 0.032], 0.016, red);
       metal.ring([0.442, 0.248, z + 0.018], [0, 0, 1], 0.036, 0.008, 0xde321c, 14, 5);
     }
@@ -125,7 +126,9 @@ function bumper(b, front) {
 function plate(b, front) {
   const { trim, metal, decals, size: d, wagon, classic, low } = b;
   const y = front ? (classic ? 0.361 : 0.369) : wagon ? 0.626 : classic ? 0.609 : 0.611;
-  const z = front ? d.nose - 0.009 : wagon ? 2.207 : classic ? 2.297 : 2.303;
+  // Replacement rails have two mounting pads 18.5 mm ahead of the
+  // datum. Keep the whole registration in front of those pads.
+  const z = front ? d.nose - (b.cfg.kit ? 0.025 : 0.009) : wagon ? 2.207 : classic ? 2.297 : 2.303;
   const dir = front ? -1 : 1,
     tilt = !front && wagon ? 0.318 : 0,
     loc = panel(0, y, z, dir, tilt);
@@ -357,7 +360,7 @@ export function lamps(b) {
       portion(482, 903, 78, 116),
       0.041
     );
-    if (!b.cfg.kit && b.cfg.vinyl !== 2) {
+    if (!b.cfg.tow && !b.cfg.kit && b.cfg.vinyl !== 2) {
       const tip = b.size.nose;
       b.trim.pipe([0.442, 0.29, -1.577], [0.442, 0.281, tip + 0.014], 0.012, red);
       b.metal.ring([0.442, 0.248, tip + 0.018], [0, 0, 1], 0.036, 0.008, 0xde321c, 14, 5);
@@ -374,6 +377,7 @@ export function lamps(b) {
   tail(piece(b, 6, 'Rear trim'));
   for (const front of [true, false]) {
     if (!b.coachbuilt && !b.cfg.kit) bumper(b, front);
+    if (b.cfg.tow) strap(piece(b,0,front ? 30 : 31),front);
     plate(piece(b, !front && b.wagon ? 6 : 0, front ? 'Front plate' : 'Rear plate'), front);
   }
 }

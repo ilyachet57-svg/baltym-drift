@@ -126,6 +126,11 @@ export const DEFAULT_CONFIG = {
   rack: 0,
   engine: 0,
   springs: 0,
+  flywheel: 0,
+  shifter: 0,
+  hydro: 0,
+  strip: 0,
+  tow: 0,
   vinyl: 0,
   wheels: 0,
   wing: 0,
@@ -150,6 +155,9 @@ export function cleanConfig(raw = {}) {
   cfg.reg = index(raw?.reg, 12 ** 3 * 999);
   cfg.area = index(raw?.area, 999) || 196;
   cfg.paint = index(raw?.paint, PAINT.length - 1);
+  for (const key of ['flywheel','shifter','hydro']) cfg[key] = index(raw?.[key], 1);
+  cfg.strip = index(raw?.strip, 3);
+  cfg.tow = index(raw?.tow, 2);
   for (const p of [...PARTS, ...STYLES]) cfg[p.key] = index(raw?.[p.key], p.levels.length - 1);
   return cfg;
 }
@@ -159,6 +167,9 @@ export function vehicleSpec(config) {
     shell = dimensions(cfg.model);
   return {
     ...car,
+    flywheel: cfg.flywheel,
+    shifter: cfg.shifter,
+    hydro: cfg.hydro,
     tune: tuneValues(config?.tune),
     bodyOffset: shell.center - AXLES[0] - BASE * (1 - car.front),
     bodyLength: shell.length,

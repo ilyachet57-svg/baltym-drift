@@ -260,7 +260,7 @@ export class FittingRoom {
         <div class="fitCells">${cells}</div></div>
         <div class="fitOrder"><button data-action="fit-reset" ${active?'disabled':''} aria-label="Отменить примерку">${icon('back')}</button>
         <button data-action="fit-apply" data-value="${key}:${i}" ${active?'disabled':''}>${active ? 'Установлено' : short>0 ? 'Не хватает '+short+' Шипов' : price ? 'Купить за '+price+' Шипов' : 'Установить'}</button></div>
-        <footer><button class="earnSpikes" data-action="daily">Заработать Шипы</button><button data-action="shop">Своя Жига по фото ${icon('next')}</button></footer>
+        <footer><button class="earnSpikes" data-action="daily">Заработать Шипы</button><button class="goWinter" data-action="winter">Зимний корч</button><button data-action="shop">Жига по фото ${icon('next')}</button></footer>
       ${this.page||this.busy?walletPanel(this,price):""}</section></section>`;
     const list = root.querySelector('.fitList');
     if(this.page||this.busy){

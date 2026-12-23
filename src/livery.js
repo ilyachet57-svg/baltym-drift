@@ -1,6 +1,7 @@
 import { plateText, regionText } from './plates.js';
 import { canvasMap } from './geometry.js';
 import { random } from './math.js';
+import { sunstrip } from './winter-trim.js';
 
 const white = '#fff9e8',
   ink = '#101a28',
@@ -148,11 +149,18 @@ export function decalAtlas(config, reduced = false) {
       g.fillStyle = c;
       g.fillRect(497, 850 + i * 8, 42, 8);
     }
-    g.fillStyle = ink;
-    g.fillRect(575, 768, 1465, 124);
-    logo(g, 754, 790, 1.87, red);
-    lettering(g, 'БАЛТЫМ', 1254, 841, 103, white, 536, true);
-    lettering(g, 'ДРИФТ', 1700, 841, 103, '#ff5730', 400, true);
+    if (config.strip) {
+      g.save();
+      g.translate(575, 768);
+      sunstrip(g, config.strip);
+      g.restore();
+    } else {
+      g.fillStyle = ink;
+      g.fillRect(575, 768, 1465, 124);
+      logo(g, 754, 790, 1.87, red);
+      lettering(g, 'БАЛТЫМ', 1254, 841, 103, white, 536, true);
+      lettering(g, 'ДРИФТ', 1700, 841, 103, '#ff5730', 400, true);
+    }
     g.fillStyle = ink;
     g.fillRect(575, 904, 1465, 119);
     lettering(g, 'URAL', 1001, 972, 102, white, 338, true);

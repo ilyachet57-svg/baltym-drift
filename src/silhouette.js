@@ -6,6 +6,7 @@ import { OPTICS } from './visibility.js';
 import { receiveLamps } from './lights.js';
 import { AXLES, SCREEN } from './dimensions.js';
 import { wheelTrack, fenderReach } from './fitment.js';
+import { strapColor, strapX } from './winter-trim.js';
 import { bumperFit } from './aero.js';
 import { sideUV, portion } from './livery.js';
 import { black, rubber, chrome, white, skin } from './panels.js';
@@ -193,6 +194,10 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
     );
   const screen = (z, h, w, Z, H, W) => trim.quad([-w, h, z], [w, h, z], [W, H, Z], [-W, H, Z], 0x202f41);
   screen(F, 0.879, 0.759, A - 0.031, 1.332, 0.666);
+  if (low && cfg.strip) stripe.quad(
+    [0.659,1.251,-0.413],[-0.659,1.251,-0.413],[-0.638,1.316,-0.358],[0.638,1.316,-0.358],
+    white,portion(579,772,1455,115)
+  );
   screen(C, 0.843, 0.748, B + 0.018, 1.334, 0.666);
   for (const front of [true, false]) {
     const z = front ? L : R,
@@ -216,11 +221,16 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
       if (!front && race) band(0.711,foot,0.143,rubber);
     } else trim.box(0,0.378,front ? d.nose+0.045 : d.tail-0.045,1.641,0.112,0.094,classic ? chrome : 0x6c747e);
     if (!low) continue;
+    if (cfg.tow) {
+      const p = (dx,y,dz) => [strapX(cfg,front)+dx,y,(front ? d.nose : d.tail)+sgn*dz];
+      trim.quad(p(-0.026,0.368,0.023),p(0.026,0.368,0.023),
+        p(0.034,0.21,0.052),p(-0.034,0.21,0.052),strapColor[cfg.tow]);
+    }
     const lamp = (mat, x, y, z, w, h, tint, uv) =>
       mat.quad([x - w, y - h, z], [x + w, y - h, z], [x + w, y + h, z], [x - w, y + h, z], tint, uv);
     if (front) {
       trim.box(0, 0.623, z - 0.021, 1.462, 0.213, 0.032, black);
-      lamp(stripe, 0, 0.369, d.nose - 0.023, -0.264, 0.058, white, portion(0, 768, 560, 122));
+      lamp(stripe, 0, 0.369, d.nose - (cfg.kit ? 0.029 : 0.023), -0.264, 0.058, white, portion(0, 768, 560, 122));
       for (const s of [-1, 1]) {
         lamp(
           bulbs,

@@ -23,6 +23,8 @@ import { DailyDesk } from './daily.js';
 import './shop.css';
 import './fitting.css';
 import { FittingRoom } from './fitting.js';
+import { WinterRoom } from './winter-room.js';
+import './winter-room.css';
 import './school.css';
 import { schoolGrid, schoolResult } from './school-ui.js';
 import { LESSONS, schoolTrack, saveLesson, schoolLink } from './school-track.js';
@@ -340,6 +342,7 @@ function switchMenu(dest = 'home') {
       '#shop',
       '#parts',
       '#kit',
+      '#winter',
       '#daily',
       '#wall',
       '#cupstats',
@@ -519,6 +522,7 @@ function startLinkedSession() {
   if (location.hash === '#repair') return openRepairs();
   if (location.hash === '#parts') return openParts();
   if (location.hash === '#kit') return openParts(true);
+  if (location.hash === '#winter') return openWinter();
   if (location.hash === '#daily') return daily.show();
   if (location.hash === '#wall') return openDialog('wall',honorWall(p,stats,cloud.active()));
   if (location.hash === '#rooms') network.directory.show();
@@ -704,6 +708,13 @@ function focusDent(zone) {
     world.dragged = true;
   }
 }
+function openWinter() {
+  if (popup || !['garage','home'].includes(screen) || fitting?.busy) return;
+  changeScreen('garage');
+  world.repairSpot = preview = null;
+  fitting = new WinterRoom(p,ui,world,()=>cloud.schedule(),toast);
+  drawSetup();
+}
 function openParts(showKit = false) {
   if (fitting || popup || !['garage','home'].includes(screen)) return;
   const from = screen;
@@ -778,9 +789,9 @@ function dispatch(id, value) {
     if (fitting.busy) return;
     if (id === 'escape' && fitting.page) return fitting.action('fit-close');
     if (id === 'fit-back' || id === 'escape') {
-      const back = fitting.back;
+      const {back,winter} = fitting;
       switchMenu(back);
-      if (back === 'garage') { style = true; refreshGarage(true); }
+      if (back === 'garage' && !winter) { style = true; refreshGarage(true); }
       return;
     }
     if (id.startsWith('fit-')) {
@@ -789,6 +800,7 @@ function dispatch(id, value) {
       return;
     }
   }
+  if (id === 'winter') return openWinter();
   if (id === 'parts' || (id === 'shop' && screen === 'home')) return openParts();
   if (id.startsWith('qual-') || (popup === 'qual' && id === 'escape')) return qual.handle(id, n);
   if (id === 'cup-speed' && run?.demo && screen === 'drive') {
@@ -1221,7 +1233,7 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (popup || !['home', 'garage'].includes(screen) ||
-    (fitting && ['steering','knob','gloves'].includes(world.storeView))) return;
+    (fitting && ['steering','knob','gloves','levers'].includes(world.storeView))) return;
   drag = { x: e.clientX, id: e.pointerId, a: world.orbitTarget };
   canvas.setPointerCapture(e.pointerId);
 });

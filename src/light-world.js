@@ -10,6 +10,7 @@ import { WiperMotor } from './wiper.js';
 import { BAYS, RINGS, ISLANDS, GATE_Z, GATE_X } from './plaza.js';
 import { clamp, wrap } from './math.js';
 import { wheelTrack } from './fitment.js';
+import { strapColor, strapX, sunstrip } from './winter-trim.js';
 
 function disc(g, x, z, r, color) {
   g.beginPath();
@@ -25,6 +26,21 @@ function checker(g, width) {
   for (let i = 0; i < width * 2; i++)
     for (let j = 0; j < 2; j++)
       stripe(g, -width / 2 + i * 0.5 + 0.25, j * 0.5, 0.5, 0.5, (i + j) % 2 ? '#273443' : '#f7fcff');
+}
+
+// Rasterise once per design, not once per competitor and frame.
+const strips = [];
+function banner(cut) {
+  if (!strips[cut]) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 352;
+    canvas.height = 30;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(canvas.width / 1465, canvas.height / 124);
+    sunstrip(ctx,cut);
+    strips[cut] = canvas;
+  }
+  return strips[cut];
 }
 
 function vehicle(g, state, cfg, shadow, dark, mini) {
@@ -73,6 +89,7 @@ function vehicle(g, state, cfg, shadow, dark, mini) {
   stripe(g, 0, estate ? 0.38 : 0.18, 1.43, estate ? 2.71 : 2.22, '#15293e');
   stripe(g, 0, -0.68, 1.31, 0.36, '#315774');
   stripe(g, 0, -0.83, 1.3, 0.07, '#7fa0be');
+  if (cfg.strip) g.drawImage(banner(cfg.strip),-0.64,-0.632,1.28,0.116);
   stripe(g, 0, 0.17, 1.46, 0.07, color);
   stripe(g, 0, estate ? 0.49 : 0.13, 1.27, estate ? 2.05 : 1.26, color);
   stripe(g, 0, estate ? 0.47 : 0.11, 1.23, estate ? 1.99 : 1.2, '#ffffff22');
@@ -101,6 +118,8 @@ function vehicle(g, state, cfg, shadow, dark, mini) {
     if(cfg.kit===3) disc(g,s*0.1,-2.09,0.09,'#ffde84');
     disc(g,s*0.3,-2.09,0.09,cfg.lights===2 ? '#ffde84' : '#202633');
   }
+  if (cfg.tow) for (const front of [true,false])
+    stripe(g,strapX(cfg,front),front ? -2.146 : 2.146,0.069,0.121,'#'+strapColor[cfg.tow].toString(16));
   if (state.dents && !mini) {
     for (let i = 0; i < 10; i++) {
       const level = dent(state.dents, i);

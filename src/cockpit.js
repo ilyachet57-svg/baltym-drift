@@ -4,6 +4,10 @@ import { Batch, flat, canvasMap } from './geometry.js';
 import { clamp, damp, TAU } from './math.js';
 import { cluster } from './instruments.js';
 import { steering } from './steering.js';
+import {
+  brakeHousing, brakePivot, brakeSweep, gripTints, quickShift,
+  selectorHousing, shortDrop, shortTravel, verticalLever,
+} from './tunnel.js';
 import { interiorFinish } from './trim.js';
 import { mirrorSurface } from './cabin-glass.js';
 
@@ -336,23 +340,30 @@ export function makeCockpit(body, maps, cfg) {
   vinyl.box(0, 0.536, 0.118, 0.256, 0.155, 0.668, 0x151920, null, 0.02);
   vinyl.box(0, 0.621, 0.016, 0.189, 0.038, 0.179, 0x252d32, null, 0.012);
   const lever = new Batch(material);
-  lever.pipe([0, 0, 0], [0, 0.132, 0.032], 0.009, steel, 10);
-  for (let i = 0; i < 5; i++) {
-    const y = i * 0.012;
-    lever.pipe(
-      [0, y, y * 0.21],
-      [0, y + 0.016, (y + 0.016) * 0.21],
-      0.067 - 0.009 * i,
-      leather,
-      15,
-      0.053 - 0.01 * i
-    );
+  const quick = cfg.shifter === 1;
+  const drop = quick ? shortDrop : 0;
+  if (quick) {
+    selectorHousing(vinyl,-0.005,0.64,-0.016);
+    quickShift(lever);
+  } else {
+    lever.pipe([0, 0, 0], [0, 0.132, 0.032], 0.009, steel, 10);
+    for (let i = 0; i < 5; i++) {
+      const y = i * 0.012;
+      lever.pipe(
+        [0, y, y * 0.21],
+        [0, y + 0.016, (y + 0.016) * 0.21],
+        0.067 - 0.009 * i,
+        leather,
+        15,
+        0.053 - 0.01 * i
+      );
+    }
   }
   const knob = cfg.knob || 0;
-  const grip = [black, 0xe58925, 0xc3cdd5, 0x9b161e][knob];
+  const grip = gripTints[knob];
   const radius = [0.032, 0.035, 0.025, 0.021][knob];
-  const ring = (a,b,r,t,r2=r) => lever.pipe([0,a,0.043+(a-0.165)*0.3],
-    [0,b,0.043+(b-0.165)*0.3], r, t, 20, r2);
+  const stem = y => [0,y-drop,0.043+(y-drop-0.165)*0.3];
+  const ring = (a,b,r,t,r2=r) => lever.pipe(stem(a),stem(b), r, t, 20, r2);
   ring(0.113,0.146,knob === 1 ? 0.019 : radius*0.84,grip,radius);
   ring(0.146,0.164,radius,knob ? grip : 0x42494e,0.022);
   ring(0.164,0.165,0.019,0x13171c);
@@ -365,7 +376,7 @@ export function makeCockpit(body, maps, cfg) {
     if (knob === 3) ring(0.145,0.15,0.023,0xe9bc59);
   }
   const gear = lever.finish(cab);
-  gear.position.set(-0.005, 0.644, -0.016);
+  gear.position.set(-0.005, quick ? 0.661 : 0.644, -0.016);
   const gateMap = canvasMap(128, 128, (g) => {
     g.fillStyle = ['#20242b','#522c15','#122339','#47101d'][knob];
     g.fillRect(0, 0, 128, 128);
@@ -385,16 +396,23 @@ export function makeCockpit(body, maps, cfg) {
     new T.CircleGeometry(0.0161, 32),
     new T.MeshBasicMaterial({ map: gateMap, color: 0x93918a })
   );
-  cap.rotation.x = -Math.PI / 2;
-  cap.position.set(0, 0.1657, 0.043);
+  cap.rotation.x = -Math.PI / 2 + (quick ? Math.atan(0.3) : 0);
+  cap.position.set(0, 0.1657-drop, 0.043-drop*0.3);
   gear.add(cap);
   const hand = new Batch(material);
-  hand.pipe([0, 0, 0], [0, 0.13, -0.081], 0.011, steel, 10);
-  hand.pipe([0, 0.088, -0.055], [0, 0.205, -0.128], 0.017, leather, 14);
-  hand.pipe([0, 0.189, -0.119], [0, 0.201, -0.127], 0.018, 0xc03922, 14);
-  hand.pipe([0, 0.205, -0.128], [0, 0.214, -0.134], 0.009, steel, 14);
+  const hydro = cfg.hydro === 1;
+  if (hydro) {
+    brakeHousing(vinyl,brakePivot);
+    verticalLever(hand);
+  } else {
+    hand.pipe([0, 0, 0], [0, 0.13, -0.081], 0.011, steel, 10);
+    hand.pipe([0, 0.088, -0.055], [0, 0.205, -0.128], 0.017, leather, 14);
+    hand.pipe([0, 0.189, -0.119], [0, 0.201, -0.127], 0.018, 0xc03922, 14);
+    hand.pipe([0, 0.205, -0.128], [0, 0.214, -0.134], 0.009, steel, 14);
+  }
   const handbrake = hand.finish(cab);
-  handbrake.position.set(-0.11, 0.562, 0.132);
+  if (hydro) handbrake.position.fromArray(brakePivot);
+  else handbrake.position.set(-0.11, 0.562, 0.132);
   vinyl.finish(cab);
   insert.finish(cab);
   const gauges = cluster(cab, finish.material, cfg, maps),
@@ -424,8 +442,9 @@ export function makeCockpit(body, maps, cfg) {
         direction = g % 2 === 0 || g < 0 ? 0.22 : -0.22;
       side = first ? slot : damp(side, slot, 15, dt);
       along = first ? direction : damp(along, direction, 14, dt);
-      gear.rotation.set(along, 0, side);
-      handbrake.rotation.x = state.hand * 0.53;
+      const travel = quick ? shortTravel : 1;
+      gear.rotation.set(along*travel, 0, side*travel);
+      handbrake.rotation.x = state.hand * (hydro ? brakeSweep : 0.53);
       wheel(state, world, dt, first);
     },
   };

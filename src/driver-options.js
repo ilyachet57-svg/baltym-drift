@@ -9,6 +9,7 @@ import {
   applySetup,
   personalSetup,
   rememberSetup,
+  tuneValues,
   tuneLabel,
 } from './tuning.js';
 import {
@@ -225,7 +226,7 @@ function tuning(p, parts) {
         const { label, key, low, high, step } = item,
           value = setup[key];
         return `<label class="setupParam"><span>${label}</span><output>${tuneLabel(item, value)}</output>
-    <input type="range" min="${low}" max="${high}" step="${step}" data-tune="${i}" value="${value}" aria-label="${label}" aria-valuetext="${tuneLabel(item, value)}"></label>`;
+    <input type="range" min="${low}" max="${high}" step="${key === 'finalDrive' && value === 444 ? 1 : step}" data-tune="${i}" value="${value}" aria-label="${label}" aria-valuetext="${tuneLabel(item, value)}"></label>`;
       }).join('');
   const guide = [
     null,
@@ -429,7 +430,13 @@ export class DriverOptions {
         };
         input.onpointerdown = input.onfocus = hint;
         input.oninput = () => {
-          const value = +input.value;
+          // When leaving the exact 4.44 preset, step left to 4.40 and
+          // right to 4.45, then resume normal five-hundredth steps.
+          const raw = +input.value;
+          const value = item.key==='finalDrive' && raw===443 && p.tuning[p.model].finalDrive===444
+            ? 440 : tuneValues({ [item.key]: raw })[item.key];
+          if (item.key === 'finalDrive' && value !== 444) input.step = item.step;
+          input.value = value;
           p.tuning[p.model][item.key] = value;
           input.previousElementSibling.textContent = tuneLabel(item, value);
           input.setAttribute('aria-valuetext', tuneLabel(item, value));

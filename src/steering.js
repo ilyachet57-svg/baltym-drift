@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Batch, flat, canvasMap } from './geometry.js';
 import { TAU, damp, clamp } from './math.js';
+import { shortDrop } from './tunnel.js';
 
 const black = 0x0c1015,
   skin = 0x282c34,
@@ -312,8 +313,10 @@ export function steering(parent, material, cfg, gear, handbrake) {
     if (tug > 0) pull = shift > 0 ? damp(pull, 1, 30, dt) : 1;
     else if (shift > 0) pull = damp(pull, 0, 28, dt);
     if (reach) {
-      locate(gearGrip, gear, 0.143, 0.028);
-      locate(handGrip, handbrake, 0.171, -0.115);
+      if (cfg.shifter === 1) locate(gearGrip, gear, 0.143-shortDrop, 0.028-0.3*shortDrop);
+      else locate(gearGrip, gear, 0.143, 0.028);
+      if (cfg.hydro === 1) locate(handGrip, handbrake, 0.224, -0.026);
+      else locate(handGrip, handbrake, 0.171, -0.115);
       gearGrip.lerp(handGrip, pull);
     }
     left(grip, 0);

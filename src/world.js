@@ -358,7 +358,7 @@ export class World {
     const stage = this.storeStage.getBoundingClientRect();
     const width = Math.max(1,stage.width), height = Math.max(1,stage.height);
     const z = this.driver.center;
-    const cabin = ['gloves','knob','steering'].includes(key);
+    const cabin = ['gloves','knob','steering','levers'].includes(key);
     camera.up.set(0,1,0);
     let span, distance;
     if (cabin) {
@@ -368,22 +368,30 @@ export class World {
       target.set(lever ? -0.029 : -0.329, (lever ? 0.768 : 0.879)+y, z+(lever ? 0.002 : -0.108));
       this.fitPose = null;
       camera.position.set(lever ? 0.14 : -0.315, (lever ? 1.07 : 1.082)+y,z+(lever ? 0.228 : 0.263));
+      if (key === 'levers') {
+        target.set(-0.037,0.771+y,z+0.046);
+        camera.position.set(0.09,1.052+y,z+0.27);
+      }
       camera.lookAt(target);
       distance = camera.position.distanceTo(target);
       span = Math.max(lever ? 0.33 : 0.62, width/height*(lever ? 0.34 : 0.59));
+      if (key === 'levers') span = Math.max(0.49,width/height*0.51);
     } else {
       this.angle = damp(this.angle,this.orbitTarget,13,dt);
       const focus = !this.dragged;
       const plate = focus && key === 'plate', wheel = focus && key === 'wheels';
       const wing = focus && key === 'wing';
       const side = wheel ? -0.68 : 0;
-      const aim = z + (plate ? 2.25 : wheel ? -1.12 : wing ? 1.94 : 0.27);
-      const y = plate ? 0.61 : wheel ? 0.42 : wing ? (this.driver.cfg.model===2 ? 1.23 : 0.94) : 0.67;
+      const strip = focus && key === 'windscreen';
+      const hook = focus && (key === 'frontHook' || key === 'rearHook');
+      const aim = z + (hook ? (key === 'frontHook' ? -1.59 : 2.16) : strip ? -0.45 :
+        plate ? 2.25 : wheel ? -1.12 : wing ? 1.94 : 0.27);
+      const y = hook ? 0.43 : strip ? 1.095 : plate ? 0.61 : wheel ? 0.42 : wing ? (this.driver.cfg.model===2 ? 1.23 : 0.94) : 0.67;
       distance = 6.35;
       const tight = plate || wheel || wing;
-      const extent = Math.max(plate ? 1.32 : wheel ? 1.95 : wing ? 3.2 : 5.34,
+      const extent = hook || strip ? Math.max(2.24,width/height*1.35) : Math.max(plate ? 1.32 : wheel ? 1.95 : wing ? 3.2 : 5.34,
         width/height*(plate ? 0.91 : wheel ? 1.42 : wing ? 1.81 : 3.36));
-      const slope = plate ? 0.023 : tight ? 0.118 : 0.208;
+      const slope = hook ? 0.047 : strip ? 0.274 : plate ? 0.023 : tight ? 0.118 : 0.208;
       const pose = this.fitPose ??= {x:side, y, z:aim, span:extent, slope};
       pose.x = damp(pose.x,side,12,dt);
       pose.y = damp(pose.y,y,12,dt);
@@ -589,7 +597,7 @@ export class World {
     if (this.pendingSteel) this.promoteShell(state, mode);
     this.age += dt;
     this.ice.uniforms.clock.value = this.age;
-    const fittingCabin = !!this.storeView && this.show && ['gloves','steering','knob'].includes(this.storeView);
+    const fittingCabin = !!this.storeView && this.show && ['gloves','steering','knob','levers'].includes(this.storeView);
     this.eyes.active = (mode === 3 && !this.show) || fittingCabin;
     if (fittingCabin) state = { ...parked, steerL: 0, steerR: 0, throttle: 0, shift: 0, rpm: 920 };
     const tier = this.performance,

@@ -1,0 +1,124 @@
+.winterLink {
+  background:linear-gradient(115deg,#12445d,#193647 72%,#205568);
+  border-color:#64e5ff55;
+  color:#f5fcff;
+  margin-bottom:6px;
+}
+.winterLink small {font:600 11px var(--numbers);color:#89dbea}
+.winterLink .icon:first-child,.goWinter {color:#81e7fa}
+.winterRoom .fitStage {background:linear-gradient(180deg,#06111e6b,transparent 25%,transparent 65%,#04101eea)}
+.winterCaption {position:absolute;left:max(5%,env(safe-area-inset-left));bottom:max(15px,env(safe-area-inset-bottom));text-shadow:0 2px 6px #041221}
+.winterCaption small {display:block;text-transform:uppercase;letter-spacing:1.55px;font-weight:780;font-size:12px;color:#ffcb83}
+.winterCaption strong {display:block;font:clamp(23px,3vw,34px) var(--display);margin-top:4px;line-height:1.1}
+.winterCaption i {font-size:.53em;font-style:normal;color:#e3edf6}
+.winterCaption b {font-weight:400;color:#8db6ce}
+.winterTip {display:none;margin:5px 0 0;max-width:385px;font-size:11px;line-height:1.26;font-weight:550;color:#eef8ff}
+@media (max-height:465px),(max-aspect-ratio:19/20) and (max-height:900px) {
+  .winterCaption:has(.winterTip) {right:4%}
+  .winterTip {display:block}
+  .winterList:is([data-section="1"],[data-section="2"]) .winterPart p {display:none}
+}
+.winterPanel {gap:11px}
+.winterPanel header span,.winterPanel footer button {gap:6px;display:flex;align-items:center;color:#8dedf9;font-weight:700}
+.winterPanel header span {font-size:12px}
+.winterPanel header span .icon,.winterPanel footer button .icon {width:17px;height:17px}
+.winterPanel footer button:disabled {color:#bbd1e5;opacity:.73}
+.winterPanel nav {grid-template-columns:repeat(5,minmax(0,1fr))}
+.winterPanel nav button {font-size:clamp(11px,1vw,13px)}
+.winterList {display:flex;flex-direction:column;gap:9px;padding:1px 2px 3px 0}
+.winterList > * {flex-shrink:0}
+.winterRecipe,.winterMine,.winterPart,.winterSpeed {
+  border-radius:12px;
+  background:linear-gradient(105deg,#d6efff0d,#e0f0ff06);
+  border:1px solid #cfe7ff21;
+  padding:13px;
+}
+.winterRecipe {width:100%;display:grid;grid-template-columns:21% 1fr 16px;gap:12px;text-align:left;align-items:center;white-space:normal}
+.winterRecipe>svg:first-child {
+  width:100%;height:auto;color:#7ad5ec;border-radius:6px;
+  background-size:10px 10px;
+  background-image:linear-gradient(#8ecfea0d 1px,transparent 1px),linear-gradient(90deg,#8ecfea0d 1px,transparent 1px)
+}
+.winterRecipe span {min-width:0}
+.winterRecipe b,.winterPart h3 {font-size:15px;font-weight:750;line-height:1.15}
+.winterRecipe small {display:block;color:#81e1f3;margin:4px 0;font-weight:700;font-size:12px}
+.winterList p,.winterRecipe em {font:450 13px/1.3 'Golos Text Variable',sans-serif;color:#c1d5e5;display:block;margin:0}
+.winterRecipe .icon,.winterMine .icon {color:#b4cfdf;width:16px;height:16px}
+.winterRecipe[aria-pressed=true],.winterMine[aria-pressed=true] {
+  border-color:#ff713d;background:linear-gradient(110deg,#f65c242b,#ff692111)
+}
+.winterRecipe[aria-pressed=true] svg {color:#ff9157}
+.winterMine {display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#ffce88}
+.winterPart h3 {display:flex;align-items:center;justify-content:space-between;margin:0 0 9px}
+.winterPart h3 span {font-size:12px;color:#82e6fb}
+.winterPart div {display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:5px}
+.winterPart button {background:#d7eaff0b;color:#dbe9f4;min-height:40px;padding:4px;font-size:13px;font-weight:690;line-height:1.1;border-radius:7px;white-space:normal}
+.winterPart button[aria-pressed=true],.winterRoom .fitViews button[aria-pressed=true] {
+  background:#145366;box-shadow:inset 0 0 0 1px #58d7ef;color:#effeff
+}
+.winterPart p {margin-top:7px}
+.winterSpeed {display:flex;align-items:center;justify-content:space-between;background:#0a1a2c;gap:8px}
+.winterSpeed span {font-size:12px;color:#e6f4ff;font-weight:700}
+.winterSpeed b {color:#94ebff;border:1px solid #6bcae477;border-radius:4px;padding:0 4px;font-size:13px}
+.winterSpeed div {font:18px var(--display);white-space:nowrap}
+.winterSpeed small {font:550 11px var(--numbers);color:#afc7db}
+.winterSpeed span small {display:block;margin-top:3px}
+.winterList {container-type:size}
+@container (height < 395px) {
+  .winterList[data-section="1"] .winterPart,
+  .winterList[data-section="2"] .winterPart {padding:6px 8px}
+}
+@container (height < 332px) {
+  .winterList[data-section="1"] .winterPart h3 {margin-bottom:4px}
+}
+@container (height < 295px) {
+  .winterList[data-section="1"] .winterPart {border:0;background:none;padding:0 1px}
+  .winterList[data-section="2"] .winterSpeed {padding:5px 8px}
+  .winterList[data-section="2"] .winterPart {padding:4px 8px}
+}
+.winterRoom .fitViews {bottom:max(13px,env(safe-area-inset-bottom))}
+@media (max-width:1020px),(max-height:680px) {
+  .winterPanel {gap:7px}
+  .winterPanel header span {font-size:11px}
+  .winterPanel nav button {font-size:11px}
+  .winterList {gap:6px}
+  .winterPart,.winterRecipe,.winterSpeed {padding:9px}
+  .winterPart h3,.winterRecipe b {font-size:14px}
+  .winterPart h3 {margin-bottom:6px}
+  .winterPart p {margin-top:5px}
+  .winterPart button,.winterSpeed span {font-size:11px}
+  .winterPart button {min-height:35px}
+  .winterRecipe {gap:8px;grid-template-columns:17% 1fr 13px}
+  .winterRecipe small {font-size:11px;margin:2px 0 3px}
+  .winterList p,.winterRecipe em {font-size:12px}
+  .winterSpeed div {font-size:15px}
+  .winterCaption {bottom:max(9px,env(safe-area-inset-bottom))}
+  .winterCaption small {font-size:10px}
+  .winterCaption strong {font-size:21px}
+  .winterRoom .fitViews {bottom:max(8px,env(safe-area-inset-bottom))}
+  .winterRoom .fitViews button {font-size:11px;padding:0 7px}
+}
+@media (max-height:460px) {
+  .winterPanel {gap:5px}
+  .winterPanel footer button {min-height:25px}
+  .winterRecipe {padding:6px 8px;line-height:1.05}
+  .winterList p,.winterRecipe em {font-size:11px}
+  .winterPart {padding:7px 8px}
+  .winterPart h3,.winterRecipe b {font-size:13px}
+  .winterList {gap:5px}
+}
+@media (max-width:740px) {
+  .fitPanel footer:has(.goWinter) {gap:3px;font-size:9.5px}
+  .fitPanel footer:has(.goWinter) button {white-space:normal}
+}
+@media (max-width:775px) {
+  .winterStyle strong {font-size:15px}
+  .winterStyle small {letter-spacing:.8px}
+  .winterRoom .fitViews button {padding:0 5px}
+}
+@media (max-width:645px) and (orientation:landscape),(max-width:335px) {
+  .winterStyle {display:none}
+  .winterCaption:not(.winterStyle) small {font-size:9px;letter-spacing:1px}
+  .winterCaption:not(.winterStyle) strong {font-size:17px}
+  .winterPanel nav button {font-size:10px}
+}
