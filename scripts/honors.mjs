@@ -79,16 +79,31 @@ try {
     [932, 347],
     [390, 844],
     [320, 568],
+    [568, 320],
     [640, 320],
+    [667, 375],
     [1180, 720],
   ]) {
     await p.setViewportSize({ width: w, height: h });
     assert.ok((await check('shop' + w)) < 4, 'shop vertical scroll ' + w);
+    const rows = await p.locator('.orderPlan').evaluateAll((plans) => plans.map((el) => el.offsetTop));
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0], rows[1], 'both shop choices should be side by side');
   }
   await p.locator('#shopCar').selectOption('2106');
   const href = new URL(await link.getAttribute('href'));
   assert.equal(href.origin + href.pathname, 'https://t.me/aicreator014');
-  assert.match(href.searchParams.get('text'), /ВАЗ-2106.*1 000 ₽/);
+  assert.match(href.searchParams.get('text'), /ВАЗ-2106.*только для моего аккаунта за 5 000 ₽/);
+  const offer = (value) => p.locator('input[name="shopAccess"][value="' + value + '"]');
+  assert.ok(await offer('private').isChecked());
+  const draft = async () => new URL(await link.getAttribute('href')).searchParams.get('text');
+  await offer('public').tap();
+  assert.ok(await offer('public').isChecked());
+  assert.match(await draft(), /ВАЗ-2106.*для всех игроков за 15 000 ₽/);
+  await p.locator('#shopCar').selectOption('2105');
+  assert.match(await draft(), /ВАЗ-2105.*для всех игроков за 15 000 ₽/);
+  await offer('private').tap();
+  assert.match(await draft(), /ВАЗ-2105.*только для моего аккаунта за 5 000 ₽/);
   await tap('close');
   await p.locator('.welcome').waitFor();
   await p.setViewportSize({ width: 390, height: 844 });
@@ -122,8 +137,10 @@ try {
   await tap('paint', 22);
   await check('garage320', '.garagePanel');
   assert.equal((await state()).garage[0].paint, 22);
+  assert.match(await p.locator('.shopBanner').textContent(), /от 5 000 ₽/);
   await tap('shop');
   await p.locator('.shopWindow').waitFor();
+  assert.ok(await offer('private').isChecked());
   await tap('close');
   await palette.waitFor();
   await tap('home');

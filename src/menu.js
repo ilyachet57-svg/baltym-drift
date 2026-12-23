@@ -1,4 +1,5 @@
 import { PARTNERS, partnerId } from './partners.js';
+import { shopForm, startingPrice } from './shop.js';
 import { avatar, avatarField } from './avatars.js';
 import { QUALITIES, SIZES, DETAIL } from './graphics.js';
 import { icon, iconButton as btn, credits, stars } from './icons.js';
@@ -67,6 +68,8 @@ const panel = (title, content, cls = '', close = 'close', accessory = '') => `
   </section></div>`;
 const tabs = (id, labels, sel) =>
   `<div class="tabs">${labels.map((s, i) => `<button data-action="${id}" data-value="${i}" class="${i === sel ? 'active' : ''}" aria-pressed="${i === sel}">${s}</button>`).join('')}</div>`;
+
+export const storefront = () => panel('Своя Жига по фото', shopForm(), 'shopWindow');
 
 function partnerChip(p) {
   const o = PARTNERS[partnerId(p.partner)];
@@ -165,7 +168,7 @@ function visuals(p, preview) {
         <button data-action="style-next" data-value="${key}" aria-label="${part.title} дальше">${icon('next')}</button>
        </div></div>`;
   }).join('')}
-  <button class="shopBanner" data-action="shop">${icon('shop')} <span>Своя Жига по фото</span><b>1 000 ₽</b>${icon('next')}</button>`;
+  <button class="shopBanner" data-action="shop">${icon('shop')} <span>Своя Жига по фото</span><b>от ${startingPrice}</b>${icon('next')}</button>`;
 }
 export function garage(p, style, preview, selected) {
   const c = vehicleSpec(current(p));

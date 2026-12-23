@@ -1,5 +1,5 @@
 import { DEG, clamp, smooth, wrap } from './math.js';
-import { pacePartner, bodyGap, moderate } from './tandem.js';
+import { pacePartner, leadLap, bodyGap, moderate } from './tandem.js';
 import { PARTNERS, partnerId } from './partners.js';
 import { collide, recoverySpot } from './contact.js';
 import { cornerPressure } from './assist.js';
@@ -334,6 +334,7 @@ export class Coach {
     this.counter = 0;
     this.stalled = 0;
     this.passed = false;
+    this.passSide = 0;
   }
   plan(pace, cap = Infinity) {
     const c = this.car,
@@ -374,7 +375,18 @@ export class Coach {
     this.brake = clamp((v - speed + 0.2) * 0.31);
     this.gas *= 1 - smooth(0.2, 2.8, v - cap);
   }
+  setsPace(run) {
+    return run.mode === 'pair' && !run.lead && !!this.tactics?.leadPace;
+  }
   tandem(run, dt = STEP) {
+    const interval = this.tactics?.beat ?? 4;
+    // The leader keeps driving its own line. Being passed or lapped
+    // must not switch a pace setter into pursuit or warp it behind the player.
+    if (this.setsPace(run)) {
+      if (this.counter++ % interval === 0) leadLap(this, run, dt * interval);
+      this.advance(dt);
+      return;
+    }
     const gap = this.dist - run.distance,
       speed = run.car.speed;
     if (gap < -55 || this.stalled > 2.2) {
@@ -387,7 +399,6 @@ export class Coach {
       if (gap < -3.2) this.passed = true;
       else if (gap > 2.8) this.passed = false;
     }
-    const interval = this.tactics?.beat ?? 4;
     if (this.counter++ % interval === 0) pacePartner(this, run, dt * interval);
     this.advance(dt, run.lead || this.passed ? moderate(this.car, this, [run.car], dt) : this);
   }

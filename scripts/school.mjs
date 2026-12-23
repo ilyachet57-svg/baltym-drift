@@ -205,8 +205,33 @@ try {
   await tap('home');
   await p.goto(base + '#partners', { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.partnerWindow');
+  await tap('partner', 1);
   await tap('close');
-  await tap('close');
+
+  // A shared chase should neither replace the usual partner nor put the
+  // leader back on the player's bumper when only the player recovers.
+  await p.goto(base + '#berkut', { waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('#hud #proximity');
+  assert.match(await p.locator('#prompt').textContent(), /Беркут не ждёт/);
+  await p.waitForFunction(() => document.getElementById('gate')?.textContent.includes('∞'));
+  assert.equal((await state()).partner, 1);
+  await p.keyboard.down('ArrowUp');
+  await p.waitForFunction(() => Number(document.querySelector('#kmh')?.textContent) >= 15);
+  await p.keyboard.up('ArrowUp');
+  await p.keyboard.down('Space');
+  await p.waitForFunction(() => parseInt(document.querySelector('#gap').textContent, 10) > 27);
+  await p.keyboard.up('Space');
+  await tap('recover');
+  await p.waitForTimeout(360);
+  assert.ok(parseInt(await p.locator('#gap').textContent(), 10) > 19);
+  await tap('pause');
+  await tap('restart');
+  await p.waitForSelector('#hud #proximity');
+  assert.match(await p.locator('#prompt').textContent(), /Беркут не ждёт/);
+  await tap('pause');
+  await tap('home');
+  assert.equal((await state()).partner, 1);
+  assert.equal(new URL(p.url()).hash, '');
   await p.goto(base + '#school=2', { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.schoolWindow');
   assert.equal(await p.locator('[data-action=school-start]').getAttribute('data-value'), '2');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STEP } from '../src/physics.js';
-import { PARTNERS, DEFAULT_PARTNER, partnerId, partnerAppearance } from '../src/partners.js';
+import { PARTNERS, DEFAULT_PARTNER, MASTER_PARTNER, partnerId, partnerAppearance } from '../src/partners.js';
 import { Run, Coach } from '../src/session.js';
 import { clamp, wrap, DEG } from '../src/math.js';
 import { clearance } from '../src/tandem.js';
@@ -98,4 +98,108 @@ test('After being passed the leader can follow and then take the lead again', ()
   b.dist = r.distance + 4;
   b.tandem(r);
   assert.equal(b.passed, false);
+});
+
+test('Berkut leads on his own line regardless of a trailing driver lifting, stopping or spinning', () => {
+  for (const track of TRACKS) {
+    const chase = new Run(track, {}, 0, 'pair', false, 0);
+    const stalled = new Run(track, {}, 0, 'pair', false, 0);
+    const a = new Coach(track, 1.15, {}, false, MASTER_PARTNER);
+    const b = new Coach(track, 1.15, {}, false, MASTER_PARTNER);
+    // Compare the same leader with two followers. Keep the moving one
+    // safely behind him and place the stationary one across the lane.
+    stalled.car.reset({ ...track.at(-17), yaw: track.at(-17).yaw + Math.PI / 2 });
+    for (let tick = 0; tick < 15 / STEP; tick++) {
+      const target = a.dist - 7;
+      chase.distance = target;
+      chase.car.reset(track.at(target), a.car.speed);
+      chase.near = track.nearest(chase.car.x, chase.car.z, chase.near.index);
+      chase.car.throttle = 1;
+      a.tandem(chase);
+      b.tandem(stalled);
+      assert.equal(a.dist, b.dist);
+      assert.equal(a.car.yaw, b.car.yaw);
+    }
+    assert.ok(b.dist > 145 && b.car.speed > 6, track.name);
+  }
+});
+
+test('Rotor trims up to eight percent when the chaser falls away and resumes on closing', () => {
+  const track = TRACKS[1];
+  const r = new Run(track, {}, 0, 'pair', false, 0);
+  const target = (gap) => {
+    const bot = new Coach(track, 1.15, {}, false, DEFAULT_PARTNER);
+    r.distance = bot.dist - gap;
+    r.car.reset(track.at(r.distance));
+    r.near = track.nearest(r.car.x, r.car.z);
+    bot.tandem(r);
+    return bot.desiredSpeed;
+  };
+  const full = target(5);
+  assert.equal(target(7), full);
+  assert.ok(Math.abs(target(15) / full - 0.96) < 1e-6);
+  assert.ok(Math.abs(target(40) / full - 0.92) < 1e-6);
+  assert.equal(target(40), target(150));
+  assert.equal(target(6), full);
+  assert.equal(target(track.length + 6), full);
+});
+
+test('Leaders lap a stopped player without waiting, shunting the player or warping across the line', () => {
+  for (const level of [DEFAULT_PARTNER, MASTER_PARTNER]) {
+    for (const track of TRACKS) {
+      const r = new Run(track, {}, 0, 'pair', false, 0);
+      const bot = new Coach(track, 1.15, {}, false, level);
+      for (let tick = 0; tick < 130 / STEP; tick++) {
+        const previous = bot.dist;
+        bot.tandem(r);
+        const drive = tick < 5 / STEP;
+        const pedals = drive
+          ? { gas: 1 }
+          : { brake: r.car.speed > 1.45 ? 1 : 0, hand: r.car.speed < 1.6 ? 1 : 0 };
+        r.step(pedals, 2, [bot.car]);
+        assert.ok(Math.abs(bot.dist - previous) < 0.55);
+        if (tick > 8 / STEP) assert.ok(bot.car.speed > 3, track.name);
+        if (bot.dist > track.length + r.distance + 18) break;
+      }
+      assert.ok(r.car.speed < 0.1);
+      assert.ok(bot.dist > track.length + r.distance + 17, track.name);
+      assert.equal(r.touches, 0);
+      assert.equal(r.completed, 0);
+      assert.equal(r.done, false);
+    }
+  }
+});
+
+test('A leader caught up with moving traffic passes a slow car and leaves room behind a fast one', () => {
+  for (const speed of [5, 12]) {
+    const track = TRACKS[1];
+    const run = new Run(track, {}, 0, 'pair', false, 0);
+    const bot = new Coach(track, 0, {}, false, MASTER_PARTNER);
+    bot.reset(track.length - 60, 15);
+    for (let tick = 0; tick < 27 / STEP; tick++) {
+      run.distance = tick * STEP * speed;
+      run.car.reset(track.at(run.distance), speed);
+      run.near = track.nearest(run.car.x, run.car.z, run.near.index);
+      bot.tandem(run);
+      assert.ok(clearance(bot.car, run.car) > 0);
+      assert.ok(bot.car.speed > 4);
+    }
+    const lead = bot.dist - track.length - run.distance;
+    assert.ok(speed === 5 ? lead > 18 : lead < -4);
+  }
+});
+
+test('A master a long way behind continues driving instead of relocating to the player', () => {
+  const track = TRACKS[0];
+  const run = new Run(track, {}, 0, 'pair', false, 0);
+  const bot = new Coach(track, 0, {}, false, MASTER_PARTNER);
+  run.distance = 100;
+  run.car.reset(track.at(100), 15);
+  run.near = track.nearest(run.car.x, run.car.z);
+  bot.reset(0, 12);
+  bot.tandem(run);
+  assert.ok(bot.dist > 0 && bot.dist < 0.2);
+  assert.equal(bot.passed, false);
+  assert.equal(bot.setsPace(new Run(track, {}, 0, 'pair', true)), false);
+  for (const level of [0, 1]) assert.equal(new Coach(track, 1.15, {}, false, level).setsPace(run), false);
 });

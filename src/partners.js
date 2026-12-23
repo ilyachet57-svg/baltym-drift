@@ -46,9 +46,11 @@ export const PARTNERS = [
     rank: 'Профи',
     number: 74,
     paint: 4,
-    drive: 'Глубокая дуга, быстрый выход',
+    drive: 'Чуть сбрасывает, если ты отстал',
     chase: 'Копирует угол и держится у двери',
     pace: 1,
+    leadPace: 0.92,
+    lift: 0.08,
     trail: 0,
     room: 0,
     mirror: 0.94,
@@ -66,9 +68,10 @@ export const PARTNERS = [
     rank: 'Мастер',
     number: 96,
     paint: 1,
-    drive: 'Позже тормозит и уходит на выходе',
+    drive: 'Держит свой темп и не ждёт отставших',
     chase: 'Плотно идёт в базу, быстро меняет угол',
     pace: 1.055,
+    leadPace: 0.94,
     trail: -0.14,
     room: 0,
     mirror: 0.986,
@@ -79,10 +82,11 @@ export const PARTNERS = [
     line: 0.4,
     turn: 1.55,
     apex: -0.25,
-    pull: 1.4,
+    pull: 0,
   },
 ];
 export const DEFAULT_PARTNER = 2;
+export const MASTER_PARTNER = 3;
 export const partnerId = (n) => (Number.isInteger(n) && PARTNERS[n] ? n : DEFAULT_PARTNER);
 export function partnerAppearance(level, paint) {
   const o = PARTNERS[partnerId(level)];
@@ -91,7 +95,7 @@ export function partnerAppearance(level, paint) {
     number: o.number,
     paint: paint !== o.paint ? o.paint : [9, 17, 14, 2][partnerId(level)],
     lights: 2,
-    wheels: level === 3 ? 1 : 0,
+    wheels: level === MASTER_PARTNER ? 1 : 0,
     vinyl: 1,
   };
 }

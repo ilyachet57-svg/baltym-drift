@@ -18,7 +18,7 @@ import './school.css';
 import { schoolGrid, schoolResult } from './school-ui.js';
 import { LESSONS, schoolTrack, saveLesson, schoolLink } from './school-track.js';
 import { SchoolRun } from './school.js';
-import { storefront, shopLink, telegram } from './shop.js';
+import { shopLink, telegram } from './shop.js';
 import { avatarId, chooseAvatar } from './avatars.js';
 import { QualDesk } from './qual.js';
 import { livePause } from './qual-ui.js';
@@ -53,7 +53,7 @@ import { LOT_ID } from './plaza.js';
 import { Convoy } from './convoy.js';
 import { LAPS, themeFor } from './rules.js';
 import { STEP } from './physics.js';
-import { partnerId, partnerAppearance } from './partners.js';
+import { MASTER_PARTNER, partnerId, partnerAppearance } from './partners.js';
 import { Run, Coach } from './session.js';
 import { Lesson } from './lesson.js';
 import { demo66, takeWheel66, route66, setup66, theme66 } from './run66.js';
@@ -295,6 +295,7 @@ function switchMenu(dest = 'home') {
     [
       '#practice',
       '#partners',
+      '#berkut',
       '#night',
       '#ice',
       '#stats',
@@ -426,7 +427,7 @@ function openAddress(manual = false) {
   // Shared workshop views can be inspected without registering. While
   // enrolling, don't consume the URL or a seat, even on a slow phone.
   if (!code && !live && !popup && location.hash === '#shop' && screen === 'home')
-    return openDialog('shop', storefront());
+    return openDialog('shop', menu.storefront());
   if (!p.enrolled && (code || live || !galleryHash(location.hash) || world.lite)) {
     if (screen === 'inspect') {
       changeScreen('home');
@@ -462,7 +463,7 @@ function startLinkedSession() {
   const lesson = schoolLink(location.hash);
   if (lesson) return openSchool(lesson.index);
   if (location.hash === '#partners') return dialog('partners');
-  if (location.hash === '#shop') return openDialog('shop', storefront());
+  if (location.hash === '#shop') return openDialog('shop', menu.storefront());
   if (location.hash === '#graphics') return dialog('graphics');
   if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
   if (location.hash === '#repair') return openRepairs();
@@ -476,6 +477,8 @@ function startLinkedSession() {
   else if (location.hash === '#practice') start('practice', 1);
   else if (location.hash === '#salon')
     start('pair', 0, 0, 0, { lead: false, lapLimit: 0, daylight: 3, view: 3 });
+  else if (location.hash === '#berkut')
+    start('pair', 0, 0, 0, { lead: false, partner: MASTER_PARTNER, lapLimit: 0, daylight: theme66 });
   else if (location.hash === '#ice')
     start('pair', route66.id, 0, 0, { lead: false, lapLimit: 0, daylight: theme66, view: 0 });
   else if (location.hash === '#night') start('pair', 0, 0, 0, { lead: false, lapLimit: 0, daylight: 3 });
@@ -550,7 +553,7 @@ function start(
     run.convoy = new Convoy(run.car, current(p));
     for (const { car, cfg } of run.convoy.fleet) world.introduce(car.id, cfg);
   }
-  const partner = run.school?.partner ?? p.partner;
+  const partner = run.school?.partner ?? course.partner ?? p.partner;
   coach =
     (mode === 'pair' && !track.arena) || run.school?.partner != null
       ? new Coach(track, 1.15, current(p), run.lead, partner)
@@ -558,6 +561,7 @@ function start(
   if (coach) {
     if (run.lead) coach.reset(-17);
     run.bot = coach.tactics;
+    run.partnerId = partner;
     world.introduce('coach', partnerAppearance(partner, current(p).paint));
   }
   if (run.foe) world.introduce('coach', run.foe.config);
@@ -582,10 +586,11 @@ function recover() {
   if (!run || run.done || netStart > performance.now()) return;
   if (run.track.arena) run.started = true;
   if (!run.started) return;
-  run.recover(run.mode === 'online' ? network.opponents(performance.now()) : []);
+  const keepLeader = coach?.setsPace(run);
+  run.recover(run.mode === 'online' ? network.opponents(performance.now()) : keepLeader ? [coach.car] : []);
   world.first = true;
   run.convoy?.reset(run.car);
-  if (coach) coach.reset(run.distance + (run.lead ? -6 : 6), 3);
+  if (coach && !keepLeader) coach.reset(run.distance + (run.lead ? -6 : 6), 3);
   controls.reset();
   vibrate(36);
 }
@@ -702,7 +707,7 @@ function dispatch(id, value) {
   if (id === 'school-next' && run?.school && screen === 'result' && run.success)
     return startSchool(run.index + 1);
   if (id === 'shop' && (screen === 'home' || screen === 'garage') && !popup)
-    return openDialog('shop', storefront());
+    return openDialog('shop', menu.storefront());
   if (id === 'shop-copy' && popup === 'shop') {
     if (!navigator.clipboard?.writeText) return toast('Ник в Telegram · ' + telegram);
     return navigator.clipboard.writeText(telegram).then(
@@ -875,6 +880,7 @@ function dispatch(id, value) {
   if (id === 'restart' && run && run.mode !== 'online')
     return start(run.mode, run.track.id, 0, 0, {
       lead: run.lead,
+      partner: run.partnerId,
       lapLimit: run.lapLimit,
       daylight: world.theme,
       view: run.view === 7 ? undefined : run.view,
@@ -1075,7 +1081,10 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'number') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2);
 });
 document.addEventListener('change', (e) => {
-  if (e.target.id === 'shopCar' && popup === 'shop') $('shopTelegram').href = shopLink(e.target.value);
+  if (popup === 'shop' && (e.target.id === 'shopCar' || e.target.name === 'shopAccess')) {
+    const access = document.querySelector('input[name="shopAccess"]:checked');
+    $('shopTelegram').href = shopLink($('shopCar').value, access?.value);
+  }
   if (e.target.id === 'pilotPublish') $('pilotHint').textContent = menu.profileHint(e.target.value);
   if (ranking.select(e.target)) return;
   if (e.target.id === 'number') {

@@ -141,7 +141,9 @@ export class Hud {
           : run.mode === 'pair'
             ? run.lead
               ? 'Задавай темп · до ×8 в паре'
-              : 'Догоняй · 4 с рядом для ×8'
+              : run.bot?.leadPace && !run.bot.lift
+                ? run.bot.name + ' не ждёт · держи темп'
+                : 'Догоняй · 4 с рядом для ×8'
             : run.mode === 'online'
               ? 'Заезд с друзьями'
               : '';

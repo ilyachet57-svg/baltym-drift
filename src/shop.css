@@ -74,46 +74,120 @@
   backdrop-filter: none;
 }
 .window.shopWindow {
-  width: min(423px, 44vw);
-  gap: 17px;
-  padding: 25px;
+  width: min(440px, 49vw);
+  gap: 16px;
+  padding: 23px;
   background: linear-gradient(149deg, #1d344cfa 0, #091626f7 88%);
 }
 .shopWindow h2 {
-  color: var(--gray);
-  font-size: 17px;
+  font-size: clamp(18px, 2.4vw, 25px);
 }
-.shopWindow .orderHeadline,
-.orderModel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.orderOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.shopWindow h3,
-.orderHeadline b {
+.orderPlans {
+  border: 0;
+  padding: 0;
   margin: 0;
-  font: 400 clamp(18px, 2.5vw, 28px)/1 var(--display);
+  min-width: 0;
 }
-.shopWindow h3 {
-  text-transform: uppercase;
-  transform: skew(-9deg);
+.orderPlans legend {
+  margin-bottom: 10px;
+  font-weight: 600;
+  color: #e3effb;
+  padding: 0;
+  font-size: 15px;
 }
-.orderHeadline b {
-  color: #ffd274;
+.orderPlan {
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.orderPlan input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.orderPlan span {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  font-size: 15px;
+  font-weight: 650;
+  color: #c9daea;
+  background: #071523bb;
+  border: 1px solid #52718d;
+  border-radius: 12px;
+  padding: 12px 3px;
+  pointer-events: none;
+}
+.orderPlan span::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #7d95aa;
+  border-radius: 50%;
+}
+.orderPlan b {
+  font: 400 clamp(18px, 2.3vw, 22px)/1.15 var(--display);
   white-space: nowrap;
+}
+.orderPlan input:checked + span {
+  background: #483221cf;
+  color: white;
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+.orderPlan input:checked + span b {
+  color: #ffda87;
+}
+.orderPlan input:checked + span::before {
+  background: var(--amber);
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 2px #483221;
+}
+.orderPlan input:focus-visible + span {
+  outline: 2px solid #a2edff;
+  outline-offset: 3px;
 }
 .shopWindow p {
   margin: 0;
   color: #e3effb;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: 1.4;
 }
-.shopWindow label.orderModel {
-  flex-direction: row;
+.orderModel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-weight: 650;
 }
+.orderModel::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--ice);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+  pointer-events: none;
+}
 .orderModel select {
+  -webkit-appearance: none;
+  appearance: none;
   pointer-events: auto;
   background: #0b1828;
   border: 1px solid var(--hair);
@@ -121,7 +195,7 @@
   height: 42px;
   width: 62%;
   font-size: 16px;
-  padding: 0 10px;
+  padding: 0 32px 0 10px;
 }
 .orderLinks {
   display: grid;
@@ -153,31 +227,41 @@
 .shopWindow .orderNote {
   font-size: 13px;
   color: var(--gray);
+  text-align: center;
 }
 @media (min-aspect-ratio: 19/20) and (max-height: 590px) {
   .shopView .shade {
     padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
   }
   .window.shopWindow {
-    gap: 9px;
-    width: min(412px, 51vw);
-    padding: 13px 17px;
+    gap: clamp(6px, 2vh, 12px);
+    width: min(430px, 58vw);
+    padding: 11px 16px;
+  }
+  .orderPlans legend {
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  .orderPlan span {
+    font-size: 14px;
+    padding: 7px 3px;
+    gap: 2px;
+  }
+  .orderPlan b {
+    font-size: 18px;
   }
   .shopWindow p {
-    font-size: 13px;
-    line-height: 1.36;
-  }
-  .shopWindow .orderNote {
-    font-size: 12px;
+    font-size: 14px;
+    line-height: 1.28;
   }
   .shopWindow a.primary {
     font-size: 14px;
-    min-height: 41px;
-    padding: 9px;
+    min-height: 40px;
+    padding: 8px;
   }
   .orderCopy {
     min-height: 30px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .orderModel select {
     height: 34px;
@@ -195,24 +279,53 @@
     gap: 13px;
     padding: 20px;
   }
-  .shopWindow h3,
-  .orderHeadline b {
-    font-size: clamp(20px, 5.3vw, 26px);
+  .shopWindow h2 {
+    font-size: clamp(18px, 5.3vw, 26px);
   }
   .shopWindow a.primary {
     font-size: 14px;
   }
 }
-@media (max-width: 365px), (max-height: 330px) {
+@media (max-width: 760px), (max-height: 370px) {
+  .orderPlan span::before {
+    right: 7px;
+    top: 7px;
+    width: 7px;
+    height: 7px;
+  }
+}
+@media (max-width: 380px) {
   .window.shopWindow {
+    gap: 10px;
+    padding: 14px;
+  }
+  .shopWindow h2 {
+    font-size: 17px;
+  }
+  .orderPlan span {
+    font-size: 14px;
+  }
+  .orderPlan span::before {
+    top: 8px;
+    right: 6px;
+  }
+}
+@media (min-aspect-ratio: 19/20) and (max-height: 370px) {
+  .window.shopWindow {
+    padding: 7px 13px;
     gap: 6px;
-    padding: 11px 14px;
+    width: min(430px, 62vw);
   }
-  .shopWindow p {
-    font-size: 12px;
+  .shopWindow .orderNote {
+    display: none;
   }
-  .shopWindow a.primary {
-    padding: 10px 6px;
-    font-size: 13px;
+  .orderLinks {
+    gap: 1px;
+  }
+  .shopWindow h2 {
+    font-size: 18px;
+  }
+  .orderPlan span {
+    padding-block: 5px;
   }
 }

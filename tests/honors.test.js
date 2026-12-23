@@ -6,7 +6,7 @@ import { PAINT, cleanConfig } from '../src/specs.js';
 import { newGrid, admit, readGrid, rematch } from '../src/qualifying.js';
 import { Statistics } from '../src/stats.js';
 import { CupJournal, unlocked, HONORS } from '../src/cup-honors.js';
-import { shopLink } from '../src/shop.js';
+import { shopLink, shopForm } from '../src/shop.js';
 
 const memory = () => {
   const items = new Map();
@@ -168,7 +168,20 @@ test('shop prepares an editable draft for one developer without pilot details or
   const link = new URL(shopLink('2106'));
   assert.equal(link.origin + link.pathname, 'https://t.me/aicreator014');
   assert.deepEqual([...link.searchParams.keys()], ['text']);
-  assert.match(link.searchParams.get('text'), /ВАЗ-2106.*1 000 ₽/);
+  assert.match(link.searchParams.get('text'), /ВАЗ-2106.*только для моего аккаунта за 5 000 ₽/);
+  const shared = new URL(shopLink('2106', 'public'));
+  assert.equal(shared.origin + shared.pathname, 'https://t.me/aicreator014');
+  assert.deepEqual([...shared.searchParams.keys()], ['text']);
+  assert.match(shared.searchParams.get('text'), /ВАЗ-2106.*для всех игроков за 15 000 ₽/);
+  assert.doesNotMatch(shared.searchParams.get('text'), /только для моего/);
+  assert.equal(shopLink('2106', 'private'), link.href);
+  assert.equal(shopLink('2106', 'unknown'), link.href);
+  assert.equal(shopLink('random', 'public'), shopLink('', 'public'));
+  const markup = shopForm();
+  assert.match(markup, /value="private" checked/);
+  assert.match(markup, /Только мне<b>5 000 ₽<\/b>/);
+  assert.match(markup, /Всем игрокам<b>15 000 ₽<\/b>/);
+  assert.ok(markup.includes(shopLink()));
   assert.equal(shopLink('other'), shopLink());
   assert.equal(shopLink('<private name>'), shopLink());
 });

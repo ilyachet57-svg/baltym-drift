@@ -18,6 +18,65 @@ const tuning = {
   fast: 0.72,
   slow: 0.19,
 };
+
+// Leaders plan their own line and brake for turns and traffic, including
+// a car caught a lap later. Only the pro eases off for a trailing player.
+export function leadLap(bot, run, dt) {
+  const c = bot.car,
+    p = run.car,
+    t = bot.track;
+  const ahead = t.delta(run.near.s, bot.near.s);
+  const forward = p.vx * run.near.rz - p.vz * run.near.rx;
+  const closing = c.speed - forward;
+  const side = run.near.offset;
+  // Commit to one side well before the corner. Keep that side until the
+  // tail has cleared the car, even when it slides across the centreline.
+  if (ahead < -6 || ahead > 92 || forward > 12) bot.passSide = 0;
+  // Above 27 km/h a long side-by-side pass can span an entire switchback.
+  const slower = forward < 6 || (forward < 7.5 && closing > 2.5);
+  if (!bot.passSide && ahead > 0 && ahead < clamp(4.4 * closing, 18, 82) && slower) {
+    bot.passSide = Math.abs(side) > 0.6 ? -Math.sign(side) : Math.sign(run.near.k) || 1;
+  }
+  let offset = 0,
+    cap = Infinity;
+  if (bot.passSide) {
+    const room = clamp(5.8 + bot.passSide * side, 0, t.half - 3);
+    offset = bot.passSide * room;
+    // Leave room to turn across the track on ice, then drive off the exit.
+    if (room > 0) cap = Math.sqrt(Math.max(7.6, forward + 2) ** 2 + Math.max(0, ahead - 42) * 5.2);
+  } else if (ahead > 0 && ahead < 28) {
+    // When passed by another fast car, leave enough room for both to
+    // change sides. A pass in the next lane should not touch our pedals.
+    const lane = 1 - smooth(3.2, 5.8, Math.abs(side - bot.near.offset));
+    const safe = Math.sqrt(forward ** 2 + 6.2 * Math.max(0, ahead - 7 - closing * 0.45));
+    if (lane > 0) cap = safe - clamp((9 - ahead) * 0.68, 0, 4) + (1 - lane) * 9;
+  }
+  bot.offset = damp(bot.offset, offset, 2.4, dt);
+  const last = bot.steer;
+  const style = bot.tactics;
+  // A chaser can close back up after being lapped.
+  const lead = bot.dist - run.distance;
+  const gap = lead > t.length / 2 ? Math.abs(ahead) : lead;
+  const lift = style.lift ? style.lift * smooth(7, 23, gap) : 0;
+  bot.plan(style.leadPace * (1 - lift), cap);
+  if (bot.passSide) {
+    // At low speed the normal drift line cuts across the turn. Correct
+    // both cross-track error and sideways velocity until clear of traffic.
+    const n = bot.near;
+    const lateral = c.vx * n.rx + c.vz * n.rz;
+    bot.steer += (bot.offset - n.offset) * 0.12 - lateral * 0.18;
+  }
+  bot.steer = damp(last, clamp(bot.steer * 1.13, -1, 1), 10, dt);
+
+  // The collision cue only informs the player's existing assisted pedals.
+  // Never feed the follower's throttle, brake or steering back into the leader.
+  c.guard = 0;
+  if (ahead < 0 && ahead > -10 && c.speed > 2.5) {
+    const room = Math.min(clearance(c, p), clearance(c, p, 0.41));
+    c.guard = clamp((4.6 + ahead) * 0.51 - closing * 0.55) * (1 - smooth(0.5, 2.5, room));
+  }
+}
+
 // Compare velocities in the rotating frame of the bend. An inside line
 // requires fewer metres for the same arc, even at the same indicated speed.
 export function pacePartner(bot, run, dt) {
@@ -52,8 +111,7 @@ export function pacePartner(bot, run, dt) {
   // Match the harder drive out of a turn on double studs. Keep the
   // lighter feed-forward term on the starter tyres.
   const grip = chasing ? smooth(0.674, 0.772, p.spec.mu) : 0;
-  // The fastest leader can break away on exit. Give the player another
-  // chance if the gap grows. A chasing bot never drags the player's car.
+  // The training leaders ease off when their partner falls behind.
   const attack = !chasing && style ? style.pull * (1 - smooth(8, 16, gap)) * smooth(2, 7, p.speed) : 0;
   const acceleration = clamp(
     attack +
