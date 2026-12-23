@@ -27,6 +27,8 @@ import './fitting.css';
 import { FittingRoom } from './fitting.js';
 import { WinterRoom } from './winter-room.js';
 import './winter-room.css';
+import './garage.css';
+import { STANDARD_CONTROLS } from './pad-layout.js';
 import './school.css';
 import { schoolGrid, schoolResult } from './school-ui.js';
 import { LESSONS, schoolTrack, saveLesson, schoolLink } from './school-track.js';
@@ -43,7 +45,7 @@ import { CupDesk } from './cup.js';
 import { linkReadout } from './connection-status.js';
 import { IceChat } from './ice-chat.js';
 import { DriverOptions } from './driver-options.js';
-import { QUALITIES, SIZES, DETAIL, usePreset } from './graphics.js';
+import { QUALITIES, SIZES, DETAIL, FRAME_LIMITS, usePreset } from './graphics.js';
 import { recordBody, repair } from './damage.js';
 import { Showroom, galleryHash } from './showroom.js';
 import { Statistics } from './stats.js';
@@ -78,7 +80,7 @@ import { Music } from './music.js';
 import { Controller } from './gamepad.js';
 import { Controls } from './controls.js';
 import { Hud } from './hud.js';
-import { FrameRate } from './frame-rate.js';
+import { FrameRate, FramePacer } from './frame-rate.js';
 import { MotorAudio } from './audio.js';
 import * as menu from './menu.js';
 import { clamp, mod, wrap } from './math.js';
@@ -96,6 +98,7 @@ const ui = $('ui'),
   loading = $('loading');
 const p = readProfile();
 const cadence = new FrameRate();
+const pacer = new FramePacer();
 const music = new Music();
 const stats = new Statistics(p);
 const cloud = new Cloud(p, stats, () => screen === 'home' && !popup && !network.active, drawSetup);
@@ -241,6 +244,7 @@ function vibrate(ms) {
 }
 function changeScreen(next) {
   iceChat.close();
+  clearCabinPreview();
   if (screen === 'replay' && next !== 'replay') replays.stop();
   if (next !== 'garage' && world) world.repairSpot = null;
   if (fitting) {
@@ -305,7 +309,13 @@ function showLocation() {
   const t = TRACKS[p.track];
   world.setLocation(t, true, themeFor(t, p.daylight));
 }
+function clearCabinPreview() {
+  if (!world?.garageSeat) return;
+  world.garageSeat = false;
+  world.storeView = world.storeStage = world.fitPose = null;
+}
 function drawSetup() {
+  clearCabinPreview();
   showLocation();
   world.parkedDents = p.dents[p.model];
   if (fitting && screen === 'garage') {
@@ -314,6 +324,11 @@ function drawSetup() {
     return;
   }
   ui.innerHTML = screen === 'garage' ? menu.garage(p, style, preview, world.repairSpot?.index) : menu.home(p, mileage.view().data);
+  if (screen === 'garage' && style === 'inside' && !world.lite) {
+    world.garageSeat = true;
+    world.storeView = 'steering';
+    world.storeStage = ui.querySelector('.insideStage');
+  }
   if (screen === 'home' && p.enrolled && mileage.ready) mileage.refresh();
   world.setCar({ ...current(p), ...(preview ? { [preview.key]: preview.value } : {}) });
   worldDirty = true;
@@ -353,6 +368,8 @@ function switchMenu(dest = 'home') {
       '#parts',
       '#kit',
       '#winter',
+      '#garage',
+      '#interior',
       '#daily',
       '#wall',
       '#cupstats',
@@ -520,6 +537,14 @@ function startLinkedSession() {
     return qual.setup();
   }
   if (location.hash === '#66') return preview66();
+  if (['#garage', '#interior', '#setup', '#handbrake'].includes(location.hash)) {
+    changeScreen('garage');
+    style = location.hash === '#interior' && !world.lite ? 'inside' : false;
+    preview = null;
+    focusDent();
+    drawSetup();
+    if (['#garage','#interior'].includes(location.hash)) return;
+  }
   if (['#setup', '#pedals', '#layout', '#handbrake'].includes(location.hash))
     return driverOptions.action(location.hash.slice(1));
   const lesson = schoolLink(location.hash);
@@ -737,6 +762,8 @@ function openParts(showKit = false) {
   world.repairSpot = preview = null;
   const room = new FittingRoom(p,ui,world,from,()=>cloud.schedule(),toast,cloud,()=>dialog('profile'),()=>fitting===room);
   fitting = room;
+  room.fromCabin = from === 'garage' && style === 'inside';
+  if (room.fromCabin) room.preview('steering',current(p).steering,false);
   if (showKit) room.preview('kit',2,false);
   drawSetup();
 }
@@ -814,9 +841,9 @@ function dispatch(id, value) {
     }
     if (id === 'escape' && fitting.page) return fitting.action('fit-close');
     if (id === 'fit-back' || id === 'escape') {
-      const {back,winter} = fitting;
+      const {back,winter,fromCabin} = fitting;
       switchMenu(back);
-      if (back === 'garage' && !winter) { style = true; refreshGarage(true); }
+      if (back === 'garage' && !winter) { style = fromCabin ? 'inside' : true; refreshGarage(true); }
       return;
     }
     if (id.startsWith('fit-')) {
@@ -1063,10 +1090,11 @@ function dispatch(id, value) {
   }
   if (id === 'body-shop' && screen === 'result' && run.mode !== 'online') return openRepairs();
   if (id === 'category') {
-    style = n === 2 ? 'repair' : n === 1;
+    style = n === 3 && !world.lite ? 'inside' : n === 2 ? 'repair' : n === 1;
     focusDent();
     preview = null;
     refreshGarage(true);
+    ui.querySelector('.garageParts')?.classList.add('benchEnter');
     return;
   }
   if (id === 'paint') {
@@ -1092,23 +1120,30 @@ function dispatch(id, value) {
     return;
   }
   if (id === 'cabin') return dialog('cabin');
-  if (id.startsWith('cab-') && popup === 'cabin') {
+  const inside = screen === 'garage' && style === 'inside' && !popup;
+  if (id === 'cab-parts' && inside) return openParts();
+  if (id.startsWith('cab-') && (popup === 'cabin' || inside)) {
     const key = id.slice(4);
     if (key === 'start' || key === 'camera') {
       p.settings.camera = key === 'start' ? 3 : n;
       if (run) run.view = undefined;
-    } else if (key === 'tint' || key === 'seat') p.settings[key] = n;
-    else if (['hands', 'wipers', 'motion'].includes(key)) p.settings[key] = !p.settings[key];
+    } else if (inside && (key === 'tint' || key === 'seat') && [0,1,2].includes(n)) p.settings[key] = n;
+    else if (inside ? key === 'wipers' : ['hands', 'motion'].includes(key)) p.settings[key] = !p.settings[key];
     else return;
     save();
     if (key === 'start') return screen === 'pause' ? resume() : start();
+    if (inside) return refreshGarage();
     return dialog('cabin');
   }
   if (id === 'quality' || (popup === 'graphics' && id.startsWith('video-'))) {
     const key = id.slice(6);
     const prefs = p.settings.video;
     if (id === 'quality') usePreset(p.settings, QUALITIES[n]);
-    else if (key === 'defaults') usePreset(p.settings, 'auto');
+    else if (key === 'defaults') {
+      prefs.frameLimit = 'auto';
+      usePreset(p.settings, 'auto');
+    }
+    else if (key === 'rate' && FRAME_LIMITS[n] !== undefined) prefs.frameLimit = FRAME_LIMITS[n];
     else if (key === 'resolution' && SIZES[n] !== undefined) prefs.resolution = SIZES[n];
     else if (key === 'fps') prefs.fps = !prefs.fps;
     else if (DETAIL.includes(key) && [0, 1, 2, 3].includes(n)) prefs[key] = n - 1;
@@ -1127,7 +1162,11 @@ function dispatch(id, value) {
     }
     return dialog(popup === 'graphics' ? 'graphics' : 'settings');
   }
-  if (id === 'assist' && [0, 1, 2].includes(n)) p.settings.assist = n;
+  if (id === 'control-standard' && popup === 'settings') {
+    Object.assign(p.settings, STANDARD_CONTROLS);
+    toast('Сам · газ, сцепление и ручник кнопками');
+  }
+  else if (id === 'assist' && [0, 1, 2].includes(n)) p.settings.assist = n;
   else if (id === 'response' && [0, 1, 2].includes(n)) p.settings.response = n;
   else if (id === 'steering' && [0, 1, 2].includes(n)) p.settings.controls = ['keys', 'slider', 'tilt'][n];
   else if (id === 'tilt-response' && [0, 1, 2].includes(n)) p.settings.tiltSensitivity = n;
@@ -1262,7 +1301,7 @@ canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
     return;
   }
-  if (popup || !['home', 'garage'].includes(screen) ||
+  if (popup || world.garageSeat || !['home', 'garage'].includes(screen) ||
     (fitting && ['steering','knob','gloves','levers'].includes(world.storeView))) return;
   drag = { x: e.clientX, id: e.pointerId, a: world.orbitTarget };
   canvas.setPointerCapture(e.pointerId);
@@ -1363,7 +1402,7 @@ canvas.addEventListener('webglcontextrestored', () => {
   toast('Графика восстановлена');
 });
 
-function tick(dt, now) {
+function tick(dt, now, draw) {
   const online = run.mode === 'online';
   if (run.cup?.until && now >= run.cup.until) {
     run.withdraw('Время вышло');
@@ -1446,9 +1485,11 @@ function tick(dt, now) {
   if (online) network.publish(run, now, false, now - 1000 * accumulator);
   if (run.car.impact > 0.48) vibrate(42);
   else if (run.car.nudge > 0.36) vibrate(14);
+  if (!draw && !run.done) return;
+  const viewDt = draw ? Math.min(pacer.elapsed, 0.1) : dt;
   const fraction = run.done ? 1 : clamp(accumulator / STEP);
   world.render(
-    run.practice66 && !run.started ? 0 : dt,
+    run.practice66 && !run.started ? 0 : viewDt,
     poses.sample(run.car, fraction),
     others.map((car) => poses.sample(car, fraction)),
     run.view ?? p.settings.camera
@@ -1473,6 +1514,7 @@ function tick(dt, now) {
   if (run.done) finish();
 }
 function frame(now) {
+  if (!document.hidden) pacer.observe(now);
   controls.tiltFrame(now);
   if (!music.shown) controller.poll(now);
   const raw = (now - lastTime) / 1000;
@@ -1492,13 +1534,16 @@ function frame(now) {
   lastTime = now;
   const dt = clamp(raw, 0, 0.1);
   if (!document.hidden) {
+    const active = screen === 'drive' || screen === 'replay';
+    const draw = active && pacer.present(now, raw, screen, p.settings.video.frameLimit, worldDirty);
+    if (active) world.frameCeiling = pacer.target;
     if (screen === 'drive') {
-      if (run.started) cadence.add(raw);
-      tick(dt, now);
-      world.adapt(raw);
-    } else if (screen === 'replay') {
-      replays.tick(dt, now, worldDirty, mutedByBlur);
-      if (replays.running) world.adapt(raw);
+      if (draw && run.started) cadence.add(pacer.elapsed);
+      tick(dt, now, draw);
+      if (draw) world.adapt(pacer.elapsed);
+    } else if (screen === 'replay' && draw) {
+      replays.tick(Math.min(pacer.elapsed, 0.1), now, worldDirty, mutedByBlur);
+      if (replays.running) world.adapt(pacer.elapsed);
     } else if (screen === 'inspect') world.render(dt);
     else if (menuMode) world.render(dt, undefined, [], 0, screen === 'garage');
     else if (worldDirty)

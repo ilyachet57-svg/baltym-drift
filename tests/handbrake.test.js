@@ -4,7 +4,7 @@ import { Car, STEP } from '../src/physics.js';
 import { DEG } from '../src/math.js';
 import { buildsFor } from '../src/tuning.js';
 import { newProfile, readProfile, saveProfile } from '../src/profile.js';
-import { autoBlip, drivingSettings, handLimit, leverAt, leverGas } from '../src/pad-layout.js';
+import { autoBlip, drivingSettings, handLimit, leverAt, leverGas, leverPull } from '../src/pad-layout.js';
 import { moderate } from '../src/tandem.js';
 
 function hold(car, mode, time, controls) {
@@ -57,6 +57,16 @@ test('Older profiles get a linked 70% lever. Manual rev control follows the driv
   }
 });
 
+test('Button holds the selected pressure until release. Progressive mode uses the vertical axis', () => {
+  for (const handStrength of [0, 33, 70, 100]) {
+    const buttons = drivingSettings({ handStrength });
+    const smooth = drivingSettings({ handMode: 'smooth', handStrength });
+    for (const dy of [-3, 0, 17, 41, 90, 180]) {
+      assert.equal(leverPull(buttons, dy, 71) * handLimit(buttons), handStrength / 100);
+      assert.equal(leverPull(smooth, dy, 71), leverAt(dy, 71));
+    }
+  }
+});
 test('Two thumb axes have separate dead zones and allow a powered exit without lifting the finger', () => {
   for (const w of [42, 72, 131]) {
     assert.equal(leverAt(-5, w), 1);

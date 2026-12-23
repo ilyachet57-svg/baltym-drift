@@ -375,6 +375,10 @@ export class World {
       camera.lookAt(target);
       distance = camera.position.distanceTo(target);
       span = Math.max(lever ? 0.33 : 0.62, width/height*(lever ? 0.34 : 0.59));
+      if (this.garageSeat) {
+        const seat = (this.opts.seat ?? 1) - 1;
+        span *= 1.06 + seat * 0.15;
+      }
       if (key === 'levers') span = Math.max(0.49,width/height*0.51);
     } else {
       this.angle = damp(this.angle,this.orbitTarget,13,dt);
@@ -757,7 +761,19 @@ export class World {
     this.first = false;
   }
   adapt(dt) {
-    if (dt <= 0 || this.quality !== 'auto') return;
+    if (dt <= 0) return;
+    // A confirmed fast display can use adaptive *resolution* with the High
+    // preset. Keep shells, ice, shadow passes and explicit sizes untouched.
+    if (this.quality === 'high' && this.opts?.video?.resolution === 0 && this.age >= 0.7) {
+      if (this.frameCeiling > 60 || this.budget.level) {
+        if (this.budget.sample(dt, this.frameCeiling, true)) {
+          this.resScale = this.budget.scale;
+          this.sizeDirty = true;
+        }
+      }
+      return;
+    }
+    if (this.quality !== 'auto') return;
     if (this.tuned && this.mobile) {
       if (this.age >= 0.7 && this.budget.sample(dt, this.frameCeiling)) {
         this.resScale = this.budget.scale;

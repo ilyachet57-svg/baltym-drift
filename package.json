@@ -27,6 +27,7 @@
     "test:cinema": "node scripts/cinema.mjs",
     "test:ride66": "node scripts/ride66.mjs",
     "test:cabin": "node scripts/cabin.mjs",
+    "test:garage": "node scripts/garage.mjs",
     "test:cars": "node scripts/showroom.mjs",
     "test:parts": "node scripts/parts.mjs",
     "test:parts:recovery": "node scripts/parts-recovery.mjs",

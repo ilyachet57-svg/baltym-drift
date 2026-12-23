@@ -9,15 +9,17 @@ test('Recover old, malformed or partial graphics settings and keep manual select
   assert.deepEqual(visit({ settings: { quality: 'medium' } }).settings.video, clean);
   assert.deepEqual(
     visit({
-      settings: { video: { fps: 1, reflection: 25, shadow: true, snow: 1.9, cars: null, resolution: 9999 } },
+      settings: { video: { fps: 1, reflection: 25, shadow: true, snow: 1.9, cars: null, resolution: 9999, frameLimit: 105 } },
     }).settings.video,
     clean
   );
   const p = newProfile();
   p.settings.quality = 'low';
-  p.settings.video = { resolution: 1080, fps: true, reflection: 1, shadow: 0, snow: 2, cars: 2 };
+  p.settings.video = { resolution: 1080, fps: true, frameLimit: 120, reflection: 1, shadow: 0, snow: 2, cars: 2 };
   assert.deepEqual(visit(p).settings.video, p.settings.video);
-  const { fps, ...effects } = p.settings.video;
+  const { fps, frameLimit, ...effects } = p.settings.video;
+  assert.equal(frameLimit, 120);
+  assert.equal(clean.frameLimit, 'auto');
   assert.equal(fps, true);
   assert.deepEqual(renderPlan(p.settings.video, 0, false), effects);
   const limited = renderPlan(p.settings.video, 0, true);
@@ -30,7 +32,7 @@ test('Recover old, malformed or partial graphics settings and keep manual select
   assert.equal(p.settings.video.reflection, 1);
   for (const q of QUALITIES) {
     usePreset(p.settings, q);
-    assert.deepEqual(p.settings.video, { ...clean, fps: true });
+    assert.deepEqual(p.settings.video, { ...clean, fps: true, frameLimit: 120 });
     const plan = renderPlan(p.settings.video, 1, q === 'auto');
     assert.equal(plan.cars, 1);
     assert.equal(plan.reflection, 1);

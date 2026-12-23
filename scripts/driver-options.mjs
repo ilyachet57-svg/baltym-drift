@@ -4,7 +4,7 @@ import { chromium, webkit } from '@playwright/test';
 import { returning } from './returning.mjs';
 
 const wk = process.argv.includes('--webkit');
-const remote = process.argv.find((s) => s.startsWith('https://'));
+const remote = process.argv.find((s) => /^https?:/.test(s));
 const server = remote ? null : await preview({ preview: { port: 4285, host: '127.0.0.1', open: false } });
 const root = remote || server.resolvedUrls.local[0];
 let browser;
@@ -73,9 +73,28 @@ try {
     localStorage.setItem(key, JSON.stringify(driver));
   });
   await p.reload();
-  await tap('assist', 0);
+  assert.equal(await p.locator('[data-action=assist].active').textContent(), 'Сам');
+  assert.equal(await p.locator('#overlay [data-action=setup], #overlay [data-action=handbrake]').count(), 0);
   await tap('steering', 0);
   await tap('pedals');
+  for (const id of ['gas-mode', 'clutch-mode', 'hand-mode']) {
+    assert.equal(await p.locator('[data-action=' + id + '].active').textContent(), 'Кнопка');
+  }
+  await tap('gas-mode', 1);
+  await tap('hand-mode', 1);
+  await tap('clutch-mode', 0);
+  await tap('close');
+  await tap('assist', 2);
+  await tap('response', 2);
+  await tap('control-standard');
+  const standard = (await read()).settings;
+  assert.equal(standard.assist, 0);
+  assert.equal(standard.gasMode, 'button');
+  assert.equal(standard.handMode, 'button');
+  assert.equal(standard.clutch, true);
+  assert.equal(standard.response, 2);
+  await tap('pedals');
+  await tap('gas-mode', 1);
   assert.equal(await p.locator('[data-action=gas-mode].active').textContent(), 'Плавный');
   await hold('.testPedal', 0.5);
   await percent('.testPedal b', 50);
@@ -122,7 +141,9 @@ try {
   assert.equal(settings.layouts.tall.preset, 2);
   assert.ok(Math.abs(settings.layouts.wide.buttons.hand[2] - 1.1) < 0.01);
   assert.ok(settings.manual && settings.clutch && settings.strictClutch);
-  await tap('setup');
+  await tap('close');
+  await p.locator('.homeButtons [data-action=garage]').tap();
+  await p.locator('.garage [data-action=setup]').tap();
   await tap('build', 1);
   assert.equal((await read()).credits,30600);
   await tap('tech-confirm');
@@ -140,7 +161,7 @@ try {
   assert.equal((await read()).garage[0].tires, 0);
   await tap('build', 4);
   await tap('close');
-  await tap('close');
+  await p.locator('.garage [data-action=home]').tap();
   await p.locator('.home').waitFor();
   await p.reload();
   await p.locator('.home').waitFor();
@@ -233,9 +254,7 @@ try {
   await tap('clutch-mode', 0);
   await tap('gas-mode', 0);
   await tap('close');
-  await tap('setup');
-  await tap('build', 0);
-  await tap('close');
+  assert.equal(await p.locator('#overlay [data-action=setup], #overlay [data-action=handbrake]').count(), 0);
   await tap('close');
   await tap('resume');
   await p.locator('#kmh').waitFor();
@@ -248,7 +267,7 @@ try {
   assert.deepEqual(errors, []);
   console.log(
     wk ? 'WebKit' : 'Chromium',
-    'clutch disengagement, manual gearbox, free driving, pause retune and disabling options OK'
+    'clutch disengagement, manual gearbox, free driving, garage tuning and disabling options OK'
   );
 } finally {
   await browser?.close();

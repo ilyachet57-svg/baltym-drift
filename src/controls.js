@@ -1,7 +1,7 @@
 import {
   autoBlip,
   handLimit,
-  leverAt,
+  leverPull,
   leverGas,
   freePosition,
   padSide,
@@ -388,7 +388,7 @@ export class Controls {
       else if (start === 'up') up = 1;
       else if (start === 'down') down = 1;
       else if (start === 'hand' && maximum > 0) {
-        hand = Math.max(hand, leverAt(y - origin, area.height));
+        hand = Math.max(hand, leverPull(this.settings, y - origin, area.height));
         if (handClutch) gas = Math.max(gas, leverGas(x - originX, area.width));
       }
     }

@@ -106,6 +106,14 @@ try {
   await p.setViewportSize({ width: 844, height: 390 });
   await act('settings');
   await act('graphics');
+  await act('video-rate', 3);
+  await act('quality', 3);
+  const high = await inspect();
+  assert.equal(high.quality, 'high');
+  assert.equal(high.options.frameLimit, 120);
+  await act('video-rate', 4);
+  assert.equal((await inspect()).options.frameLimit, 'max');
+  await act('video-rate', 2);
   await act('quality', 1);
   await act('video-resolution', 2);
   await act('video-reflection', 2);
@@ -116,6 +124,7 @@ try {
   await delay();
   const custom = await inspect();
   assert.equal(custom.quality, 'low');
+  assert.equal(custom.options.frameLimit, 90);
   assert.equal(custom.plan.cars, 2);
   assert.equal(custom.shadow, 0);
   assert.equal(custom.lit, 1);
@@ -150,6 +159,7 @@ try {
   assert.equal(normal.quality, 'auto');
   assert.equal(normal.options.cars, -1);
   assert.equal(normal.options.fps, true);
+  assert.equal(normal.options.frameLimit, 'auto');
   await act('video-fps');
   await act('close');
   await act('close');

@@ -138,7 +138,7 @@
   background: #ff66272b;
   color: #ff9765;
 }
-.cabinOptions .glowSelect .tabs button:before {
+.cabSetup .glowSelect .tabs button:before {
   display: inline-block;
   content: '';
   width: 8px;
@@ -148,10 +148,10 @@
   box-shadow: 0 0 8px var(--bulb, #ffae52);
   margin-right: 5px;
 }
-.cabinOptions .glowSelect .tabs button:nth-child(2) {
+.cabSetup .glowSelect .tabs button:nth-child(2) {
   --bulb: #a9eaff;
 }
-.cabinOptions .glowSelect .tabs button:nth-child(3) {
+.cabSetup .glowSelect .tabs button:nth-child(3) {
   --bulb: #91f6c0;
 }
 .cabinOptions .tabs button {

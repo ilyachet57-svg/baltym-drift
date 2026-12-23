@@ -88,6 +88,15 @@ try {
     );
   });
   await returning(p);
+  const interior = async (seat, tint, first = false) => {
+    await p.goto(new URL('?cab=' + seat + '#interior', address).href);
+    await p.locator('.insideStage').waitFor();
+    if (first) await act('cab-wipers');
+    await act('cab-tint', tint);
+    await act('cab-seat', seat);
+  };
+  await interior(2, 2, true);
+  await act('home');
   await p.goto(new URL('#salon', address).href);
   await p.locator('#hud.inCabin [data-action=wiper]').waitFor();
   await p.waitForTimeout(500);
@@ -97,11 +106,8 @@ try {
   await frame('settings');
   await act('cabin');
   await frame('options');
-  await act('cab-wipers');
   await act('cab-hands');
   await act('cab-motion');
-  await act('cab-tint', 2);
-  await act('cab-seat', 2);
   await act('cab-start');
   await p.waitForTimeout(510);
   await frame('far');
@@ -127,14 +133,13 @@ try {
   await p.waitForTimeout(415);
   await frame('left');
   await p.keyboard.up('q');
-  await act('pause');
+  await interior(0, 1);
+  await act('home');
   await act('settings');
   await act('quality', 3);
   await act('cabin');
   await act('cab-hands');
   await act('cab-motion');
-  await act('cab-tint', 1);
-  await act('cab-seat', 0);
   await act('cab-start');
   await p.waitForTimeout(400);
   await frame('near');
@@ -159,12 +164,11 @@ try {
     const overlaps = await clean();
     if (overlaps.length) ui.push([width, overlaps]);
   }
-  await act('pause');
+  await interior(1, 0);
+  await act('home');
   await act('settings');
   await act('quality', 1);
   await act('cabin');
-  await act('cab-seat', 1);
-  await act('cab-tint', 0);
   await act('cab-start');
   await p.waitForTimeout(500);
   await frame('eco');
@@ -172,8 +176,8 @@ try {
   await p.goto(address);
   await p.reload();
   await p.locator('#ui .home').waitFor();
-  await act('settings');
-  await act('cabin');
+  await act('garage');
+  await act('category', 3);
   assert.equal(await p.locator('[data-action=cab-wipers]').getAttribute('aria-pressed'), 'false');
   await act('cab-start');
   await p.locator('#hud.inCabin').waitFor();

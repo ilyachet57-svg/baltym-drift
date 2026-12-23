@@ -168,7 +168,7 @@
 }
 .window.mainSettings .options > .driverLinks:not(.line) {
   display: grid;
-  grid-template-columns: 1.23fr 1.13fr 1fr 1fr 0.87fr;
+  grid-template-columns: 1.23fr 1.13fr 1fr 1fr;
   grid-column: 1/-1;
   align-items: stretch;
   gap: 6px;
@@ -691,7 +691,6 @@
 .testLever span {
   font-size: 12px;
 }
-.leverLink span,
 .testLever span {
   font-variant-numeric: tabular-nums;
   color: #99eee9;
@@ -726,9 +725,6 @@
 @media (max-width: 350px) {
   .pedalPage .driveFoot button {
     padding: 0 6px;
-  }
-  .leverLink span {
-    display: none;
   }
 }
 @media (max-height: 380px) and (orientation: landscape) {
@@ -856,16 +852,13 @@
 }
 @media (max-width: 670px) and (orientation: portrait) {
   .window.mainSettings .options > .driverLinks:not(.line) {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
   .driverLinks button {
-    grid-column: span 2;
+    grid-column: auto;
     font-size: 12px;
     gap: 4px;
-  }
-  .driverLinks button:nth-child(-n + 2) {
-    grid-column: span 3;
   }
   .driverLinks .icon {
     width: 16px;
@@ -1033,5 +1026,94 @@
   }
   .adjustmentGrid {
     row-gap: 3px;
+  }
+}
+
+/* Pedal controls on the left, live practice pads on the right. */
+.inputGrid .driverChoice {
+  grid-template-columns: minmax(0, 1fr) minmax(62%, 140px);
+  align-items: center;
+}
+.inputGrid .tabs button {
+  padding-inline: 5px;
+  min-height: 38px;
+}
+.inputGrid .tryGas {
+  padding: 10px;
+  gap: 12px;
+  flex: 1;
+}
+.benchPads {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+}
+.benchPads .testLever {
+  width: 70px;
+  height: 66px;
+  padding: 0;
+  gap: 2px;
+}
+.benchPads .testLever b {
+  font-size: 19px;
+}
+.benchPads .testPedal {
+  width: 59px;
+}
+@media (max-width: 720px), (max-height: 480px) {
+  .inputGrid .driverChoice > b {
+    font-size: 12px;
+  }
+  .inputGrid .tabs button {
+    padding-inline: 3px;
+    font-size: 12px;
+    min-height: 31px;
+  }
+  .inputGrid .tryGas {
+    gap: 8px;
+    padding: 7px;
+  }
+  .benchPads .testLever {
+    width: 58px;
+    height: 58px;
+  }
+  .benchPads .testLever span {
+    font-size: 10px;
+  }
+  .benchPads .testPedal {
+    width: 47px;
+    height: 94px;
+  }
+  .inputGrid .tryGas div > b {
+    font-size: 12px;
+  }
+  .inputGrid .pedalAdvice p {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+}
+@media (max-width: 600px) and (orientation: landscape) {
+  .inputGrid .tryGas {
+    padding: 5px;
+  }
+  .inputGrid .pedalAdvice p {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .benchPads {
+    flex-direction: column-reverse;
+    align-items: center;
+  }
+  .benchPads .testPedal {
+    width: 54px;
+    height: 63px;
+    padding: 3px;
+  }
+  .benchPads .testLever {
+    height: 47px;
+    width: 54px;
+  }
+  .benchPads .testLever .icon {
+    height: 22px;
   }
 }

@@ -2,7 +2,7 @@ import { spikePrices, ownedList } from './spikes.js';
 import { schoolStars } from './school-track.js';
 import { DEFAULT_PARTNER, partnerId } from './partners.js';
 import { avatarId } from './avatars.js';
-import { drivingSettings } from './pad-layout.js';
+import { drivingSettings, STANDARD_CONTROLS } from './pad-layout.js';
 import { QUALITIES, videoSettings } from './graphics.js';
 import { CARS, STYLES, PARTS, cleanConfig, DEFAULT_CONFIG } from './specs.js';
 import { cleanDents, recordBody } from './damage.js';
@@ -58,7 +58,7 @@ export const newProfile = () => ({
     motion: true,
     tint: 0,
     seat: 1,
-    assist: 2,
+    assist: STANDARD_CONTROLS.assist,
     response: 1,
     controls: 'keys',
     tiltSensitivity: 1,
@@ -132,7 +132,7 @@ export function readProfile(store) {
       motion: raw.motion !== false,
       tint: int(raw.tint, 2),
       seat: int(raw.seat, 2, 1),
-      assist: int(raw.assist, 2, 2),
+      assist: int(raw.assist, 2, STANDARD_CONTROLS.assist),
       response: int(raw.response, 2, 1),
       controls: ['tilt', 'slider'].includes(raw.controls) ? raw.controls : 'keys',
       tiltSensitivity: int(raw.tiltSensitivity, 2, 1),

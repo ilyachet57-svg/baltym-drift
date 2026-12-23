@@ -10,6 +10,7 @@ function harness() {
   const map = new Map(), sent = [];
   const storage = { getItem: key=>map.get(key), setItem:(key,v)=>map.set(key,v) };
   const p = { ...newProfile(), enrolled: true, country: 'RU' };
+  p.settings.assist = 2; // The mixed-control test switches from full assistance to manual.
   const options = { storage, url:'local', send:async (_,payload)=>{
     sent.push(structuredClone(payload));
     return {ok:true};

@@ -23,10 +23,25 @@ function usable(boxes, w, h) {
     }
   }
 }
-test('Continuous gas defaults to manual steering. An explicit pedal choice always takes priority', () => {
+test('Standard driving controls use unassisted steering and three buttons. Existing choices survive reload', () => {
+  const saved = (settings) => readProfile({ getItem: () => JSON.stringify({ settings }) }).settings;
+  for (const s of [newProfile().settings, saved({}), saved({ gasMode: null, handMode: 'broken', clutch: 'yes' })]) {
+    assert.equal(s.assist, 0);
+    assert.equal(s.gasMode, 'button');
+    assert.equal(s.handMode, 'button');
+    assert.equal(s.clutch, true);
+    assert.equal(s.manual, false);
+  }
+  for (const assist of [0, 1, 2]) {
+    const old = { assist, gasMode: 'smooth', handMode: 'smooth', clutch: false, manual: true };
+    const restored = saved(old);
+    for (const [k,v] of Object.entries(old)) assert.equal(restored[k], v);
+  }
+});
+test('Pedal mode stays independent of steering assists', () => {
   const s = drivingSettings();
   for (const assist of [0, 1, 2]) {
-    assert.equal(smoothPedal({ ...s, assist }), assist === 0);
+    assert.equal(smoothPedal({ ...s, assist }), false);
     for (const gasMode of ['smooth', 'button'])
       assert.equal(smoothPedal({ assist, gasMode }), gasMode === 'smooth');
   }

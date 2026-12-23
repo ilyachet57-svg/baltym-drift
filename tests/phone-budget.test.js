@@ -8,6 +8,23 @@ import { bodyGap } from '../src/contact.js';
 function feed(budget, hz, time, ceiling = 60) {
   for (let i = 0; i < Math.round(hz * time); i++) budget.sample(1 / hz, ceiling);
 }
+test('High graphics uses adaptive pixel count only on confirmed fast displays with automatic resolution', () => {
+  for (const [resolution, ceiling, reduce] of [[0, 120, true], [0, 90, true], [0, 60, false], [1080, 120, false]]) {
+    const w = { quality: 'high', age: 8, budget: new PhoneBudget(), resScale: 1,
+      opts: { video: { resolution } }, frameCeiling: ceiling };
+    for (let i = 0; i < 60; i++) World.prototype.adapt.call(w, 1 / 60);
+    assert.equal(w.resScale < 1, reduce);
+    assert.equal(w.quality, 'high');
+    assert.equal(w.budget.liveMirror, false);
+  }
+});
+test('A 90 FPS limit on a 120 Hz screen does not cause resolution loss', () => {
+  const budget = new PhoneBudget();
+  for (let i = 0; i < 900; i++) {
+    budget.sample(i % 3 ? 1 / 120 : 2 / 120, 90);
+    assert.equal(budget.level, 0);
+  }
+});
 test('Phones and touch iPads keep the protected profile separate from Macs and manual options', () => {
   assert.equal(isAppleTouch('iPhone; CPU iPhone OS 18_0', 0), true);
   assert.equal(isAppleTouch('iPad; CPU OS', 0), true);

@@ -108,7 +108,9 @@ try {
     if (bad.length) console.log('bounds', label, JSON.stringify(bad));
     return bad;
   };
-  await p.goto(root + '#handbrake', { waitUntil: 'domcontentloaded' });
+  await p.goto(root, { waitUntil: 'domcontentloaded' });
+  await first('.homeButtons [data-action=garage]').tap();
+  await first('.garage [data-action=handbrake]').tap();
   await first('.handPage').waitFor();
   await p.waitForTimeout(150);
   assert.equal(await first('.handPage output').textContent(), '70%');
@@ -118,8 +120,9 @@ try {
   await p.mouse.move(pos.x - 90, pos.y);
   assert.equal(await first('.testLever span').textContent(), 'Газ 100%');
   await p.mouse.move(pos.x - 90, pos.y + 95);
-  assert.equal(await first('.testLever b').textContent(), '0%');
+  assert.equal(await first('.testLever b').textContent(), '70%');
   await p.mouse.up();
+  assert.equal(await first('.testLever b').textContent(), '0%');
   await tap('hand-link', 0);
   assert.equal((await read()).handClutch, false);
   assert.equal(await p.locator('[data-action=hand-blip]').count(), 0);
@@ -136,7 +139,8 @@ try {
   await p.keyboard.press('ArrowRight');
   await p.keyboard.press('ArrowRight');
   await tap('hand-blip', 1);
-  await p.reload();
+  await tap('close');
+  await p.goto(root + '#handbrake', { waitUntil: 'domcontentloaded' });
   await first('.handPage').waitFor();
   const s = await read();
   assert.ok(s.handStrength === 72 && s.handClutch && s.handBlip);
@@ -145,20 +149,21 @@ try {
     location.hash = 'pedals';
   });
   await first('.pedalGrid').waitFor();
+  assert.equal(await first('[data-action=hand-mode].active').textContent(), 'Кнопка');
   await tap('gas-mode', 1);
   await tap('clutch-mode', 1);
   await tap('gear-mode', 1);
+  await tap('hand-mode', 1);
   await p.waitForTimeout(150);
   blocks.push(...(await bounds('pedals')));
-  await tap('handbrake');
-  await first('.handPage').waitFor();
-  await tap('close');
-  await first('.leverLink').waitFor();
+  const pull = await dragStart('.testLever');
+  await p.mouse.move(pull.x - 90, pull.y + 95);
+  assert.equal(await first('.testLever b').textContent(), '0%');
+  assert.equal(await first('.testLever span').textContent(), 'Газ 100%');
+  await p.mouse.up();
   await tap('gear-mode', 0);
   await tap('close');
-  await p.evaluate(() => {
-    location.hash = 'ice';
-  });
+  await p.goto(root + '#ice');
   await first('#kmh').waitFor();
   const hand = '#controls .handbrake';
   const force = async (min, max = min) => {
@@ -221,13 +226,27 @@ try {
   await first('[data-action=pause]').tap();
   await tap('settings');
   await tap('pedals');
-  await tap('handbrake');
-  await first('#handStrength').focus();
-  await p.keyboard.press('Home');
-  await tap('close');
+  assert.equal(await first('[data-action=hand-mode].active').textContent(), 'Плавный');
+  await tap('hand-mode', 0);
   await tap('close');
   await tap('close');
   await tap('resume');
+  const button = await dragStart(hand);
+  await p.mouse.move(button.x - 100, button.y + 90);
+  await force(72);
+  await gas(100);
+  await p.mouse.up();
+  await force(0);
+  await gas(0);
+  await first('[data-action=pause]').tap();
+  await tap('home');
+  await first('.homeButtons [data-action=garage]').tap();
+  await first('.garage [data-action=handbrake]').tap();
+  await first('#handStrength').focus();
+  await p.keyboard.press('Home');
+  await tap('close');
+  await p.goto(root + '#ice');
+  await first('#kmh').waitFor();
   await p.keyboard.down('Space');
   await force(0);
   assert.equal(await first(hand).getAttribute('aria-disabled'), 'true');
@@ -236,7 +255,7 @@ try {
   assert.deepEqual(blocks, []);
   console.log(
     wk ? 'WebKit' : 'Chromium',
-    'lever settings, 6 viewport sizes, linked clutch, blip, variable pull, powered exit, disable and save OK'
+    'garage lever, 6 sizes, linked clutch, blip, fixed and progressive pull, powered exit, disable and save OK'
   );
 } finally {
   await browser?.close();

@@ -159,6 +159,11 @@ async function mobile(engine) {
     assert.equal(savedRules.lapLimit, 0);
     assert.equal(savedRules.laps, 0);
     console.log('Night session, open laps and early finish OK');
+    // The following exercise checks the automatic second arc. In «Сам»
+    // the same button opens a different exercise about modulating throttle.
+    await tap('settings');
+    await page.locator('[data-action=assist][data-value="2"]').tap();
+    await tap('close');
     const saved = await page.evaluate(() => localStorage.getItem('baltym-drift-v1'));
     await tap('how');
     await tap('practice');

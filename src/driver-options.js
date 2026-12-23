@@ -18,7 +18,7 @@ import {
   autoBlip,
   DEFAULT_HAND,
   handLimit,
-  leverAt,
+  leverPull,
   leverGas,
   padLayouts,
   padSide,
@@ -37,31 +37,42 @@ const find = (sel) => document.querySelector('#overlay ' + sel);
 const group = (key, title, values, index) =>
   `<section class="driverChoice"><b>${title}</b>${tabs(key, values, index)}</section>`;
 
+const testLever = () =>
+  `<button type="button" class="testLever" aria-label="Проверить ручник">${icon('hand')}<b>0%</b><span>Газ 0%</span></button>`;
+
+function leverTip(s) {
+  const pressure = s.handMode === 'smooth' ? 'Веди вниз, чтобы ослабить ручник.' : 'Ручник держит усилие до отпускания.';
+  return pressure + (s.handClutch ? ' Сдвиг вбок добавит газ.' : '');
+}
+
 function pedals(s) {
   const linear = smoothPedal(s);
   const pedalHelp = linear
-    ? 'Веди палец вверх для разгона и вниз для сброса. Коснись середины для половины газа.'
-    : 'Нажатие даёт полный газ. Сдвинь палец вниз, чтобы приотпустить педаль.';
+    ? 'Верх педали даёт полный газ, середина — 50%.'
+    : 'Нажми для полного газа. Веди вниз для сброса.';
   return panel(
     'Педали и КПП',
     `
- <div class="pedalGrid">
+ <div class="pedalGrid inputGrid">
    <div class="driverChoices">
     ${group('gas-mode', 'Педаль газа', ['Кнопка', 'Плавный'], +linear)}
-    ${group('gear-mode', 'Коробка передач', ['Авто', 'Вручную'], +s.manual)}
-    ${group('clutch-mode', 'Сцепление', ['Авто', 'Педаль'], +s.clutch)}
+    ${group('hand-mode', 'Ручник', ['Кнопка', 'Плавный'], +(s.handMode === 'smooth'))}
+    ${group('clutch-mode', 'Сцепление', ['Авто', 'Кнопка'], +s.clutch)}
+    ${group('gear-mode', 'КПП', ['Авто', 'Вручную'], +s.manual)}
     ${s.manual && s.clutch ? `<button data-action="strict-clutch" class="strictOption" aria-pressed="${s.strictClutch}"><i>${icon('tick')}</i>Требовать выжим при смене</button>` : ''}
    </div>
    <div class="pedalAdvice">
     <div class="tryGas">
-     <button type="button" class="testPedal" aria-label="Проверить педаль газа"><i></i><b>0%</b><span>ГАЗ</span></button>
-     <div><b>Попробуй здесь</b><p>${pedalHelp}</p></div>
+     <div class="benchPads">
+       ${testLever()}
+       <button type="button" class="testPedal" aria-label="Проверить педаль газа"><i></i><b>0%</b><span>ГАЗ</span></button>
+     </div>
+     <div><b>Попробуй здесь</b><p>${pedalHelp}</p><p>${s.handStrength ? leverTip(s) : 'Ручник отключён. Усилие меняется в гараже.'}</p></div>
     </div>
-    <p>${s.manual ? '«−» и «+» переключают R, N и 1–5. Заднюю включай после остановки.' : 'Тормози до остановки и держи тормоз для заднего хода.'}${s.clutch ? ' Выжми сцепление, добавь газ и отпусти сцепление для срыва колёс.' : ''}</p>
+    <p>${s.manual ? '«−» и «+» переключают R, N и 1–5.' : 'Для заднего хода держи тормоз после остановки.'}${s.clutch ? ' Для срыва колёс кратко выжми сцепление под газом.' : ''}</p>
    </div>
  </div>
  <div class="driveFoot">
-   <button class="minorTool leverLink" data-action="handbrake">${icon('hand')}Ручник <span>${s.handStrength}%</span></button>
    <button class="minorTool" data-action="layout">${icon('edit')}Раскладка</button>
    <small class="keyNote">W · газ &nbsp; 1–9 · 10–90%${s.manual ? ' &nbsp; Q / E · КПП' : ''}${s.clutch ? ' &nbsp; X · сцепление' : ''}</small>
    ${done()}
@@ -74,7 +85,7 @@ function handbrake(s) {
   const linked = s.handClutch,
     auto = autoBlip(s);
   const tip = !linked
-    ? 'Для перегазовки выжми сцепление и нажми газ. Педаль сцепления можно включить в «Педали и КПП».'
+    ? 'Для перегазовки выжми сцепление и нажми газ. Кнопку сцепления можно включить в «Педали и КПП».'
     : auto
       ? 'На ходу мотор сам поднимет обороты с выжатым сцеплением. Газом можно задать свои.'
       : 'Подними обороты газом и отпусти ручник. Сцепление включится само. Если держишь педаль сцепления, отпусти и её.';
@@ -92,8 +103,8 @@ function handbrake(s) {
       </div>
       <div class="pedalAdvice">
         <div class="tryGas tryLever">
-          <button type="button" class="testLever" aria-label="Проверить ручник">${icon('hand')}<b>0%</b><span>Газ 0%</span></button>
-          <div><b>Попробуй здесь</b><p>Зажми ручник. Веди вниз, чтобы ослабить.${linked ? ' Вбок добавь газ, затем вниз для выхода на тяге.' : ''}</p></div>
+          ${testLever()}
+          <div><b>Попробуй здесь</b><p>${leverTip(s)}</p></div>
         </div>
         <p>${tip}</p>
       </div>
@@ -109,7 +120,7 @@ function handbrake(s) {
 
 function tryLever(s, onChange) {
   const input = find('#handStrength'),
-    value = input.previousElementSibling;
+    value = input?.previousElementSibling;
   const b = find('.testLever'),
     pct = b.querySelector('b'),
     gas = b.querySelector('span');
@@ -121,13 +132,15 @@ function tryLever(s, onChange) {
     b.classList.toggle('trying', touch != null);
   }
   function update() {
-    value.textContent = s.handStrength ? s.handStrength + '%' : 'Выкл · 0%';
-    input.setAttribute('aria-valuetext', value.textContent);
+    if (input) {
+      value.textContent = s.handStrength ? s.handStrength + '%' : 'Выкл · 0%';
+      input.setAttribute('aria-valuetext', value.textContent);
+    }
     b.disabled = !s.handStrength;
     if (touch == null) show(0, 0);
   }
   update();
-  input.oninput = () => {
+  if (input) input.oninput = () => {
     s.handStrength = +input.value;
     update();
     onChange();
@@ -135,7 +148,7 @@ function tryLever(s, onChange) {
   function point(e) {
     if (touch !== e.pointerId) return;
     show(
-      leverAt(e.clientY - y, area.height) * handLimit(s),
+      leverPull(s, e.clientY - y, area.height) * handLimit(s),
       s.handClutch ? leverGas(e.clientX - x, area.width) : 0
     );
   }
@@ -161,6 +174,7 @@ function tryLever(s, onChange) {
 }
 
 function tryPedal(settings) {
+  tryLever(settings);
   const b = find('.testPedal');
   let touch, origin, rect;
   const show = (v) => {
@@ -528,6 +542,7 @@ export class DriverOptions {
       controls.render();
     } else if (current === 'pedals') {
       if (id === 'gas-mode') s.gasMode = n ? 'smooth' : 'button';
+      else if (id === 'hand-mode') s.handMode = n ? 'smooth' : 'button';
       else if (id === 'clutch-mode') s.clutch = !!n;
       else if (id === 'gear-mode') s.manual = !!n;
       else if (id === 'strict-clutch') s.strictClutch = !s.strictClutch;

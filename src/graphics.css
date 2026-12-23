@@ -70,6 +70,17 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px 25px;
 }
+.videoRate {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px 25px;
+  padding-top: 12px;
+  border-top: 1px solid #d0e8ff25;
+}
+.videoRate .videoHint b {
+  color: #8fe1ef;
+}
 .videoRow {
   gap: 7px;
   font-size: 14px;
@@ -133,9 +144,14 @@
     padding: clamp(13px, 4.2vw, 24px);
     gap: 12px;
   }
-  .videoGrid {
+  .videoGrid, .videoRate {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+  .videoRate {
+    gap: 6px;
+    padding-top: 0;
+    border: 0;
   }
   .videoRow {
     gap: 5px;
@@ -213,7 +229,7 @@
 }
 @media (max-height: 660px) and (orientation: portrait) {
   .videoGrid {
-    gap: 6px;
+    gap: 3px;
   }
   .videoRow {
     font-size: 12px;
@@ -240,6 +256,14 @@
   .videoReset {
     min-height: 31px;
   }
+  .graphics .tabs {
+    padding: 2px;
+  }
+}
+@media (max-height: 590px) and (orientation: portrait) {
+  .graphics .videoStatus {
+    display: none;
+  }
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .window.graphics {
@@ -259,8 +283,12 @@
     border: none;
     padding-block: 5px;
   }
-  .videoGrid {
+  .videoGrid, .videoRate {
     gap: 9px 16px;
+  }
+  .videoRate {
+    padding: 0;
+    border: 0;
   }
   .videoToggle,
   .videoReset {
@@ -305,7 +333,7 @@
     line-height: 1.28;
   }
 }
-@media (max-height: 370px) and (orientation: landscape) {
+@media (max-height: 410px) and (orientation: landscape) {
   .window.graphics {
     gap: 6px;
     padding: 10px 14px;
@@ -323,8 +351,44 @@
   .graphics .tabs {
     padding: 3px;
   }
+}
+@media (max-height: 370px) and (orientation: landscape) {
+  .window.graphics:not(:has(> .helpText)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 6px;
+    gap: 5px 10px;
+  }
+  .graphics header, .graphics .videoGrid {
+    grid-column: 1 / -1;
+  }
+  .graphics .videoRow {
+    gap: 1px;
+  }
+  .graphics .tabs {
+    padding: 2px;
+  }
+  .graphics .videoGrid {
+    row-gap: 4px;
+  }
+  .graphics .videoRate {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .graphics .videoHint {
     display: none;
+  }
+  .graphics .videoFooter {
+    gap: 1px;
+    flex-wrap: wrap;
+  }
+  .graphics .videoDone {
+    width: 100%;
+  }
+  .graphics .videoDone button {
+    flex: 1;
+    font-size: 14px;
+    min-height: 30px;
+    padding-block: 7px;
   }
   .window.mainSettings .options {
     gap: 6px 12px;
@@ -343,7 +407,7 @@
   .window.graphics {
     padding-inline: 11px;
   }
-  .videoGrid {
+  .videoGrid, .videoRate {
     column-gap: 10px;
   }
   .videoStatus strong,

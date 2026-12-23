@@ -28,9 +28,13 @@ export class PhoneBudget {
   }
   // Returns true only for an actual change. A one-off shader compilation
   // or switch back from a background tab cannot lower the quality.
-  sample(dt, ceiling = 60) {
+  sample(dt, ceiling = 60, resolutionOnly = false) {
     if (!(dt > 0) || !Number.isFinite(dt) || dt > 0.6) return false;
-    const target = ceiling === 30 ? 30 : 60;
+    const target = ceiling === 30 || ceiling === 90 || ceiling === 120 ? ceiling : 60;
+    if (this.target !== target) {
+      this.target = target;
+      this.reset();
+    }
     this.onTime = dt <= 1.035 / target ? (this.onTime || 0) + dt : 0;
     this.stalls = dt >= 0.1 ? this.stalls + 1 : 0;
     this.frames++;
@@ -41,12 +45,14 @@ export class PhoneBudget {
     if (this.seconds < 0.92 && this.stalls < 4) return false;
     const rate = this.frames / this.seconds;
     const heavy = this.stalls >= 4 || (rate < target * 0.82 && this.misses >= 4);
-    const uneven = this.beyond >= Math.max(3, Math.ceil(this.frames * 0.06));
-    const slow = this.late >= 2 || (rate < target * 0.987 && (uneven || this.misses >= 3));
+    // At 90 FPS on 120 Hz, 8/8/16 ms is correct pacing. Do not penalise
+    // intentional long intervals when the overall target rate is met.
+    const uneven = this.beyond >= Math.max(3, Math.ceil(this.frames * 0.06)) && rate < target * 0.98;
+    const slow = (this.late >= 2 && rate < target * 0.98) || (rate < target * 0.987 && (uneven || this.misses >= 3));
     this.bad = slow ? this.bad + 1 : 0;
     this.cooldown = Math.max(0, this.cooldown - this.seconds);
     this.lock = Math.max(0, this.lock - this.seconds);
-    this.good = rate >= target * 0.994 && !uneven && !this.late ? this.good + this.seconds : 0;
+    this.good = rate >= target * 0.994 && !uneven ? this.good + this.seconds : 0;
     this.seconds = this.frames = this.misses = this.late = this.beyond = 0;
     const was = this.level;
     if (this.liveMirror && (heavy || slow)) {
@@ -57,7 +63,7 @@ export class PhoneBudget {
       this.reset();
       return true;
     }
-    if (!was && !this.liveMirror && this.good >= 5.5 && !this.lock && target === 60) {
+    if (!resolutionOnly && !was && !this.liveMirror && this.good >= 5.5 && !this.lock && target === 60) {
       this.liveMirror = true;
       this.reset();
       return true;

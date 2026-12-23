@@ -1,9 +1,46 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FrameRate, alignedRatio } from '../src/frame-rate.js';
+import { FrameRate, FramePacer, alignedRatio } from '../src/frame-rate.js';
 import { World } from '../src/world.js';
 import { Mirror } from '../src/mirror.js';
 import { PerspectiveCamera, Scene } from 'three';
+
+test('Presentation limits follow the browser, preserve fractional phase and measure drawn frames only', () => {
+  for (const hz of [30, 60, 90, 120, 144, 165, 240]) {
+    for (const cap of [60, 90, 120, 'auto', 'max']) {
+      const pacer = new FramePacer();
+      const fps = new FrameRate();
+      let drawn = 0, elapsed = 0, last = 0;
+      const expected = cap === 'max' ? hz : Math.min(hz, cap === 'auto' ? 120 : cap);
+      for (let i = 1; i <= 6 * hz; i++) {
+        const now = Math.round(i * 10000 / hz) / 10;
+        pacer.observe(now);
+        const draw = pacer.present(now, (now - last) / 1000, 'drive', cap);
+        last = now;
+        if (!draw) continue;
+        fps.add(pacer.elapsed);
+        elapsed += pacer.elapsed;
+        drawn++;
+      }
+      assert.ok(Math.abs(drawn - 6 * expected) <= 1, [hz, cap, drawn].join(' / '));
+      assert.ok(Math.abs(fps.fps - expected) <= 1);
+      assert.ok(Math.abs(elapsed + pacer.pending - 6) < 1e-8);
+      if (hz <= 60) assert.equal(pacer.target, 60);
+      if (hz === 120 && cap !== 'max') assert.equal(pacer.target, expected);
+    }
+  }
+});
+
+test('Changing the frame limit, resuming after background and opening a replay never wait for an old deadline', () => {
+  const pacer = new FramePacer();
+  assert.equal(pacer.present(0, 0, 'drive', 60), true);
+  assert.equal(pacer.present(8, 0.008, 'drive', 60), false);
+  assert.equal(pacer.present(10, 0.002, 'drive', 120), true);
+  assert.equal(pacer.present(12, 0.002, 'replay', 120), true);
+  assert.equal(pacer.present(14, 0.002, 'replay', 120, true), true);
+  assert.equal(pacer.present(3200, 3.186, 'replay', 120), true);
+  assert.equal(pacer.present(3209, 0.009, 'replay', 120), true);
+});
 
 test('Pause shows only measured frame intervals and forgets stale frame rates', () => {
   const fps = new FrameRate();

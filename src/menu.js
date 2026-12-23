@@ -1,9 +1,11 @@
 import { spikes } from './spikes.js';
 import { PARTNERS, partnerId } from './partners.js';
+import { pedalPower } from './tuning.js';
+import { STANDARD_CONTROLS } from './pad-layout.js';
 import { cloudField } from './cloud-ui.js';
 import { shopForm, startingPrice } from './shop.js';
 import { avatar, avatarField } from './avatars.js';
-import { QUALITIES, SIZES, DETAIL } from './graphics.js';
+import { QUALITIES, SIZES, DETAIL, FRAME_LIMITS } from './graphics.js';
 import { icon, iconButton as btn, credits, stars } from './icons.js';
 import { bodyShop, repairSummary } from './body-shop.js';
 import { countryOptions } from './countries.js';
@@ -162,19 +164,38 @@ const stage = (n) =>
 const partValue = (p, index, c) =>
   p.key === 'engine' ? CARS[c.model].hp + p.levels[index] + p.unit : p.levels[index] + (p.unit || '');
 function mechanical(p) {
-  const cfg = current(p);
-  return (
-    `<button class="setupLink winterLink" data-action="winter">${icon('snow')}<span>Зимний корч</span><small>Сборки и детали</small>${icon('next')}</button>
-    <button class="setupLink" data-action="setup">${icon('tune')}<span>Настроить машину</span>${icon('next')}</button>` +
-    PARTS.map((part) => {
+  const cfg = current(p), tune = p.tuning[p.model], s = p.settings;
+  const curve = Array.from({length: 21}, (_,i) =>
+    `${i * 3},${(25 - 22 * pedalPower(i / 20, tune.pedal)).toFixed(2)}`
+  ).join(' ');
+  return `<div class="benchTools">
+    <button data-action="setup" class="benchTune">
+      ${icon('tune')}<span><b>Тонкая настройка</b><small>Возврат ${tune.trail}% · Отклик газа ${tune.pedal}%</small></span>
+      <svg class="gasCurve" viewBox="-1 0 62 28" aria-hidden="true">
+        <path d="M0 3 V25 H60 M0 14 H60 M30 3 V25" stroke="currentColor" opacity=".23" fill="none"/>
+        <polyline points="${curve}" pathLength="1" stroke="currentColor" stroke-width="2.5" fill="none"/>
+      </svg>
+    </button>
+    <button data-action="winter">${icon('snow')}<span><b>Зимний корч</b><small>Сборки и детали</small></span></button>
+    <button data-action="handbrake">${icon('hand')}<span><b>Ручник</b>
+      <small>${s.handStrength ? s.handStrength+'%' : 'Выкл.'} · ${s.handClutch ? 'Автовыжим' : 'Отдельно'}</small></span></button>
+    </div>
+    <div class="benchHardware">${PARTS.map((part) => {
       const lv = cfg[part.key];
       return `<div class="part freePart">
       ${icon(part.icon)}
       <div class="desc"><b>${part.title} ${stage(lv)}</b><span>${partValue(part, lv, cfg)}</span></div>
       <div class="stepButtons"><button data-action="downgrade" data-value="${part.key}" aria-label="${part.title}, назад">${icon('prev')}</button>
       <button data-action="upgrade" data-value="${part.key}" aria-label="${part.title}, дальше">${icon('next')}</button></div></div>`;
-    }).join('')
-  );
+    }).join('')}</div>`;
+}
+function garageCabin(s) {
+  return `<div class="cabSetup">
+    <div class="glowSelect"><b>Подсветка приборов</b>${tabs('cab-tint', ['Янтарь', 'Лёд', 'Мята'], s.tint)}</div>
+    <div><b>Посадка за рулём</b>${tabs('cab-seat', ['Ближе', 'Стандарт', 'Дальше'], s.seat)}</div>
+    <button class="cabAuto" data-action="cab-wipers" aria-pressed="${s.wipers}">${icon('wiper')}Автодворники<i></i></button>
+    <button class="goParts" data-action="cab-parts">${icon('shop')}<span>Детали салона</span><b>Примерить</b>${icon('next')}</button>
+    </div>`;
 }
 function visuals(p, preview) {
   const cfg = current(p);
@@ -201,16 +222,20 @@ function visuals(p, preview) {
 }
 export function garage(p, style, preview, selected) {
   const c = vehicleSpec(current(p));
-  const fix = style === 'repair';
-  return `<section class="garage safe">
-    <div class="garageTop"><button data-action="home" class="backBtn">${icon('back')} Меню</button><button class="backBtn inspectBtn" data-action="inspect">${icon('orbit')}Осмотр</button>${credits(p.credits)}</div>
-    <div class="garageCar">${vehicleSelector(p)}<span class="subtle">${icon('orbit')} Потяни, чтобы осмотреть</span></div>
+  const fix = style === 'repair', inside = style === 'inside';
+  const tab = fix ? 2 : inside ? 3 : style ? 1 : 0;
+  const modes = [[0,'Техника'],[1,'Стиль'],[3,'Салон'],[2,'Ремонт'+(p.dents[p.model] ? ' <i class="dentDot"></i>' : '')]];
+  return `<section class="garage safe ${inside ? 'inWorkshop' : ''}">
+    <div class="garageTop"><button data-action="home" class="backBtn">${icon('back')} Меню</button><button class="backBtn inspectBtn" data-action="inspect" aria-label="Осмотр">${icon('orbit')}<span>Осмотр</span></button>${credits(p.credits)}</div>
+    ${inside ? '<div class="insideStage" aria-hidden="true"></div>' : ''}
+    <div class="garageCar">${vehicleSelector(p)}${inside ? '' : '<span class="subtle">'+icon('orbit')+' Потяни, чтобы осмотреть</span>'}</div>
     <div class="garagePanel">
       <div class="garageHeader"><h2>Гараж</h2><span>${c.mass} кг · ${c.lock}°</span></div>
-      ${tabs('category', ['Тюнинг', 'Вид', 'Кузов' + (p.dents[p.model] ? ' <i class="dentDot"></i>' : '')], fix ? 2 : style ? 1 : 0)}
-      <div class="garageParts">${fix ? bodyShop(p, selected) : style ? visuals(p, preview) : mechanical(p)}</div>
-      <p class="garageFoot" ${fix ? 'hidden' : ''}>${preview ? 'Примерка. Нажми на цену для покупки.' : style ? 'Шипы меняют только внешний вид.' : 'Техника за очки · одна покупка на все машины'}</p>
-      ${action('start', 'На старт')}
+      <div class="tabs garageTabs" role="group" aria-label="Раздел гаража">${modes.map(([id,label])=>
+        `<button data-action="category" data-value="${id}" class="${id === tab ? 'active' : ''}" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>
+      <div class="garageParts" data-tab="${tab}">${fix ? bodyShop(p, selected) : inside ? garageCabin(p.settings) : style ? visuals(p, preview) : mechanical(p)}</div>
+      <p class="garageFoot" ${fix ? 'hidden' : ''}>${inside ? 'Посадка и подсветка видны в камере из салона.' : preview ? 'Примерка. Нажми на цену для покупки.' : style ? 'Шипы меняют только внешний вид.' : 'Техника за очки · одна покупка на все машины'}</p>
+      ${inside ? action('cab-start', 'Сесть за руль', 'steer') : action('start', 'На старт')}
     </div>
   </section>`;
 }
@@ -222,7 +247,7 @@ export function help(assist = 2) {
   <div class="manual">
     <div>${icon('steer')}<p><b>Руль и педали</b>На 40–55 км/ч добавь газ и поверни. На плавной педали середина даёт 50%, верх — 100%. Веди палец вниз для сброса. На клавиатуре W даёт полный газ, цифры 1–9 дают от 10 до 90%.</p></div>
     <div>${icon('hand')}<p><b>Режим «Сам»</b>С началом заноса поверни руль в сторону скольжения задней оси. Пробуй держать газ около 60%. Добавляй тягу для увеличения угла или приотпусти педаль, чтобы выровняться. Резкий сброс меняет баланс.</p></div>
-    <div>${icon('hand')}<p><b>Ручник</b>Нажми ручник или пробел. Веди палец вниз, чтобы ослабить ручник. С автовыжимом веди вбок для перегазовки, затем вниз для выхода на тяге. Усилие и перегазовка меняются в «Педали и КПП».</p></div>
+    <div>${icon('hand')}<p><b>Ручник</b>Зажми кнопку или пробел. В плавном режиме веди палец вниз, чтобы ослабить ручник. С автовыжимом веди вбок для перегазовки. Усилие и перегазовку меняй в «Гараж → Техника → Ручник».</p></div>
     <div>${icon('engine')}<p><b>КПП и сцепление</b>Включаются отдельно в «Педали и КПП». На механике меняй передачи кнопками «−» и «+» или Q и E. Задняя идёт после нейтрали. Для срыва колёс выжми сцепление (X), добавь газ и отпусти сцепление.</p></div>
     <div>${icon('tune')}<p><b>Техника за очки</b>В «Зимнем корче» примеряй сборки бесплатно. Плати только за новые детали. Они доступны всем твоим машинам. «Запомнить» сохраняет конфиг для выбранной модели. Ремонт тоже оплачивается очками.</p></div>
     <div>${icon('shop')}<p><b>Внешний вид за Шипы</b>В магазине выбирай диски, обвесы, петли и отделку салона. Шипы можно купить или выиграть. Оформление ручника и кулисы не меняет отклик.</p></div>
@@ -289,7 +314,9 @@ export function graphics(p, world, fps = 0) {
   const row = (label, key, items, index) =>
     `<div class="videoRow" role="group" aria-label="${label}"><label>${label}</label>${tabs(key, items, index)}</div>`;
   const detail = (title, key, levels) => row(title, 'video-' + key, ['Авто', ...levels], video[key] + 1);
-  const standard = s.quality === 'auto' && !video.resolution && DETAIL.every((k) => video[k] === -1);
+  const standard = s.quality === 'auto' && !video.resolution && video.frameLimit === 'auto' && DETAIL.every((k) => video[k] === -1);
+  const rateHint = video.frameLimit === 'auto' ? 'Авто · до 120 FPS' :
+    video.frameLimit === 'max' ? 'Без лимита игры' : 'До ' + video.frameLimit + ' FPS';
   const size = world?.renderer?.domElement;
   const feedback = world?.lite ? 'Вид сверху' : size ? size.width + ' × ' + size.height : '';
   const title = world?.lite ? 'Лёгкий режим' : qualityNames[world?.performance + 1] + ' графика';
@@ -311,7 +338,10 @@ export function graphics(p, world, fps = 0) {
       ${detail('Снег и шлейфы', 'snow', ['Мало', 'Средне', 'Много'])}
       ${detail('Детали машин вблизи', 'cars', ['Минимум', 'Средне', 'Макс.'])}
     </div>
-    <p class="helpText videoHint">${s.quality === 'auto' ? 'Авто снижает разрешение и эффекты под нагрузкой.' : 'Для плавной игры в паре попробуй 540p и блики на льду.'} Смена профиля сбросит ручные настройки.</p>
+    <div class="videoRate">
+      ${row('Частота кадров · FPS', 'video-rate', ['Авто', '60', '90', '120', 'Макс.'], FRAME_LIMITS.indexOf(video.frameLimit))}
+      <p class="helpText videoHint"><b>${rateHint}.</b> Фактическая частота зависит от экрана, браузера и нагрузки.</p>
+    </div>
     <div class="videoFooter">
       <button type="button" class="videoToggle" data-action="video-fps" aria-pressed="${video.fps}"><span>${icon('tick')}</span>Показывать FPS</button>
       <button type="button" class="videoReset" data-action="video-defaults" ${standard ? 'disabled' : ''}>${icon('reset')}Сбросить</button>
@@ -323,6 +353,7 @@ export function graphics(p, world, fps = 0) {
 }
 export function settings(p, canPractice = false) {
   const s = p.settings;
+  const standard = Object.entries(STANDARD_CONTROLS).every(([key,v]) => s[key] === v);
   return panel(
     'Настройки',
     `
@@ -330,14 +361,13 @@ export function settings(p, canPractice = false) {
       <div class="driverLinks">
         <button type="button" data-action="pedals">${icon('engine')}Педали и КПП</button>
         <button type="button" data-action="layout">${icon('edit')}Раскладка</button>
-        <button type="button" data-action="setup">${icon('tune')}Машина</button>
         <button type="button" data-action="controller">${icon('gamepad')}Геймпад<small id="padSummary" hidden></small></button>
-        <button type="button" data-action="cabin">${icon('steer')}Салон</button>
+        <button type="button" data-action="cabin">${icon('camera')}Камера</button>
       </div>
       <div><label>Управление</label>${tabs('steering', ['Кнопки', 'Ползунок', 'Наклон'], ['keys', 'slider', 'tilt'].indexOf(s.controls))}</div>
       <div><label>Отклик руля</label>${tabs('response', ['Мягкий', 'Средний', 'Быстрый'], s.response)}</div>
-      <div><label>Помощники</label>${tabs('assist', ['Сам', 'Спорт', 'Помощь'], s.assist)}</div>
-      <p class="helpText">${['Лови занос контррулением, угол меняй газом. Возврат руля регулируется в «Машине».', 'Руль помогает поймать занос и смягчает перекладку. Угол меняй газом, тормози сам.', 'Контрруление и плавное торможение перед крутыми поворотами и при сближении в паре.'][s.assist]}${canPractice && s.assist === 0 ? ' <button class="tryControl" type="button" data-action="practice">Попробовать на льду</button>' : ''}</p>
+      <div><label>Помощник</label>${tabs('assist', ['Сам', 'Спорт', 'Помощь'], s.assist)}</div>
+      <p class="helpText">${['Лови занос контррулением, угол меняй газом.', 'Руль помогает поймать занос и смягчает перекладку. Угол меняй газом, тормози сам.', 'Контрруление и плавное торможение перед крутыми поворотами и при сближении в паре.'][s.assist]}${canPractice && s.assist === 0 ? ' <button class="tryControl" type="button" data-action="practice">Попробовать на льду</button>' : ''}</p>
       ${
         s.controls === 'tilt'
           ? `<section class="tiltBox">
@@ -349,8 +379,13 @@ export function settings(p, canPractice = false) {
       }
       <div class="pictureRow"><button type="button" data-action="graphics"><b>Графика</b><small>Настроить ${icon('tune')}</small></button>${qualityTabs(s)}</div>
       <div class="line"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="${s.volume}">${sound(p)}</div>
-      ${navigator.vibrate ? `<div class="line"><span>Вибрация</span><button data-action="vibration" class="textButton">${s.vibration ? 'Вкл.' : 'Выкл.'}</button></div>` : ''}
-      ${action('close', 'Готово', 'tick')}
+      <section class="inputEnd">
+        <button class="useStandard" type="button" data-action="control-standard" ${standard ? 'disabled' : ''}>
+          ${icon(standard ? 'tick' : 'reset')}<span><b>Стандарт</b><small>«Сам» · газ, сцепление и ручник кнопками</small></span>
+        </button>
+        ${navigator.vibrate ? `<div class="line"><span>Вибрация</span><button data-action="vibration" class="textButton">${s.vibration ? 'Вкл.' : 'Выкл.'}</button></div>` : ''}
+        ${action('close', 'Готово', 'tick')}
+      </section>
     </div>`,
     'settings mainSettings'
   );
@@ -360,15 +395,13 @@ export function cabinSettings(p, view) {
   const toggle = (id, title) =>
     `<div class="line"><span>${title}</span><button class="textButton" data-action="cab-${id}" aria-pressed="${s[id]}">${s[id] ? 'Вкл.' : 'Выкл.'}</button></div>`;
   return panel(
-    'Салон',
+    'Камера',
     `
    <div class="options">
     <div><label>Камера</label>${tabs('cab-camera', ['Сзади', 'Сверху', 'Капот', 'Салон'], view ?? s.camera)}</div>
-    <div><label>Посадка</label>${tabs('cab-seat', ['Ближе', 'Стандарт', 'Дальше'], s.seat)}</div>
-    <div class="glowSelect"><label>Подсветка приборов</label>${tabs('cab-tint', ['Янтарь', 'Лёд', 'Мята'], s.tint)}</div>
-    ${toggle('hands', 'Руки пилота')}${toggle('wipers', 'Автодворники')}${toggle('motion', 'Покачивание головы')}
+    ${toggle('hands', 'Руки пилота')}${toggle('motion', 'Покачивание головы')}
    </div>
-   <p class="helpText">Проведи пальцем по стеклу или нажми [ или ], чтобы посмотреть в сторону. Для одного взмаха нажми на щётки, B или RB.</p>
+   <p class="helpText">В салоне проведи пальцем по стеклу, чтобы посмотреть в сторону. Для одного взмаха нажми на щётки, B или RB. Посадка, подсветка и автодворники — в гараже.</p>
    ${action('cab-start', 'Сесть за руль', 'steer')}
  `,
     'settings cabinOptions'

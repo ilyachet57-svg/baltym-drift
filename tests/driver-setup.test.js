@@ -206,7 +206,7 @@ test('Legacy profiles retain existing parts. Setup import clamps invalid sliders
   assert.equal(p.garage[0].rack, 1);
   assert.deepEqual(p.tech, ['rack:1', 'engine:2']);
   assert.equal(p.settings.manual, false);
-  assert.equal(p.settings.clutch, false);
+  assert.equal(p.settings.clutch, true);
   assert.equal(p.settings.assist, 0);
   assert.deepEqual(p.tuning[0], tuneValues());
   const cfg = {

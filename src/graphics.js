@@ -2,11 +2,13 @@
 // and per frame budget, so a slow session never rewrites these preferences.
 export const QUALITIES = ['auto', 'low', 'medium', 'high'];
 export const SIZES = [0, 540, 720, 900, 1080];
+export const FRAME_LIMITS = ['auto', 60, 90, 120, 'max'];
 export const DETAIL = ['reflection', 'shadow', 'snow', 'cars'];
 
 export function videoSettings(raw = {}) {
   const options = {
     resolution: SIZES.includes(raw?.resolution) ? raw.resolution : 0,
+    frameLimit: FRAME_LIMITS.includes(raw?.frameLimit) ? raw.frameLimit : 'auto',
     fps: raw?.fps === true,
   };
   for (const key of DETAIL) {
@@ -18,7 +20,7 @@ export function videoSettings(raw = {}) {
 export function usePreset(settings, quality) {
   if (!QUALITIES.includes(quality)) return;
   settings.quality = quality;
-  settings.video = videoSettings({ fps: settings.video?.fps });
+  settings.video = videoSettings({ fps: settings.video?.fps, frameLimit: settings.video?.frameLimit });
 }
 
 export function renderPlan(video, tier, auto) {

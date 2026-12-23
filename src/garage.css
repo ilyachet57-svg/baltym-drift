@@ -1,0 +1,218 @@
+/* Four sections keep the tuning bench in reach even in a short webview. */
+.garagePanel {
+  container: garage / inline-size;
+  background: linear-gradient(147deg,#1b3146f7,#0b192afa 57%,#0b1725);
+}
+.garage .garageTabs { gap: 2px; padding: 3px; background: #05111db0; }
+.garage .garageTabs button {
+  min-width: 0;
+  padding-inline: 1px;
+  font-size: clamp(11px,3.8cqw,14px);
+  gap: 3px;
+}
+.garage .garageTabs button.active {
+  background: #304860;
+  color: #fff;
+  box-shadow: inset 0 -2px #ff7849, inset 0 0 0 1px #fff1;
+}
+.garageParts { overscroll-behavior: contain; touch-action: pan-y; }
+.garageParts[data-tab="0"] { gap: clamp(6px,1.3vh,14px); }
+.benchTools, .benchHardware {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: clamp(5px,1vh,12px);
+}
+.benchTools button {
+  background: #24465b66;
+  border: 1px solid #6ec1e83d;
+  border-radius: 12px;
+  min-height: clamp(48px,7.8vh,80px);
+  text-align: left;
+  justify-content: flex-start;
+  padding: 6px clamp(6px,3cqw,16px);
+  gap: 2.4cqw;
+}
+.benchTools .icon { width: 1.42em; height: 1.42em; color: #89e8fa; }
+.benchTools button > span, .useStandard span { display: grid; gap: .25em; }
+.benchTools b { font-size: clamp(12px,4cqw,17px); }
+.benchTools small {
+  color: #c1d3e1;
+  font-size: clamp(10px,3.4cqw,14px);
+  font-variant-numeric: tabular-nums;
+}
+.benchTools .benchTune {
+  grid-column: 1/-1;
+  background: linear-gradient(100deg,#673c36aa,#492f2d66);
+  border-color: #fa885355;
+}
+.benchTools .benchTune .icon { color: #ff9167; }
+.benchTune .gasCurve { width: 15%; color: #ff9167; margin-left: auto; }
+.benchHardware { flex: 1 0 auto; gap: 0; grid-template-columns: 1fr; }
+.benchHardware .part { padding: clamp(6px,1.25vh,14px) 2px; gap: 10px; }
+.benchHardware .part:last-child { border: 0; }
+.benchHardware .desc span { font-variant-numeric: tabular-nums; }
+.benchHardware .stepButtons button { border-radius: 50%; }
+.insideStage {
+  position: absolute;
+  inset: calc(var(--t) + 52px) calc(var(--r) + min(36.8vw,510px)) calc(var(--b) + 70px) var(--l);
+  pointer-events: none;
+}
+.cabSetup { display: grid; gap: clamp(10px,2vh,28px); align-content:center; flex: 1 0 auto; }
+.cabSetup > div > b { display:block; font-size:clamp(12px,4.2cqw,16px); margin-bottom: .48em; }
+.cabSetup .tabs button { font-size: clamp(11px,4cqw,14px); gap: 0; }
+.cabAuto {
+  border-block: 1px solid #9abad630;
+  padding: 6px 2px;
+  font-weight: 600;
+  min-height: 44px;
+  font-size: clamp(12px,4.2cqw,16px);
+}
+.cabAuto .icon { color: #99cce9; }
+.cabAuto i {
+  width: 39px;
+  border-radius: 16px;
+  padding: 3px;
+  background: #456078;
+  margin-left:auto;
+}
+.cabAuto i:before { content:''; display:block; border-radius:50%; width:17px; height:17px; background:white; }
+.cabAuto[aria-pressed=true] i { background:var(--accent); }
+.cabAuto[aria-pressed=true] i:before { transform:translateX(16px); }
+.lightMode [data-action=category][data-value="3"] { display:none; }
+.lightMode .window.mainSettings .options > .driverLinks:not(.line) { grid-template-columns: 1.25fr 1fr 1fr; }
+.mainSettings .useStandard {
+  font-size: 13px;
+  min-height: 40px;
+  padding: 4px 8px;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 10px;
+  background:#91eafa0d;
+  border:1px solid #8ce4ff40;
+}
+.mainSettings .useStandard .icon, .mainSettings .useStandard b { color:#8ee7f6; }
+.mainSettings .useStandard:disabled { opacity:1; background:transparent; border-color:transparent; }
+.mainSettings .useStandard small { font-size:11px; line-height:1.15; color:var(--gray); }
+.inputEnd { display:grid; gap:9px; grid-column:1/-1; align-items:center; }
+@media (orientation:landscape) {
+  .inputEnd { display:flex; gap:clamp(10px,2.4vw,25px); }
+  .inputEnd .useStandard { flex-shrink:1; min-width:0; margin-right:auto; }
+  .inputEnd .line { gap:8px; }
+}
+@media (orientation:landscape) and (min-height:600px) {
+  .inputEnd { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .inputEnd .primary { grid-column:1/-1; }
+  .inputEnd .useStandard { margin:0; }
+  .inputEnd .line { justify-content:flex-end; }
+}
+@media (max-height:405px) and (orientation:landscape) {
+  .window.mainSettings { padding:9px 14px; gap:6px; }
+  .window.mainSettings .options { row-gap:6px; }
+  .window.mainSettings .options > div:not(.line) { row-gap:4px; }
+  .inputEnd .primary, .inputEnd .useStandard, .mainSettings .driverLinks button { min-height:34px; }
+  .inputEnd .useStandard { padding-block:2px; }
+  .inputEnd .primary { padding:5px 13px; font-size:15px; }
+}
+@media (max-height:345px) and (orientation:landscape) {
+  .window.mainSettings .options { row-gap:3px; }
+  .window.mainSettings .options > div:not(.line) { row-gap:2px; }
+  .mainSettings .pictureRow > button { min-height:22px; }
+  .window.mainSettings .options .tabs { padding:2px; }
+  .window.mainSettings .options .tabs button { min-height:27px; padding-block:4px; }
+  .window.mainSettings header h2 { font-size:19px; }
+  .window.mainSettings header .iconBtn { min-height:30px; }
+}
+@media (orientation:landscape) and (max-width:720px),(orientation:portrait) and (max-width:360px) {
+  .garageTop .inspectBtn span { display:none; }
+  .garageTop .inspectBtn { min-width:38px; padding:0; }
+  .garageTop .backBtn, .garageTop > .money { font-size:12px; padding-inline:8px; }
+}
+@media (min-aspect-ratio:19/20) and (max-height:700px) {
+  .insideStage { right:calc(var(--r) + min(41vw,440px)); top:calc(var(--t) + 32px); bottom:calc(var(--b) + 48px); }
+}
+@media (max-aspect-ratio:19/20) {
+  .insideStage { inset: calc(var(--t) + 36px) 0 calc(54% + 50px); }
+}
+@media (max-aspect-ratio:19/20) and (max-height:960px), (min-aspect-ratio:19/20) and (max-height:695px) {
+  .benchHardware { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 6px; }
+  .benchHardware .freePart {
+    position:relative;
+    display: grid;
+    grid-template: auto auto / 1fr;
+    align-content: center;
+    background:#9ddcff08;
+    border:1px solid #97c5eb18;
+    border-radius:11px;
+    padding: 2px 0;
+    gap:2px;
+  }
+  .benchHardware .freePart > .icon { display:none; }
+  .benchHardware .freePart .stepButtons { display:flex; justify-content:space-between; }
+  .benchHardware .stepButtons button { width:32px; min-height:32px; }
+  .benchHardware .stepButtons button .icon { width:16px; }
+  .benchHardware .desc > b { justify-content:center; font-size:clamp(12px,4cqw,15px); }
+  .benchHardware .desc > span {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:absolute;
+    inset: calc(50% - 6px) 29px auto;
+    font-size:clamp(11px,3.55cqw,14px);
+    text-align:center;
+    line-height:1.05;
+    height:29px;
+    pointer-events:none;
+  }
+  .benchHardware .stage { gap:2px; }
+  .benchHardware .stage i { width:6px; height:6px; }
+  .benchTools button { min-height:44px; padding-block:4px; }
+  .garageParts[data-tab="0"] { gap:5px; }
+}
+@media (max-height:400px) and (orientation:landscape), (orientation:portrait) and (max-height:720px) {
+  .cabSetup { gap:6px; }
+  .cabSetup > div > b { margin-bottom:2px; }
+  .cabSetup .goParts, .cabAuto { min-height:36px; margin-block:0; }
+  .garage .cabSetup .tabs button { min-height:28px; }
+}
+@container garage (max-width:290px) {
+  .benchTools button { padding-inline:6px; gap:5px; }
+  .benchTools button .icon { width:18px; height:18px; }
+  .benchTools .gasCurve { width:12%; }
+  .cabSetup .goParts b { display:none; }
+  .garage .garageTabs button { font-size:11px; }
+  .garage .cabSetup .tabs button { font-size:11px; padding-inline:1px; }
+  .benchHardware .stepButtons button { width:28px; }
+  .benchHardware .freePart .desc > span { font-size:10px; }
+}
+@container garage (max-width:248px) {
+  .benchTools button .icon, .benchHardware .stage, .benchTune .gasCurve { display:none; }
+  .garage .garageTabs button { font-size:10px; }
+  .benchHardware .freePart .desc > span { inset-inline:25px; }
+  .benchTools button[data-action="handbrake"] small { font-size:10px; white-space:nowrap; }
+}
+@media (orientation:portrait) and (max-height:660px) {
+  .garage .garagePanel { top:43%; padding:8px; gap:5px; }
+  .garage .garageCar { bottom:58%; }
+  .garage .garageTabs button { min-height:30px; }
+  .garage .garagePanel .primary { min-height:36px; padding-block:6px; }
+  .garage .insideStage { bottom:calc(58% + 45px); }
+}
+@media (orientation:landscape) and (max-height:360px), (orientation:portrait) and (max-height:615px) {
+  .benchTools button { min-height:37px; padding-block:2px; }
+  .benchTools button > span { gap:1px; }
+  .benchHardware .freePart { padding:0; gap:0; }
+  .benchHardware .stepButtons button { min-height:29px; }
+  .benchHardware .freePart .desc > span { inset-block-start:calc(50% - 7px); }
+  .garage .cabSetup > div > b { font-size:12px; margin-bottom:1px; }
+  .cabSetup .goParts,.cabAuto { min-height:32px; padding-block:3px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .benchEnter { animation:benchSlide .19s ease-out; }
+  .benchEnter .gasCurve polyline { stroke-dasharray:1; animation:benchTrace .45s ease-out; }
+  @keyframes benchSlide { from { opacity:.5; transform:translateY(7px); } }
+  @keyframes benchTrace { from { stroke-dashoffset:1; } }
+}
+@media (hover:hover) {
+  .benchTools button:hover, .cabAuto:hover, .benchHardware button:hover { background-color:#50799855; }
+}
