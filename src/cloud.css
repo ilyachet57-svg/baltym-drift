@@ -1,0 +1,144 @@
+.pilotForm #cloudOpen {
+  display:flex;
+  align-items:center;
+  text-align:left;
+  justify-content:flex-start;
+  width:100%;
+  gap:12px;
+  min-height:64px;
+  padding:10px 12px;
+  background:linear-gradient(112deg,#183d59,#122f48);
+  color:#e7f8ff;
+  border:1px solid #6ad8ff66;
+  border-radius:12px;
+}
+#cloudOpen span {
+  flex:1;
+  display:grid;
+  min-width:0;
+  gap:3px;
+  line-height:1.2;
+}
+#cloudOpen svg:first-child { width:27px; height:27px; color:#8ee7ff; flex:none }
+#cloudOpen svg:last-child {width:17px; color:#95e4ff}
+#cloudOpen b {font-weight:750; font-size:16px}
+#cloudOpen small, #cloudPanel small {color:#bcd8ec; font-size:13px; font-weight:500; line-height:1.3}
+#cloudOpen.linked {border-color:#65e8c17a; background:linear-gradient(112deg,#174445,#0e2d38)}
+#cloudOpen.linked svg:first-child, .cloudRef b {color:#7ff6db}
+.pilotForm.cloudVisible > :not(#cloudPanel),
+.pilotForm.choosingAvatar #cloudOpen,
+#cloudPanel [hidden], #cloudPanel[hidden], #cloudTelegramSlot:empty {display:none!important}
+#cloudPanel {
+  min-width:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-items:center;
+  gap:13px;
+  color:#f1f8ff;
+  font-size:16px;
+  line-height:1.4;
+}
+#cloudPanel :is(p,label,small) {margin:0; text-align:left}
+#cloudPanel p {color:#dbeaf6; font-size:15px; line-height:1.4}
+#cloudPanel b {overflow-wrap:anywhere}
+#cloudPanel .cloudHead, .cloudRef {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  font-size:15px;
+}
+#cloudPanel .cloudHead {
+  border-bottom:1px solid #ffffff24;
+  padding-bottom:10px;
+}
+#cloudPanel button {
+  min-height:46px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:6px 12px;
+  gap:6px;
+  border-radius:9px;
+  font-size:15px;
+  color:white;
+  font-weight:700;
+}
+#cloudPanel button:not(.primary) {background:#29425a}
+#cloudPanel button:disabled {opacity:.67}
+#cloudPanel #cloudBack {
+  background:transparent;
+  padding:4px;
+  color:var(--ice);
+  min-height:34px;
+}
+#cloudBack svg {width:16px}
+#cloudPanel #cloudTelegram {background:#0873ac; width:100%}
+#cloudPanel #cloudError {color:#ffb596; font-size:14px}
+#cloudPanel input {
+  display:block;
+  min-width:0;
+  width:100%;
+  padding:11px 9px;
+  background:#06121e;
+  border:1px solid #75b7dc;
+  border-radius:9px;
+  font-size:16px;
+  font-weight:600;
+  color:#fff;
+  touch-action:manipulation;
+  user-select:text;
+  -webkit-user-select:text;
+}
+#cloudPanel #cloudKey {
+  font:700 clamp(12px,3.8vw,16px)/1.4 monospace;
+  text-align:center;
+  color:#99eeff;
+  padding-inline:2px;
+}
+#cloudPanel #cloudName {font-size:23px}
+#cloudPurchases {display:grid; gap:5px}
+#cloudTelegramSlot {color:#bfddf0; font-size:14px}
+@media (max-width:370px) {
+  .pilotForm #cloudOpen {gap:8px; padding:8px}
+  #cloudOpen small {font-size:12px}
+  #cloudOpen svg:first-child {width:21px}
+}
+@media (max-height:540px) {
+  .window.welcome, .window.pilotEdit {gap:7px; padding-block:12px}
+  .welcome .pilotBrand {display:none}
+  .welcome .pilotForm, .pilotEdit .pilotForm {gap:7px}
+  .pilotForm #cloudOpen {min-height:44px; padding:5px 10px; gap:10px}
+  #cloudOpen span {gap:0}
+  #cloudOpen b {font-size:15px}
+  #cloudOpen small {font-size:12px}
+  #cloudPanel {gap:8px}
+  #cloudPanel button { min-height:40px }
+  #cloudPanel p {font-size:14px}
+  #cloudPanel .cloudHead {padding-bottom:4px}
+  .window.welcome {width:min(450px,100%)}
+}
+@media (max-height:385px) and (orientation:landscape) {
+  .window.welcome, .window.pilotEdit {padding:8px 14px; gap:5px}
+  .welcome .pilotForm, .pilotEdit .pilotForm {gap:5px}
+  .pilotForm #cloudOpen {min-height:41px; padding:4px 9px}
+  .pilotForm input[type='text'], .pilotForm select {height:36px}
+  .pilotForm .avatarOpen {width:36px;height:36px}
+  .pilotFields {grid-template-columns:36px minmax(0,1fr) minmax(0,1fr)}
+  .window .pilotForm .primary {min-height:38px}
+  .welcome h2 {font-size:20px}
+  .window #pilotHint {line-height:1.28}
+}
+@media (max-height:345px) and (orientation:landscape) {
+  .window.welcome {width:min(490px,100%)}
+  .welcome .pilotForm label {gap:2px}
+  .window .pilotForm #cloudOpen span {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:2px 8px;
+  }
+  .window .pilotForm #cloudOpen b {font-size:14px}
+  .window .pilotForm #cloudOpen small {font-size:12px}
+}

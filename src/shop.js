@@ -9,10 +9,12 @@ const offers = [
 ];
 export const startingPrice = offers[0].price;
 
-export function shopLink(model = '', access = 'private') {
+export function shopLink(model = '', access = 'private', profileId = '') {
   const car = variants.includes(model) ? 'свой ВАЗ-' + model : 'свои Жигули';
   const offer = offers.find((o) => o.id === access) || offers[0];
-  const draft = `Привет! Хочу добавить ${car} в «Балтым Дрифт» ${offer.access} за ${offer.price}. Могу прислать фото. Какие детали нужны и сколько займёт работа?`;
+  const receipt = offer.id === 'private' && /^[0-9A-Z]{16}$/.test(profileId)
+    ? ' Номер профиля ' + profileId + '.' : '';
+  const draft = `Привет! Хочу добавить ${car} в «Балтым Дрифт» ${offer.access} за ${offer.price}.${receipt} Могу прислать фото. Какие детали нужны и сколько займёт работа?`;
   return 'https://t.me/' + contact + '?text=' + encodeURIComponent(draft);
 }
 

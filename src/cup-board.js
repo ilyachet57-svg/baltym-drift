@@ -39,7 +39,7 @@ export function collection(s) {
   }).join('');
   return `<div class="awardTitle">${avatar(s.profile.avatar)}<div><b>${nickname(s.profile.name)}</b><small>${awardsCount(career)} наград${career.victories ? ' · Побед ' + number(career.victories) : ''}</small></div><button class="textButton" data-action="stats-cup-board">${icon('trophy')} Зачёт</button></div>
   <div class="honorList">${cards}</div>
-  <p class="helpText">Засчитываются результаты Кубка и квалы с друзьями. Личная коллекция хранится в этом браузере. В общей таблице видны награды за опубликованные результаты.</p>`;
+  <p class="helpText">Засчитываются результаты Кубка и квалы с друзьями. Чтобы перенести награды на другой телефон, подключи облако в профиле. В общей таблице видны награды за опубликованные результаты.</p>`;
 }
 
 export function classFilters(s, list) {

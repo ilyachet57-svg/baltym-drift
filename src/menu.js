@@ -1,4 +1,5 @@
 import { PARTNERS, partnerId } from './partners.js';
+import { cloudField } from './cloud-ui.js';
 import { shopForm, startingPrice } from './shop.js';
 import { avatar, avatarField } from './avatars.js';
 import { QUALITIES, SIZES, DETAIL } from './graphics.js';
@@ -213,13 +214,14 @@ export function help(assist = 2) {
 }
 export function profile(p, policy, first = false, code = '') {
   const field = first && p.name === 'Пилот' ? '' : p.name;
-  const join = code ? 'Войти в комнату' : 'Продолжить';
+  const join = code ? 'Войти в комнату' : 'Играть без входа';
   const options = [
     ['alias', 'С позывным'],
     ['name', 'С моим ником'],
-    ['off', 'Только на устройстве'],
+    ['off', 'Не участвовать'],
   ];
   const form = `<form id="pilotForm" class="pilotForm">
+    ${cloudField()}
     <div class="pilotFields">
       ${avatarField(p.avatar)}
       <label>Твой ник<input id="nickname" type="text" aria-label="Твой ник" placeholder="Север" required maxlength="14" autocapitalize="off" spellcheck="false" autocomplete="off" value="${field}" enterkeyhint="next"></label>
@@ -239,7 +241,7 @@ export function profile(p, policy, first = false, code = '') {
 }
 export function profileHint(policy) {
   if (policy === 'off')
-    return 'Ник виден в комнате, аватар тоже виден на квале. Профиль и новые результаты сохранятся только на этом устройстве.';
+    return 'Ник виден в комнате, аватар тоже виден на квале. Результаты не попадут в общий зачёт.';
   return (
     'В комнате виден ник, на квале ещё и аватар. В зачёт отправим ' +
     (policy === 'name' ? 'ник, аватар' : 'позывной') +

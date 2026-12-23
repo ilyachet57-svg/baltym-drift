@@ -5,6 +5,9 @@ import './extras.css';
 import './cabin.css';
 import './showroom.css';
 import './pilot.css';
+import './cloud.css';
+import { Cloud } from './cloud.js';
+import { CloudPanel } from './cloud-ui.js';
 import './repairs.css';
 import './graphics.css';
 import './tilt.css';
@@ -85,6 +88,17 @@ const p = readProfile();
 const cadence = new FrameRate();
 const music = new Music();
 const stats = new Statistics(p);
+const cloud = new Cloud(p, stats, () => screen === 'home' && !popup && !network.active, drawSetup);
+const cloudPanel = new CloudPanel(cloud);
+function orderDraft() {
+  const link = $('shopTelegram');
+  if (!link || popup !== 'shop') return;
+  const access = document.querySelector('input[name="shopAccess"]:checked')?.value;
+  const ref = cloud.active() && access === 'private' ? cloud.account.id : '';
+  link.href = shopLink($('shopCar').value, access, ref);
+  const note = overlay.querySelector('.orderNote');
+  if (note) note.textContent = ref ? 'В заявке будет номер профиля ' + ref : 'Сроки и оплата — в переписке.';
+}
 const ranking = new BoardPanel(stats, openDialog, toast);
 const hud = new Hud($('hud'), () => controls.relayout()),
   sound = new MotorAudio(p.settings);
@@ -189,6 +203,7 @@ const network = new Multiplayer({
 function save() {
   if (stats.name !== stats.state.lastName) stats.flush();
   if (!saveProfile(p)) toast('Браузер не разрешил сохранить прогресс');
+  cloud.schedule();
 }
 function toast(text) {
   const t = $('toast');
@@ -246,6 +261,9 @@ function openDialog(kind, html) {
   if (screen === 'drive' && controls.active === !!kind) controls.enable(!kind);
   stopReadout?.();
   overlay.innerHTML = html || '';
+  if (kind === 'shop') orderDraft();
+  if (kind === 'welcome' || kind === 'profile') cloudPanel.mount();
+  else if (!kind && screen === 'home' && cloud.deferred) cloud.schedule(50);
   stopReadout = kind === 'exit' && network.ready ? linkReadout(overlay, network) : undefined;
   controls.setupTilt(kind === 'settings');
   if (network.ready && kind === 'result') {
@@ -295,6 +313,7 @@ function switchMenu(dest = 'home') {
     [
       '#practice',
       '#partners',
+      '#profile',
       '#berkut',
       '#night',
       '#ice',
@@ -337,6 +356,8 @@ function dialog(kind) {
   else if (kind === 'pause') openDialog(kind, menu.paused(run, world, cadence.fps, p.settings.assist));
 }
 function closeDialog() {
+  if (popup === 'profile' && location.hash === '#profile')
+    history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'school' && schoolLink(location.hash))
     history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'partners') {
@@ -463,6 +484,7 @@ function startLinkedSession() {
   const lesson = schoolLink(location.hash);
   if (lesson) return openSchool(lesson.index);
   if (location.hash === '#partners') return dialog('partners');
+  if (location.hash === '#profile') return dialog('profile');
   if (location.hash === '#shop') return openDialog('shop', menu.storefront());
   if (location.hash === '#graphics') return dialog('graphics');
   if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
@@ -632,8 +654,11 @@ function finish() {
 }
 function resultWindow() {
   if (run?.school) return openDialog('result', schoolResult(run, p));
-  if (run?.cup?.type === 'live') return qual.result(run);
-  if (run?.cup) return cupDesk.result(run);
+  if (run?.cup) {
+    const result = run.cup.type === 'live' ? qual.result(run) : cupDesk.result(run);
+    cloud.schedule();
+    return result;
+  }
   openDialog(
     'result',
     run.mode === 'practice' ? menu.lessonResult(run) : menu.results(run, p, run.reward, run.mode === 'online')
@@ -688,6 +713,7 @@ async function fullscreen() {
   }
 }
 function dispatch(id, value) {
+  if ((id === 'close' || id === 'escape') && cloudPanel.close()) return;
   if ((id === 'avatars' || id === 'avatar') && (popup === 'welcome' || popup === 'profile'))
     return chooseAvatar(id, Number(value));
   if (screen === 'boot' || popup === 'welcome') return;
@@ -1024,6 +1050,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   if (e.target.id === 'pilotForm') {
+    if (!$('cloudPanel').hidden) return;
     const input = $('nickname'),
       field = $('pilotCountry');
     const raw = input.value.normalize('NFKC');
@@ -1034,6 +1061,8 @@ document.addEventListener('submit', (e) => {
     }
     if (!field.value) return field.reportValidity();
     const first = popup === 'welcome';
+    if (!cloud.register()) return toast('Не удалось записать профиль на устройство');
+    if (location.hash === '#profile') history.replaceState(null, '', location.pathname + location.search);
     p.name = nickname(raw);
     p.avatar = avatarId(Number($('pilotAvatar').value));
     p.country = countryCode(field.value);
@@ -1082,8 +1111,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   if (popup === 'shop' && (e.target.id === 'shopCar' || e.target.name === 'shopAccess')) {
-    const access = document.querySelector('input[name="shopAccess"]:checked');
-    $('shopTelegram').href = shopLink($('shopCar').value, access?.value);
+    orderDraft();
   }
   if (e.target.id === 'pilotPublish') $('pilotHint').textContent = menu.profileHint(e.target.value);
   if (ranking.select(e.target)) return;
@@ -1157,6 +1185,7 @@ document.addEventListener('visibilitychange', () => {
     if (screen === 'replay') replays.play(false);
     if (run?.mode === 'online') recorder.end();
     saveMeeting(false);
+    cloud.sync(false, true);
     pause();
   }
   lastTime = performance.now();
@@ -1176,7 +1205,10 @@ window.addEventListener('resize', () => {
 document.addEventListener('fullscreenchange', () => {
   if (screen === 'home' && !popup) drawSetup();
 });
-window.addEventListener('online', () => stats.flush(true));
+window.addEventListener('online', () => {
+  stats.flush(true);
+  cloud.sync(true);
+});
 let departed = '';
 window.addEventListener('pagehide', () => {
   departed = network.active ? (network.meet ? 'meet' : 'race') : qual.active ? 'qual' : '';
@@ -1188,6 +1220,7 @@ window.addEventListener('pagehide', () => {
     saveMeeting(false);
     stats.checkpoint();
   }
+  cloud.sync(false, true);
   network.leave();
   replays.finish();
   recorder.end();
@@ -1453,6 +1486,7 @@ async function boot() {
     if (!world.lite && restartLight()) return;
     throw error;
   }
+  cloud.start().then(orderDraft);
   const manualInvite = arrival?.manual;
   openAddress(manualInvite);
   arrival?.done();

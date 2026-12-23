@@ -175,6 +175,11 @@ test('shop prepares an editable draft for one developer without pilot details or
   assert.match(shared.searchParams.get('text'), /ВАЗ-2106.*для всех игроков за 15 000 ₽/);
   assert.doesNotMatch(shared.searchParams.get('text'), /только для моего/);
   assert.equal(shopLink('2106', 'private'), link.href);
+  const ref = 'ABCDEF0123456789';
+  assert.ok(new URL(shopLink('2106', 'private', ref)).searchParams.get('text').includes(ref));
+  assert.equal(shopLink('2106', 'public', ref), shared.href);
+  assert.equal(shopLink('2106', 'private', 'A'.repeat(26)), link.href);
+  assert.equal(shopLink('2106', 'private', 'S'.repeat(48)), link.href);
   assert.equal(shopLink('2106', 'unknown'), link.href);
   assert.equal(shopLink('random', 'public'), shopLink('', 'public'));
   const markup = shopForm();
