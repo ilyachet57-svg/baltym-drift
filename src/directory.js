@@ -91,20 +91,21 @@ export class Directory {
     this.request?.abort();
     this.request = null;
   }
-  show(filter = 0, message = '') {
+  show(filter = 0, message = '', retry = null) {
     const n = this.net;
     if (n.active || n.h.isRacing()) return;
     this.stop();
     this.filter = kinds[filter] ? filter : 0;
     this.pages = [''];
     this.current = [];
+    this.retry = retry;
     n.configuring = false;
     n.h.openDialog(
       'directory',
       panel(
         'Открытые комнаты',
         `
-      ${message ? `<p class="warning">${message}</p>` : ''}
+      ${message ? `<p class="warning">${message}${retry ? ` <button class="textButton" data-action="rooms-retry">${retry.host ? 'Создать заново' : 'Повторить вход'}</button>` : ''}</p>` : ''}
       <div class="openFilters">${tabs('room-filter', allNames, this.filter)}${btn('reset', 'rooms-reload', 'Обновить комнаты')}</div>
       <div id="openList"><p class="helpText" role="status">Ищем свободные места…</p></div>
       <div class="openPages" id="openPages" hidden>${btn('prev', 'rooms-prev', 'Предыдущая страница')}<span></span>${btn('next', 'rooms-next', 'Следующая страница')}</div>
@@ -116,15 +117,15 @@ export class Directory {
     );
     this.load();
   }
-  async load(manual = false) {
+  async load(manual = false, attempt = 0) {
     const target = $('openList');
-    if (!target || this.request || document.hidden) return;
+    if (!target || (this.request && !manual) || document.hidden) return;
     this.stop();
     const abort = (this.request = new AbortController());
-    const cancel = setTimeout(() => abort.abort(), 6200);
+    const cancel = setTimeout(() => abort.abort(), attempt === 0 ? 4100 : 6500);
     const reload = document.querySelector('[data-action="rooms-reload"]');
     reload?.setAttribute('aria-busy', 'true');
-    let failed = false;
+    let failed = false, retry = false, status = 0;
     try {
       const server = radioEndpoint();
       if (!server || navigator.onLine === false) throw Error('offline');
@@ -135,6 +136,7 @@ export class Directory {
         referrerPolicy: 'no-referrer',
         signal: abort.signal,
       });
+      status = res.status;
       if (!res.ok) throw Error('offline');
       const data = await res.json();
       if (!Array.isArray(data.rooms)) throw Error('missing rooms');
@@ -167,18 +169,23 @@ export class Directory {
     } catch {
       if (this.request !== abort || !target.isConnected) return;
       failed = true;
+      retry = attempt < 2 && navigator.onLine !== false &&
+        (!status || status === 200 || status === 408 || status === 429 || status >= 500);
       this.current = [];
       delete target.dataset.keys;
-      target.innerHTML =
-        '<div class="roomsEmpty"><b>Не удалось загрузить комнаты</b><span>Проверь подключение или попробуй позже.</span><button class="textButton" data-action="rooms-reload">Повторить</button></div>';
+      target.innerHTML = retry
+        ? '<p class="helpText" role="status">Восстанавливаем список комнат…</p>'
+        : '<div class="roomsEmpty"><b>Список временно недоступен</b><span>Можно войти по коду друга или обновить список.</span><button class="textButton" data-action="rooms-reload">Повторить</button></div>';
       $('openPages').hidden = true;
     } finally {
       clearTimeout(cancel);
       if (this.request === abort) {
         this.request = null;
         reload?.removeAttribute('aria-busy');
-        if (target.isConnected && !document.hidden)
-          this.timer = setTimeout(() => this.load(), (failed ? 18000 : 8400) + Math.random() * 1200);
+        if (target.isConnected && !document.hidden) {
+          const delay = retry ? (status === 429 ? 2500 : 450 + attempt * 650) : failed ? 12500 : 8400;
+          this.timer = setTimeout(() => this.load(false, retry ? attempt + 1 : 0), delay + Math.random() * 450);
+        }
       }
     }
   }
@@ -231,6 +238,13 @@ export class Directory {
     } else if (id === 'online-code') {
       this.stop();
       n.open();
+    } else if (id === 'rooms-retry' && this.retry) {
+      const { host, code, meet, only } = this.retry;
+      this.retry = null;
+      const available = this.current.find((item) => item.code === code);
+      let next = host ? roomCode() : code;
+      if (host && next === PUBLIC_CODE) next = 'Q' + next.slice(1);
+      n.connect(host, next, meet, false, null, available ? !available.direct : only, host ? 'host' : 'join');
     } else if (id === 'rooms-reload') this.load(true);
     else if (id === 'rooms-next' || id === 'rooms-prev') {
       this.stop();

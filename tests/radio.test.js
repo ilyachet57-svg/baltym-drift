@@ -207,6 +207,114 @@ test('private backup reuses its first identity, with no extra requests for a nor
   assert.equal(waits.length, 1);
 });
 
+test('one guest retries gateway failures and incomplete replies without reserving two seats', async (t) => {
+  const guest = new RadioRoom({ url: 'https://example.invalid/', code: 'ABCDEF', host: false, arena: false });
+  const session = 'b'.repeat(24);
+  const calls = [];
+  const replies = [
+    new Response('', { status: 503 }),
+    new Response('', { status: 503 }),
+    new Response('<html>Try again</html>'),
+    Response.json({ session }),
+    Response.json({ session, guest: 'via-' + 'd'.repeat(24), arena: true }),
+  ];
+  t.mock.method(globalThis, 'setTimeout', (callback, delay) => {
+    if (delay < 3000) queueMicrotask(callback);
+  });
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    calls.push(JSON.parse(options.body));
+    return replies.shift() || Response.json({ ok: true });
+  });
+  const hi = { op: 'hi', name: 'Пилот' };
+  const first = guest.begin(hi);
+  assert.equal(first, guest.begin(hi));
+  assert.equal(await first, '');
+  assert.equal(guest.lastStatus, 200);
+  assert.equal(guest.arena, true);
+  assert.deepEqual(calls.map((x) => x.rev), [1, 2, 3, 4, 5]);
+  for (const packet of calls) {
+    assert.equal(packet.secret, guest.secret);
+    assert.equal(packet.op, 'join');
+    assert.equal(packet.session, undefined);
+    assert.deepEqual(packet.frames, [0, 1, [hi], []]);
+  }
+  guest.close();
+  assert.equal(calls.at(-1).op, 'leave');
+});
+
+test('only an explicit room capacity response means full, a gateway limit does not', async (t) => {
+  const replies = [
+    Response.json({ arena: true }, { status: 429 }),
+    Response.json({ arena: false }, { status: 429 }),
+    new Response('Busy', { status: 429, headers: { 'Retry-After': '60' } }),
+    new Response('Blocked', { status: 403 }),
+  ];
+  t.mock.method(globalThis, 'fetch', async () => replies.shift());
+  for (const [result, status] of [['meetFull', 429], ['full', 429], ['network', 429], ['network', 403]]) {
+    const guest = new RadioRoom({ url: 'https://example.invalid/', code: 'ABCDEF', host: false, arena: result === 'full' });
+    assert.equal(await guest.begin({ op: 'hi' }), result);
+    assert.equal(guest.lastStatus, status);
+    assert.equal(guest.session, undefined);
+    guest.close();
+  }
+});
+
+test('a late handshake uses only the remaining budget and preserves the last transport status', async (t) => {
+  let time = 0;
+  t.mock.method(performance, 'now', () => time);
+  t.mock.method(globalThis, 'setTimeout', (callback, delay) => {
+    time += delay;
+    queueMicrotask(callback);
+  });
+  const host = new RadioRoom({ code: 'ABCDEF', host: true });
+  const budgets = [];
+  host.post = async (_op, _frame, _keep, budget) => {
+    budgets.push(budget);
+    time += Math.min(4800, budget);
+    return { status: budgets.length === 1 ? 0 : 503 };
+  };
+  assert.equal(await host.begin(), 'network');
+  assert.deepEqual(budgets, [5300, 5300, 1030]);
+  assert.equal(time, 11900);
+  assert.equal(host.lastStatus, 503);
+  host.close();
+});
+
+test('cancel interrupts a guest retry immediately and prevents another server call', async () => {
+  const guest = new RadioRoom({ code: 'ABCDEF', host: false });
+  let count = 0;
+  guest.post = async () => {
+    count++;
+    return { status: 503 };
+  };
+  const start = guest.begin({ op: 'hi' });
+  await Promise.resolve();
+  assert.equal(typeof guest.cancelWait, 'function');
+  guest.close();
+  assert.equal(await start, 'cancelled');
+  assert.equal(await guest.begin({ op: 'hi' }), 'cancelled');
+  assert.equal(count, 1);
+  assert.equal(guest.cancelWait, null);
+});
+
+test('cancel returns before the pending join and releases its late seat', async () => {
+  const guest = new RadioRoom({ code: 'ABCDEF', host: false });
+  const calls = [];
+  let reply;
+  guest.post = async (op) => {
+    calls.push(op);
+    if (op === 'join') return new Promise((resolve) => { reply = resolve; });
+  };
+  const wait = guest.begin({ op: 'hi' });
+  guest.close();
+  assert.equal(await wait, 'cancelled');
+  assert.deepEqual(calls, ['join']);
+  reply({ status: 200, data: { session: 'f'.repeat(24), guest: 'via-' + 'd'.repeat(24) } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls, ['join', 'leave']);
+  assert.equal(guest.running, false);
+});
+
 test('an unanswered lobby poll cannot block heartbeats, late packets stay bounded', async () => {
   const room = new RadioRoom({ code: 'ABCDEF', host: true, lost: assert.fail });
   const gaps = [];

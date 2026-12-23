@@ -233,6 +233,7 @@ export class RadioRoom {
     this.cooldown = 0;
     this.requestNo = 0;
     this.applied = 0;
+    this.lastStatus = null;
     this.lastStart = -Infinity;
     this.closed = false;
   }
@@ -264,9 +265,17 @@ export class RadioRoom {
         keepalive: keep,
         signal: controller.signal,
       });
-      if (!response.ok) return { status: response.status };
+      if (!response.ok) {
+        const status = response.status;
+        if (status !== 429 || (op !== 'join' && op !== 'open')) return { status };
+        // The relay sends an arena flag for a full room. A gateway 429
+        // without this flag is a rate limit, not a refusal by the owner.
+        const data = await response.json().catch(() => null);
+        const retry = Number(response.headers.get('Retry-After'));
+        return { status, data, retry: retry > 0 ? retry * 1000 : 0 };
+      }
       const received = performance.now();
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
       this.clock.sample(data?.clock, sendTime, received);
       return { status: 200, data, advertised: !!request.listing };
     } catch {
@@ -275,7 +284,20 @@ export class RadioRoom {
       clearTimeout(timeout);
     }
   }
-  async begin(hi, optional = false) {
+  begin(hi, optional = false) {
+    if (this.closed) return Promise.resolve('cancelled');
+    if (this.opening) return this.opening;
+    // Let an already sent claim finish so its response can be used to
+    // release the seat. The UI can cancel immediately, even during a POST.
+    const cancelled = new Promise((resolve) => {
+      this.cancelOpen = () => resolve('cancelled');
+    });
+    this.opening = Promise.race([this.handshake(hi, optional), cancelled]).finally(() => {
+      this.cancelOpen = null;
+    });
+    return this.opening;
+  }
+  async handshake(hi, optional) {
     if (!this.host) {
       this.link = new RadioLink(this, 'host');
       this.link.send(hi);
@@ -287,38 +309,51 @@ export class RadioRoom {
     // short and leave time for the host's seat reply in the 15.4 s window.
     const waits = this.common ? [530, 950] : [440, 830, 1320, 2080];
     const deadline = performance.now() + 11900;
-    let result;
+    let failure = 'network';
     for (let attempt = 0; ; attempt++) {
       const budget = Math.min(optional ? 3200 : 5300, deadline - performance.now());
-      if (budget < 400 && result) break;
-      result = await this.post(op, this.link?.frame(performance.now()), false, budget);
-      if (this.closed || result.status === 200 || (optional && this.common)) break;
-      const early = !this.host && result.status === 404;
-      const transient = result.status === 0 || result.status >= 500;
-      if (!early && (!transient || attempt > 0)) break;
-      const wait = waits[attempt];
-      if (!wait || performance.now() + wait + 400 > deadline) break;
-      await new Promise((resolve) => setTimeout(resolve, wait));
+      if (budget < 400) return failure;
+      const { status, data, retry = 0 } = await this.post(op, this.link?.frame(performance.now()), false, budget);
+      this.lastStatus = status;
+      const valid = status === 200 && typeof data?.session === 'string' && viaRadio('via-' + data.session);
+      if (this.closed) {
+        if (valid) {
+          this.session = data.session;
+          this.release();
+        }
+        return 'cancelled';
+      }
+      if (valid && (this.host || viaRadio(data.guest))) {
+        this.session = data.session;
+        if (!this.host) {
+          this.arena = data.arena === true;
+          this.id = data.guest;
+          this.first = data.frame;
+        } else this.id = 'via-' + this.session;
+        this.last = performance.now();
+        return '';
+      }
+      if (status === 409) return 'unavailable-id';
+      if (status === 429 && !this.host && typeof data?.arena === 'boolean')
+        return data.arena ? 'meetFull' : 'full';
+      const early = !this.host && status === 404;
+      failure = early ? 'peer-unavailable' : 'network';
+      // Some mobile networks return a 200 HTML interstitial. A successful
+      // status alone must never allocate a room or advance the handshake.
+      const transient = status === 0 || status === 200 || status === 408 || status === 429 || status >= 500;
+      if ((!early && !transient) || (optional && this.common) || attempt >= waits.length) return failure;
+      const wait = status === 429 ? Math.max(1500, retry, waits[attempt]) : waits[attempt];
+      if (performance.now() + wait + 400 > deadline) return failure;
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, wait);
+        this.cancelWait = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      this.cancelWait = null;
       if (this.closed) return 'cancelled';
     }
-    const { status, data } = result;
-    if (status === 200) this.session = data?.session;
-    if (this.closed) {
-      if (this.session) this.release();
-      return 'cancelled';
-    }
-    if (status === 409) return 'unavailable-id';
-    if (status === 404) return this.host ? 'network' : 'peer-unavailable';
-    if (status === 429) return this.arena ? 'meetFull' : 'full';
-    if (!this.session || !viaRadio('via-' + this.session) || (!this.host && !viaRadio(data?.guest)))
-      return 'network';
-    if (!this.host) {
-      this.arena = data.arena === true;
-      this.id = data.guest;
-      this.first = data.frame;
-    } else this.id = 'via-' + this.session;
-    this.last = performance.now();
-    return '';
   }
   start() {
     if (!this.session || this.closed) return;
@@ -383,6 +418,7 @@ export class RadioRoom {
       if (!this.due) this.schedule(performance.now() < this.until ? this.motionInterval() : 325);
       return;
     }
+    this.lastStatus = status;
     if (status !== 200 || !data || (this.host && !Array.isArray(data.peers))) {
       if (status === 410 || status === 400 || performance.now() - this.last > 17500) {
         this.running = false;
@@ -441,6 +477,8 @@ export class RadioRoom {
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.cancelOpen?.();
+    this.cancelWait?.();
     this.running = false;
     clearTimeout(this.timer);
     if (this.session) this.release();
