@@ -1,3 +1,17 @@
+/* The placement solver uses the centre of a fixed box in viewport space.
+   In portrait, the non-touch cockpit meter normally flows below the map. */
+.hasTouch:not(.usingPad) #hud .meter.onDeck {
+  position: fixed;
+  top: auto;
+  right: auto;
+  bottom: var(--meter-bottom);
+  left: var(--meter-x);
+  transform: translateX(-50%);
+}
+.hasTouch #hud .meter #kmh {
+  min-width: 3ch;
+  text-align: center;
+}
 /* The editor and the race use the same safe-area rectangle and scale. */
 .driverArea {
   position: absolute;

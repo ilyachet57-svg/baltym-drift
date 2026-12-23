@@ -64,6 +64,7 @@ export class Controller {
     if (pad === this.active) return;
     this.active = pad;
     document.body.classList.toggle('usingPad', pad);
+    if (!pad) this.h.controls.relayout?.();
   }
   release() {
     this.wait = null;

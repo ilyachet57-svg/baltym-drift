@@ -86,7 +86,7 @@ const cadence = new FrameRate();
 const music = new Music();
 const stats = new Statistics(p);
 const ranking = new BoardPanel(stats, openDialog, toast);
-const hud = new Hud($('hud')),
+const hud = new Hud($('hud'), () => controls.relayout()),
   sound = new MotorAudio(p.settings);
 const recorder = new Recorder(canvas, sound, toast),
   replays = new Replays(recorder, sound, toast),

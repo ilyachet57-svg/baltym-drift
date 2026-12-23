@@ -91,8 +91,11 @@ export function positionDeck(el, settings, options = {}) {
           h: mh,
         };
         const spot = freePosition(target, Object.values(positions), w, h);
-        meter.style.left = px(bounds.left + spot.x + mw * 0.5);
-        meter.style.bottom = px(innerHeight - bounds.top - spot.y - mh);
+        // Deck coordinates are always viewport-relative, even in the cockpit.
+        // Leave the keyboard/controller layout intact when pedals are hidden.
+        meter.style.setProperty('--meter-x', px(bounds.left + spot.x + mw * 0.5));
+        meter.style.setProperty('--meter-bottom', px(innerHeight - bounds.top - spot.y - mh));
+        meter.classList.add('onDeck');
       }
     }
     area

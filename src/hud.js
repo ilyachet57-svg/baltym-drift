@@ -28,8 +28,9 @@ const setText = (el, str) => {
   if (el.textContent !== String(str)) el.textContent = str;
 };
 export class Hud {
-  constructor(root) {
+  constructor(root, onView) {
     this.root = root;
+    this.onView = onView;
   }
   start(run, assist, settings = {}) {
     const t = run.track,
@@ -154,6 +155,7 @@ export class Hud {
     if (this.view !== world.lastMode) {
       this.view = world.lastMode;
       this.root.classList.toggle('inCabin', this.view === 3);
+      this.onView?.();
     }
     const sweeping = this.view === 3 && world.driver.windscreen.motor.phase >= 0;
     if (this.sweeping !== sweeping) {

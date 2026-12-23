@@ -14,6 +14,7 @@ const issues = [];
 try {
   b = await (wk ? webkit : chromium).launch();
   const p = await b.newPage({ isMobile: true, hasTouch: true, viewport: { width: 844, height: 390 } });
+  p.on('pageerror', (e) => issues.push(['runtime', e.message]));
   await p.route('**/panel-test', (r) =>
     r.fulfill({
       contentType: 'text/html',
@@ -22,19 +23,36 @@ try {
   );
   await p.goto(server.resolvedUrls.local[0] + 'panel-test');
   await p.evaluate(async () => {
-    for (const css of ['main', 'hud', 'extras', 'cabin', 'meeting', 'online'])
+    for (const css of [
+      'main',
+      'panels',
+      'hud',
+      'extras',
+      'cabin',
+      'meeting',
+      'online',
+      'ice-chat',
+      'tilt',
+      'driver',
+      'cup',
+      'qual',
+      'school',
+    ])
       await import('/src/' + css + '.css');
     const { Controls } = await import('/src/controls.js');
     const { Hud } = await import('/src/hud.js');
     const { Run } = await import('/src/session.js');
     const { PLACES } = await import('/src/tracks.js');
-    new Controls(
+    const { drivingSettings } = await import('/src/pad-layout.js');
+    const settings = { ...drivingSettings(), controls: 'keys', assist: 2 };
+    const controls = new Controls(
       document.getElementById('controls'),
-      { controls: 'keys' },
+      settings,
       () => {},
       () => {}
-    ).enable(true);
-    const ui = new Hud(document.getElementById('hud'));
+    );
+    controls.enable(true);
+    const ui = new Hud(document.getElementById('hud'), () => controls.relayout());
     const roster = [0, 1, 2, 3].map((slot) => ({
       me: slot === 0,
       slot,
@@ -43,7 +61,11 @@ try {
       score: 253902 + slot * 15,
     }));
     const world = { lastMode: 0, driver: { windscreen: { motor: { phase: -1 } } } };
-    window.setup = (mode, area, view) => {
+    window.setup = (mode, area, view, preset = 0, manual = false, slider = false) => {
+      settings.clutch = settings.manual = manual;
+      settings.controls = slider ? 'slider' : 'keys';
+      settings.layouts.tall.preset = settings.layouts.wide.preset = preset;
+      controls.render();
       const run = new Run(PLACES[area ? 4 : 2], {}, 0, mode, false, 0);
       run.started = true;
       run.score = 1288934;
@@ -54,17 +76,18 @@ try {
       run.pairGap = 0.18;
       run.car.parked = false;
       run.car.gear = 2;
-      run.car.speed = 16.2;
+      run.car.speed = manual ? 33.2 : 16.2;
       run.angle = 43;
       run.drifting = true;
       run.completed = 12;
       world.lastMode = view;
-      ui.start(run, 2);
+      ui.start(run, 2, settings);
+      controls.relayout();
       ui.update(run, [], world, 0, mode === 'online' && !area ? roster : []);
     };
     window.test = () => {
       const fails = [],
-        selector = '.raceInfo,.points,.mapBox,.meter,.hudTools button,#rank,#controls button';
+        selector = '.raceInfo,.points,.mapBox,.meter,.hudTools button,#rank,#controls [data-piece]';
       const rects = [...document.querySelectorAll(selector)]
         .map((el) => [
           el.dataset.action || el.dataset.pad || el.className || el.id,
@@ -98,7 +121,9 @@ try {
     [360, 640],
     [375, 812],
     [390, 844],
+    [393, 852],
     [430, 932],
+    [932, 347],
     [540, 900],
     [768, 1024],
     [568, 320],
@@ -123,19 +148,22 @@ try {
         ['online', false],
         ['online', true],
       ])
-        for (const view of [0, 3]) {
-          setup(mode, arena, view);
-          const f = test();
-          if (f.length) list.push([arena ? 'meet' : mode, view, ...f]);
-        }
+        for (const view of [0, 3])
+          for (const preset of [0, 1, 2])
+            for (const manual of [false, true]) {
+              setup(mode, arena, view, preset, manual, preset === 1);
+              const f = test();
+              if (f.length) list.push([arena ? 'meet' : mode, view, preset, manual, ...f]);
+            }
       return list;
     });
     if (result.length) issues.push([width, result]);
   }
+  if (issues.length) console.log(JSON.stringify(issues));
   assert.deepEqual(issues, []);
   console.log(
     wk ? 'webkit' : 'chromium',
-    'HUD checks passed for 18 sizes, solo, pair, online and meeting, chase and cockpit'
+    'HUD checks passed for 20 sizes, 3 layouts, automatic and manual, solo, pair, online and meeting, chase and cockpit'
   );
 } finally {
   await b?.close();
