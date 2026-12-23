@@ -6,7 +6,7 @@ import { cluster } from './instruments.js';
 import { steering } from './steering.js';
 import {
   brakeHousing, brakePivot, brakeSweep, gripTints, quickShift,
-  selectorHousing, shortDrop, shortTravel, verticalLever,
+  selectorHousing, shortDrop, shortTravel, tunnelFinish, verticalLever,
 } from './tunnel.js';
 import { interiorFinish } from './trim.js';
 import { mirrorSurface } from './cabin-glass.js';
@@ -340,20 +340,22 @@ export function makeCockpit(body, maps, cfg) {
   vinyl.box(0, 0.536, 0.118, 0.256, 0.155, 0.668, 0x151920, null, 0.02);
   vinyl.box(0, 0.621, 0.016, 0.189, 0.038, 0.179, 0x252d32, null, 0.012);
   const lever = new Batch(material);
+  const selector = tunnelFinish(cfg.shiftSkin);
   const quick = cfg.shifter === 1;
   const drop = quick ? shortDrop : 0;
   if (quick) {
-    selectorHousing(vinyl,-0.005,0.64,-0.016);
-    quickShift(lever);
+    selectorHousing(vinyl,-0.005,0.64,-0.016,selector);
+    quickShift(lever,selector);
   } else {
-    lever.pipe([0, 0, 0], [0, 0.132, 0.032], 0.009, steel, 10);
+    lever.pipe([0, 0, 0], [0, 0.132, 0.032], 0.009, selector?.metal ?? steel, 10);
+    if (selector) vinyl.pipe([-0.005,0.64,-0.016],[-0.005,0.647,-0.016],0.072,selector.metal,16,0.07);
     for (let i = 0; i < 5; i++) {
       const y = i * 0.012;
       lever.pipe(
         [0, y, y * 0.21],
         [0, y + 0.016, (y + 0.016) * 0.21],
         0.067 - 0.009 * i,
-        leather,
+        selector?.fabric ?? leather,
         15,
         0.053 - 0.01 * i
       );
@@ -400,14 +402,20 @@ export function makeCockpit(body, maps, cfg) {
   cap.position.set(0, 0.1657-drop, 0.043-drop*0.3);
   gear.add(cap);
   const hand = new Batch(material);
+  const brake = tunnelFinish(cfg.leverSkin);
   const hydro = cfg.hydro === 1;
   if (hydro) {
-    brakeHousing(vinyl,brakePivot);
-    verticalLever(hand);
+    brakeHousing(vinyl,brakePivot,brake);
+    verticalLever(hand,brake);
   } else {
-    hand.pipe([0, 0, 0], [0, 0.13, -0.081], 0.011, steel, 10);
-    hand.pipe([0, 0.088, -0.055], [0, 0.205, -0.128], 0.017, leather, 14);
-    hand.pipe([0, 0.189, -0.119], [0, 0.201, -0.127], 0.018, 0xc03922, 14);
+    hand.pipe([0, 0, 0], [0, 0.13, -0.081], 0.011, brake?.metal ?? steel, 10);
+    hand.pipe([0, 0.088, -0.055], [0, 0.205, -0.128], 0.017, brake?.fabric ?? leather, 14);
+    hand.pipe([0, 0.189, -0.119], [0, 0.201, -0.127], 0.018, brake?.metal ?? 0xc03922, 14);
+    if (brake) {
+      for (const y of [0.092,0.105,0.179]) {
+        hand.pipe([0,y,-0.624*y],[0,y+0.003,-0.624*(y+0.003)],0.0176,brake.seam,14,0.0176,true);
+      }
+    }
     hand.pipe([0, 0.205, -0.128], [0, 0.214, -0.134], 0.009, steel, 14);
   }
   const handbrake = hand.finish(cab);

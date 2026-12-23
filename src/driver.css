@@ -421,6 +421,13 @@
   touch-action: pan-y;
   cursor: pointer;
 }
+.setupParam.techUnlock {text-align:left;justify-content:stretch;grid-template-columns:1fr auto;background:none;padding:0}
+.techUnlock b {grid-column:1/-1;color:#ffca88;background:#ffb36b14;border-radius:6px;padding:4px 7px;font:700 12px var(--numbers)}
+.techConfirm .actions {display:flex;align-items:center;justify-content:space-between;gap:14px}
+.techConfirm .actions .primary {flex:1}
+.techDeficit,.techError {color:#ffd091;font-size:13px;font-weight:650}
+.techConfirm .line {display:flex;justify-content:space-between;margin:9px 0}
+.techError:empty {display:none}
 .tuneHint {
   min-height: 1.5em;
 }

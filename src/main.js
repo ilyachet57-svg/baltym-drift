@@ -18,6 +18,8 @@ import './qual.css';
 import './awards.css';
 import './honor-wall.css';
 import './daily.css';
+import './mileage.css';
+import { Mileage } from './mileage.js';
 import { honorWall } from './honor-wall.js';
 import { DailyDesk } from './daily.js';
 import './shop.css';
@@ -118,6 +120,11 @@ const controls = new Controls(pad, p.settings, dispatch, () => sound.unlock());
 const iceChat = new IceChat(hud.root, controls);
 const cupDesk = new CupDesk(openDialog, startCup, toast, stats);
 const daily = new DailyDesk(cloud, openDialog, () => popup === 'daily', toast);
+const mileage = new Mileage(cloud, () => {
+  const badge = ui.querySelector('.kmBadge');
+  if (badge) badge.innerHTML = menu.mileageBadge(mileage.view().data);
+  if (popup === 'mileage') openDialog('mileage', menu.mileageRules(mileage.view()));
+}, toast);
 cupDesk.daily = daily;
 const qual = new QualDesk({
   open: openDialog,
@@ -247,6 +254,8 @@ function changeScreen(next) {
   screen = next;
   document.body.dataset.screen = screen;
   const driving = next === 'drive';
+  if (driving && !document.hidden) mileage.begin(run);
+  else mileage.stop();
   if (driving) cadence.reset();
   pad.hidden = !driving || !!run?.demo;
   controls.enable(driving);
@@ -304,7 +313,8 @@ function drawSetup() {
     worldDirty = true;
     return;
   }
-  ui.innerHTML = screen === 'garage' ? menu.garage(p, style, preview, world.repairSpot?.index) : menu.home(p);
+  ui.innerHTML = screen === 'garage' ? menu.garage(p, style, preview, world.repairSpot?.index) : menu.home(p, mileage.view().data);
+  if (screen === 'home' && p.enrolled && mileage.ready) mileage.refresh();
   world.setCar({ ...current(p), ...(preview ? { [preview.key]: preview.value } : {}) });
   worldDirty = true;
 }
@@ -708,11 +718,16 @@ function focusDent(zone) {
     world.dragged = true;
   }
 }
-function openWinter() {
+function openWinter(part,step) {
   if (popup || !['garage','home'].includes(screen) || fitting?.busy) return;
   changeScreen('garage');
   world.repairSpot = preview = null;
   fitting = new WinterRoom(p,ui,world,()=>cloud.schedule(),toast);
+  if (part) {
+    fitting.select(1);
+    fitting.focused=part;
+    fitting.draft[part]=mod(current(p)[part]+step,4);
+  }
   drawSetup();
 }
 function openParts(showKit = false) {
@@ -774,6 +789,10 @@ function dispatch(id, value) {
   if (id === 'mic' && (!network.active || !network.ready)) return;
   const n = Number(value);
   if(id==='wall')return openDialog('wall',honorWall(p,stats,cloud.active()));
+  if (id === 'mileage' && screen === 'home') {
+    openDialog('mileage', menu.mileageRules(mileage.view()));
+    return mileage.refresh(true);
+  }
   if(id==='daily')return daily.show();
   if(id==='daily-claim')return daily.show(true);
   if(id==='daily-login'){
@@ -787,6 +806,12 @@ function dispatch(id, value) {
   if (screen === 'inspect') return leaveShowroom(world.inspection.act(id, n));
   if (fitting && !popup) {
     if (fitting.busy) return;
+    if (fitting.winter && id==='fit-skin' && ['leverSkin','shiftSkin'].includes(value)) {
+      switchMenu('garage');
+      openParts();
+      fitting?.preview(value,current(p)[value]);
+      return;
+    }
     if (id === 'escape' && fitting.page) return fitting.action('fit-close');
     if (id === 'fit-back' || id === 'escape') {
       const {back,winter} = fitting;
@@ -1055,7 +1080,8 @@ function dispatch(id, value) {
       save();
       sound.ping(510, 2);
       refreshGarage();
-    }
+    } else if (['tires','rack','engine','springs'].includes(value))
+      openWinter(value,id==='upgrade' ? 1 : -1);
     return;
   }
   if (id === 'style-next' || id === 'style-previous') return chooseStyle(value, id === 'style-next' ? 1 : -1);
@@ -1259,6 +1285,9 @@ for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
     drag = null;
   });
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) mileage.stop();
+  else if (screen === 'drive') mileage.begin(run);
+  else if (screen === 'home' && p.enrolled) mileage.refresh();
   if (!document.hidden && !popup && fitting?.page==='receipt' && !fitting.busy)
     fitting.action('fit-refresh');
   if (document.hidden) {
@@ -1293,6 +1322,7 @@ window.addEventListener('online', () => {
 });
 let departed = '';
 window.addEventListener('pagehide', () => {
+  mileage.stop();
   departed = network.active ? (network.meet ? 'meet' : 'race') : qual.active ? 'qual' : '';
   if (qual.active) qual.dispose(true);
   if (departed) {
@@ -1407,6 +1437,7 @@ function tick(dt, now) {
   // Save only changes (banked chains or a new impact), never per tyre step.
   if (recordBody(p, run)) save();
   stats.step(run);
+  mileage.step(now);
   if (online) network.publish(run, now, false, now - 1000 * accumulator);
   if (run.car.impact > 0.48) vibrate(42);
   else if (run.car.nudge > 0.36) vibrate(14);
@@ -1569,6 +1600,9 @@ async function boot() {
     throw error;
   }
   cloud.start().then(()=>{
+    mileage.ready = true;
+    if (screen === 'home' && p.enrolled) mileage.refresh();
+    if (screen === 'drive' && !document.hidden) mileage.begin(run);
     orderDraft();
     if (popup==='daily' && cloud.active()) daily.show();
     if (popup==='wall' && cloud.active()) openDialog('wall',honorWall(p,stats,true));

@@ -9,7 +9,7 @@ import { piece, doorId, limits, doorLevels } from './coach-doors.js';
 import { pressing } from './body.js';
 import { mix, smooth, TAU } from './math.js';
 import { skin, inset, frame, black, white, chrome, rubber, satin } from './panels.js';
-import { brakeHousing, gripTints, selectorHousing } from './tunnel.js';
+import { brakeHousing, gripTints, selectorHousing, tunnelFinish } from './tunnel.js';
 
 const vinyl = 0x282e34,
   charcoal = 0x161c24,
@@ -67,30 +67,31 @@ function dash(b, street) {
   trim.box(0, 0.433, 0.248, 0.134, 0.07, 0.198, black, null, 0.017);
   // Keep the tunnel controls attached to the fascia during disassembly.
   const knob = b.cfg.knob ? gripTints[b.cfg.knob] : b.classic ? wood : black;
+  const selector = tunnelFinish(b.cfg.shiftSkin), brake = tunnelFinish(b.cfg.leverSkin);
   if (b.cfg.shifter === 1) {
-    selectorHousing(trim, 0, 0.493, -0.072);
-    metal.pipe([0, 0.522, -0.072], [0, 0.624, -0.049], 0.009, satin, 10);
-    trim.pipe([0, 0.602, -0.054], [0, 0.611, -0.052], 0.013, red, 10);
+    selectorHousing(trim, 0, 0.493, -0.072, selector);
+    metal.pipe([0, 0.522, -0.072], [0, 0.624, -0.049], 0.009, selector?.metal ?? satin, 10);
+    trim.pipe([0, 0.602, -0.054], [0, 0.611, -0.052], 0.013, selector?.fabric ?? red, 10);
     trim.pipe([0, 0.615, -0.051], [0, 0.655, -0.042], 0.024, knob, 15, 0.029);
     metal.pipe([0, 0.654, -0.042], [0, 0.66, -0.04], 0.019, satin, 12, 0.015);
   } else {
     for (let j = 0; j < 5; j++) {
       const r = 0.062 - j * 0.008;
-      trim.pipe([0, 0.489 + 0.014 * j, -0.072], [0, 0.505 + 0.014 * j, -0.072], r, black, 12, r - 0.016);
+      trim.pipe([0, 0.489 + 0.014 * j, -0.072], [0, 0.505 + 0.014 * j, -0.072], r, selector?.fabric ?? black, 12, r - 0.016);
     }
-    metal.pipe([0, 0.554, -0.072], [0, 0.677, -0.014], 0.009, satin, 10);
+    metal.pipe([0, 0.554, -0.072], [0, 0.677, -0.014], 0.009, selector?.metal ?? satin, 10);
     trim.pipe([0, 0.653, -0.024], [0, 0.69, -0.008], 0.026, knob, 15, 0.029);
     trim.pipe([0, 0.689, -0.008], [0, 0.697, -0.006], 0.019, satin, 12, 0.015);
   }
   if (b.cfg.hydro === 1) {
     const x = -0.052;
-    brakeHousing(trim, [x, 0.523, 0.092]);
-    trim.pipe([x, 0.523, 0.092], [x, 0.704, 0.071], 0.011, red, 8);
-    trim.pipe([x, 0.697, 0.072], [x, 0.803, 0.06], 0.016, rubber, 12);
-    trim.pipe([x, 0.794, 0.061], [x, 0.804, 0.06], 0.017, red, 12);
+    brakeHousing(trim, [x, 0.523, 0.092], brake);
+    trim.pipe([x, 0.523, 0.092], [x, 0.704, 0.071], 0.011, brake?.metal ?? red, 8);
+    trim.pipe([x, 0.697, 0.072], [x, 0.803, 0.06], 0.016, brake?.fabric ?? rubber, 12);
+    trim.pipe([x, 0.794, 0.061], [x, 0.804, 0.06], 0.017, brake?.metal ?? red, 12);
   } else {
-    metal.pipe([0, 0.436, 0.235], [0, 0.505, 0.109], 0.012, satin, 8);
-    trim.pipe([0, 0.491, 0.136], [0, 0.535, 0.046], 0.018, black, 10);
+    metal.pipe([0, 0.436, 0.235], [0, 0.505, 0.109], 0.012, brake?.metal ?? satin, 8);
+    trim.pipe([0, 0.491, 0.136], [0, 0.535, 0.046], 0.018, brake?.fabric ?? black, 10);
   }
   for (let i = 0; i < 3; i++) {
     const x = -0.467 + 0.094 * i;

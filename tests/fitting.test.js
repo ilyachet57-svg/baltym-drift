@@ -39,7 +39,7 @@ test('only unlocked parts can be installed and unlock the whole garage, without 
       }
     }
   }
-  assert.equal(p.owned.length,28);
+  assert.equal(p.owned.length,37);
   assert.equal(p.repairPoints,0);
   const copy = snapshotProgress(p,{getItem(){return null}});
   assert.deepEqual(copy.profile.garage,p.garage);
@@ -48,6 +48,21 @@ test('only unlocked parts can be installed and unlock the whole garage, without 
   const reverted=normalizeProgress(copy);
   for(const car of reverted.profile.garage) for(const {key,costs} of STYLES)
     assert.equal(costs[car[key]],0);
+});
+test('Lever trims fit stock and upgraded linkages without changing a paid knob, input or handling',()=>{
+  const {p,store}=setup();
+  p.owned.push('knob:3','shiftSkin:1','leverSkin:2');
+  assert.ok(installPart(p,'knob',3,0,196,store));
+  for (const shifter of [0,1]) for (const hydro of [0,1]) {
+    const cfg=current(p);
+    Object.assign(cfg,{shifter,hydro});
+    const spec=vehicleSpec(cfg);
+    for (const [key,index] of [['shiftSkin',1],['leverSkin',2],['shiftSkin',0],['leverSkin',0]]) {
+      assert.ok(installPart(p,key,index,0,196,store));
+      assert.equal(current(p).knob,3);
+      assert.deepEqual(vehicleSpec(current(p)),spec);
+    }
+  }
 });
 test('registration plates round trip without sending free text in a room',()=>{
   for(const text of ['А001АА','Х999ХХ','Т066ВТ','В777РЕ'])

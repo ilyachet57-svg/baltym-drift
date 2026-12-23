@@ -160,8 +160,9 @@ test('Dents belong to the selected vehicle, points can only be spent once and re
   const r = { car, mode: 'pair', score: 1200, completed: 0, model: 0 };
   assert(recordBody(p, r));
   assert(!recordBody(p, r));
-  assert.equal(p.repairPoints, 1200);
-  assert.equal(repairBill(car.dents), 660);
+  assert.equal(p.credits, 650); // recording damage never settles the run
+  assert.equal(p.repairPoints, 0);
+  assert.equal(repairBill(car.dents), 66);
   assert.equal(p.dents[0], car.dents);
   current(p).paint = 2;
   saveProfile(p, storage);
@@ -173,15 +174,18 @@ test('Dents belong to the selected vehicle, points can only be spent once and re
   const price = repairBill(q.dents[0], 6);
   assert(repair(q, 6));
   assert.equal(q.dents[0], 3);
-  assert.equal(q.repairPoints, 1200 - price);
-  assert.equal(q.credits, p.credits);
+  assert.equal(price, 40);
+  assert.equal(q.credits, p.credits - price);
   assert(!repair(q, 6));
   assert(!repair(q, -2));
-  q.repairPoints = 20;
+  assert.equal(q.credits, p.credits - price);
+  q.credits = 25;
   assert(!repair(q));
   assert(q.dents[0]);
-  q.repairPoints += 1000;
+  assert.equal(q.credits, 25);
+  q.credits++;
   assert(repair(q));
+  assert.equal(q.credits, 0);
   assert(!repair(q));
   assert.deepEqual(q.records, p.records);
   assert.equal(r.score, 1200);

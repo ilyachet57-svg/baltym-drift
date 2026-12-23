@@ -1,0 +1,101 @@
+.kmBadge {
+  position: absolute;
+  top: calc(var(--t) + 60px);
+  right: var(--r);
+  border-radius: 12px;
+  border: 1px solid #92edff74;
+  overflow: hidden;
+  padding: 0.6em 0.75em 0.6em 1em;
+  min-height: 41px;
+  background: linear-gradient(110deg, #0b1c2cf5 54%, #114761ef);
+  color: #f0fbff;
+  font-size: clamp(14px, 1.15vw, 19px);
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 3px 14px #0002;
+}
+.kmBadge b, .kmPrize strong {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 0.25em;
+  color: #97ecff;
+}
+.kmBadge .spikes, .kmPrize .spikes {
+  color: inherit;
+  font: inherit;
+}
+.kmBadge .spikes svg, .kmPrize .spikes svg {width: 1.1em; height: 1.2em}
+.kmBadge .icon {width: 0.8em; color: #afebff}
+.kmBadge:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 37%, #c4f6ff40, transparent 63%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kmBadge:after {animation: kmSweep 8s ease-out infinite}
+  @keyframes kmSweep { 8% {transform: translateX(-100%)} 26%,100% {transform: translateX(100%)} }
+}
+.kmRules.window {width: min(525px,100%); gap: 14px}
+.kmRules.window h2 {font-size: clamp(16px,5.6vw,27px)}
+.kmRules.window .primary {font-size: clamp(14px,4.2vw,17px)}
+.kmPrize {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+  padding: 13px;
+  background: linear-gradient(110deg,#133e50,#193249);
+  border: 1px solid #aaf2ff38;
+  border-radius: 12px;
+}
+.kmPrize .icon {grid-row: span 2; color: var(--amber); width: 32px; height: 32px}
+.kmPrize strong {font: 400 20px var(--display)}
+.kmPrize > span {margin-top: 4px; font-size: 14px}
+.kmRules p {margin: 0; color: #ccdeed; font-size: 14px; line-height: 1.4}
+.kmProgress {display: grid; gap: 12px; font-size: 14px}
+.kmLine {display: grid; grid-template-columns: 1fr auto; gap: 5px}
+.kmLine progress {
+  grid-column: span 2;
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  background: #041423b0;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.kmLine progress::-webkit-progress-bar {background: transparent}
+.kmLine progress::-webkit-progress-value {background: #7ce6ff}
+.kmLine progress::-moz-progress-bar {background: #7ce6ff}
+.kmLine:last-child progress::-webkit-progress-value {background: var(--amber)}
+.kmLine:last-child progress::-moz-progress-bar {background: var(--amber)}
+@media (max-height: 600px) {
+  .kmBadge {top: calc(var(--t) + 44px); font-size: clamp(11px,3.2vh,15px); min-height: 35px; border-radius: 9px}
+  .kmRules.window {gap: 9px; padding: 12px 16px}
+  .kmRules.window p, .kmPrize > span, .kmProgress {font-size: 12px}
+  .kmPrize {padding: 9px}
+  .kmProgress {grid-template-columns: repeat(auto-fit,minmax(182px,1fr))}
+}
+@media (max-aspect-ratio: 19/20) {
+  .kmBadge {
+    top: max(calc(var(--t) + 84px + var(--side)*0.364), calc(10vh + 32px + var(--side)*0.364));
+    right: 50%;
+    transform: translateX(50%);
+    font-size: clamp(10px,3.2vw,16px);
+    min-height: 36px;
+  }
+}
+@media (min-aspect-ratio: 3/5) and (max-aspect-ratio: 19/20) {
+  .kmBadge {top: 24vh; font-size: clamp(10px,2.1vh,15px)}
+}
+@media (max-height: 690px) and (max-aspect-ratio: 3/5) {
+  .home .eyebrow {display:none}
+  .kmBadge {top: max(26vh, calc(var(--t) + 48px + var(--side)*0.36)); font-size: 10px}
+}
+@media (max-width: 375px) and (max-aspect-ratio: 19/20) {
+  .kmBadge {right: 47%}
+}

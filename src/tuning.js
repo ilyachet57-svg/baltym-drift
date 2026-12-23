@@ -1,3 +1,4 @@
+import { invoice } from './hardware.js';
 import { clamp } from './math.js';
 
 // Each model owns its setup. These adjustments are local to the driver:
@@ -148,10 +149,13 @@ export function matchesSetup(value, other) {
   );
 }
 export function applySetup(p, setup) {
-  if (!setup) return;
-  const { tune, ...levels } = mechanicalSetup(setup, setup.tune);
+  if (!setup) return false;
+  const draft = mechanicalSetup(setup, setup.tune);
+  if (invoice(p,draft).cost) return false;
+  const { tune, ...levels } = draft;
   Object.assign(p.garage[p.model], levels);
   p.tuning[p.model] = tune;
+  return true;
 }
 export function personalSetup(p) {
   return mechanicalSetup(p.garage[p.model], p.tuning[p.model]);

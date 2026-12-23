@@ -212,14 +212,15 @@ export class Cloud {
     const res=await this.accountCall(action,fields);
     return res.wallet;
   }
-  async accountCall(action,fields={}) {
+  async accountCall(action,fields={},keepalive=false) {
     if(!this.active() || this.joining) throw new Error('login');
     const {token}=this.account;
     if(!this.account.rev) await this.sync();
     if(!this.active() || this.account.token!==token) throw new Error('login');
-    const res=await this.request(action,{...fields,token});
+    const res=await this.request(action,{...fields,token},keepalive);
     if(!this.active() || this.account.token!==token) throw new Error('login');
     if(action==='dailyStart'||action==='dailyMark')return res;
+    if(['mileage','mileageStart','mileageMark'].includes(action) && !res.wallet)return res;
     const w=readWallet(res.wallet);
     if(w.count >= (this.account.wallet?.count ?? 0)) {
       this.applyWallet(w);

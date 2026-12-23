@@ -14,6 +14,7 @@ import { ROOM_SIZE, CODE, roomCode, validRoster, packet, validState, RemoteDrive
 import { Run, Coach } from '../src/session.js';
 import { TRACKS } from '../src/tracks.js';
 import { PAINT } from '../src/specs.js';
+import { mountBuild } from '../src/winter-build.js';
 
 test('garage, role, cockpit and personal bests survive saving', () => {
   const p = newProfile();
@@ -28,9 +29,13 @@ test('garage, role, cockpit and personal bests survive saving', () => {
   p.settings.camera = 3;
   p.mode = 'pair';
   p.lead = true;
-  assert.equal(upgrade(p, 'tires'), true);
-  assert.equal(upgrade(p, 'engine'), true);
+  assert.equal(upgrade(p, 'tires'), false);
+  assert.equal(upgrade(p, 'engine'), false);
   assert.equal(p.credits, 650);
+  p.credits += 4600;
+  assert.ok(mountBuild(p, { tires: 1, engine: 1 }, false, store));
+  assert.equal(p.credits, 650);
+  assert.deepEqual(p.tech, ['tires:1', 'engine:1']);
   assert.equal(upgrade(p, 'paint'), false);
   assert.equal(current(p).tires, 1);
   const r = new Run(TRACKS[1]);

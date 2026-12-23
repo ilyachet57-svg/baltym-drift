@@ -48,6 +48,8 @@ async function mobile(engine) {
     await home();
     await tap('garage');
     await page.locator('[data-action=upgrade][data-value=tires]').tap();
+    assert.ok(await page.locator('[data-action=fit-mount]').isDisabled());
+    await tap('fit-back');
     await tap('home');
     await tap('settings');
     await page.locator('[data-action=steering][data-value="1"]').tap();
@@ -65,7 +67,7 @@ async function mobile(engine) {
       assert.match(await page.locator('.mainTop').textContent(), /650/);
       assert.equal(
         await page.evaluate(() => JSON.parse(localStorage.getItem('baltym-drift-v1')).garage[0].tires),
-        1
+        0
       );
       console.log('Offline cold reload, free tyre choice and saved settings OK ·', size, 'files');
     }

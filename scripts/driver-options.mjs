@@ -69,7 +69,7 @@ try {
   await p.evaluate(() => {
     const key = 'baltym-drift-v1';
     const driver = JSON.parse(localStorage.getItem(key));
-    driver.credits = 0;
+    driver.credits = 30600;
     localStorage.setItem(key, JSON.stringify(driver));
   });
   await p.reload();
@@ -124,6 +124,9 @@ try {
   assert.ok(settings.manual && settings.clutch && settings.strictClutch);
   await tap('setup');
   await tap('build', 1);
+  assert.equal((await read()).credits,30600);
+  await tap('tech-confirm');
+  assert.equal((await read()).credits,8800);
   const rear = p.locator('input[data-tune="4"]');
   await rear.focus();
   await p.keyboard.press('ArrowRight');
@@ -131,6 +134,7 @@ try {
   assert.equal(grip, -4);
   await tap('part-tab');
   await tap('part-higher', 0);
+  await tap('tech-confirm');
   await tap('remember-setup');
   await tap('build', 0);
   assert.equal((await read()).garage[0].tires, 0);
@@ -147,7 +151,7 @@ try {
   assert.equal(saved.savedSetups[0].tires, 3);
   assert.deepEqual(saved.settings.layouts, settings.layouts);
   console.log(
-    'Free build, per-car save, live pedal, preset, move, overlap guard, resize, cancel and rotation OK'
+    'Paid build, per-car save, live pedal, preset, move, overlap guard, resize, cancel and rotation OK'
   );
   await p.evaluate(() => (location.hash = 'ice'));
   await p.locator('#kmh').waitFor();

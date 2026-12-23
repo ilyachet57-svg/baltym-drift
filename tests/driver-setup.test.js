@@ -15,6 +15,7 @@ import {
 } from '../src/tuning.js';
 import { padConfig, readGamepad, assignBinding } from '../src/pad-input.js';
 import { moderate } from '../src/tandem.js';
+import { mountBuild } from '../src/winter-build.js';
 
 const start = { x: 0, z: 0, yaw: 0 };
 function drive(car, seconds, input, assist = 0) {
@@ -151,10 +152,16 @@ test('All six setup dials affect the driving model, including wheel speed differ
     assert.ok(delta / deltas[key] > 1, key + ' ' + delta);
   }
 });
-test('Each car stores a separate mechanical build without buying parts or rewriting paint, damage or points', () => {
+test('Each car stores a separate unlocked mechanical build without changing paint, damage or points', () => {
   let p = newProfile();
+  const store = { setItem() {} };
+  p.credits = 100000;
+  for (const n of [1, 2, 3]) {
+    const levels = Object.fromEntries(PARTS.map(({ key }) => [key, n]));
+    assert.ok(mountBuild(p, { ...levels, tune: BUILDS[1].tune }, false, store));
+  }
+  assert.ok(applySetup(p, BUILDS[0]));
   p.credits = 0;
-  p.repairPoints = 50;
   p.dents[0] = 1;
   current(p).paint = 3;
   current(p).number = 81;
@@ -168,28 +175,27 @@ test('Each car stores a separate mechanical build without buying parts or rewrit
   }
   assert.equal(upgrade(p, 'paint'), false);
   assert.equal(upgrade(p, 'rack', 6), false);
-  applySetup(p, BUILDS[1]);
+  assert.ok(applySetup(p, BUILDS[1]));
   p.tuning[0].diff = 25;
   rememberSetup(p);
   const favorite = personalSetup(p);
-  applySetup(p, BUILDS[3]);
+  assert.ok(applySetup(p, BUILDS[3]));
   p.tuning[0].diff = 65;
   assert.ok(!matchesSetup(favorite, personalSetup(p)));
   p.model = 1;
-  applySetup(p, BUILDS[2]);
+  assert.ok(applySetup(p, BUILDS[2]));
   rememberSetup(p);
   p = persist(p);
   assert.ok(matchesSetup(personalSetup(p), BUILDS[2]));
   p.model = 0;
   assert.equal(p.tuning[0].diff, 65);
   assert.deepEqual(p.savedSetups[0], favorite);
-  applySetup(p, p.savedSetups[0]);
+  assert.ok(applySetup(p, p.savedSetups[0]));
   assert.ok(matchesSetup(personalSetup(p), favorite));
   assert.equal(p.tuning[0].diff, 25);
   assert.equal(current(p).number, 81);
   assert.equal(current(p).paint, 3);
   assert.equal(p.dents[0], 1);
-  assert.equal(p.repairPoints, 50);
   assert.equal(p.credits, 0);
   assert.ok(!('tune' in cleanConfig({ ...current(p), tune: p.tuning[0] })));
 });
@@ -198,6 +204,7 @@ test('Legacy profiles retain existing parts. Setup import clamps invalid sliders
   const p = persist(old);
   assert.equal(p.garage[0].engine, 2);
   assert.equal(p.garage[0].rack, 1);
+  assert.deepEqual(p.tech, ['rack:1', 'engine:2']);
   assert.equal(p.settings.manual, false);
   assert.equal(p.settings.clutch, false);
   assert.equal(p.settings.assist, 0);

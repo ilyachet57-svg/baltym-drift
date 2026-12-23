@@ -123,7 +123,7 @@ function privacy(s) {
  <div class="line"><span>В таблице</span><b>${s.erasing ? 'Удаление…' : t.policy === 'name' ? s.profile.name : t.policy === 'off' ? 'Новые заезды скрыты' : call}</b></div>
  <p class="helpText">В общую таблицу поступают очки, круги, время и пробег, номер трассы, модель машины и режим. Голос, переписка и видео остаются вне таблицы. Кубок публикует отдельную таблицу с оценками, местами и наградами по судейским листам. Ник и аватар видны в таблицах только при выборе «Мой ник». Страна из профиля попадает в сводку без ника.</p>
  ${s.offline ? '<p class="helpText pending">Нет связи. Изменения сохранятся при следующем подключении.</p>' : ''}
- ${t.key ? (s.confirm ? `<p class="helpText">Удалить все отправленные с этого устройства результаты и выключить отправку? Гараж, кредиты и личная статистика сохранятся.</p><div class="actions"><button class="textButton" data-action="stats-cancel">Отмена</button><button class="textButton danger" data-action="stats-erase">Удалить результаты</button></div>` : `<button class="textButton danger" data-action="stats-confirm">Удалить мои результаты из общего зачёта</button>`) : ''}
+ ${t.key ? (s.confirm ? `<p class="helpText">Удалить все отправленные с этого устройства результаты и выключить отправку? Гараж, очки и личная статистика сохранятся.</p><div class="actions"><button class="textButton" data-action="stats-cancel">Отмена</button><button class="textButton danger" data-action="stats-erase">Удалить результаты</button></div>` : `<button class="textButton danger" data-action="stats-confirm">Удалить мои результаты из общего зачёта</button>`) : ''}
  </div>`;
 }
 export class BoardPanel {

@@ -70,14 +70,14 @@ export function bodyShop(p, selected) {
   const bits = p.dents[p.model];
   const bill = repairBill(bits);
   const button = (zone, price) =>
-    `<button class="fixPart" data-action="fix-body" data-value="${zone}" ${p.repairPoints < price ? 'disabled' : ''} aria-label="Починить · ${zone === -1 ? 'Весь кузов' : PANELS[zone]} · ${number(price)} очков">${number(price)} очк.</button>`;
+    `<button class="fixPart" data-action="fix-body" data-value="${zone}" ${p.credits < price ? 'disabled' : ''} aria-label="Починить · ${zone === -1 ? 'Весь кузов' : PANELS[zone]} · ${number(price)} очков">${number(price)} очк.</button>`;
   return `<div class="bodyShop">
     <div class="bodySheet">${plan(bits, selected)}
-      <div><span>Очки за дрифт</span><strong>${number(p.repairPoints)}</strong>
+      <div><span>Очки за дрифт</span><strong>${number(p.credits)}</strong>
         ${bill ? '<div class="fixAll"><b>Починить всё</b>' + button(-1, bill) + '</div>' : '<b class="allFixed">' + icon('tick') + ' Кузов цел</b>'}
       </div>
     </div>
-    <p class="repairHelp">${bill > p.repairPoints ? 'Для полного ремонта нужно ещё ' + number(bill - p.repairPoints) + ' очк. ' : ''}${bill ? 'Нажми на деталь для осмотра, на цену для ремонта.' : 'Лёгкие касания в паре не оставляют вмятин.'} Рекорды и кредиты сохраняются.</p>
+    <p class="repairHelp">${bill > p.credits ? 'Для полного ремонта нужно ещё ' + number(bill - p.credits) + ' очк. ' : ''}${bill ? 'Нажми на деталь для осмотра, на цену для ремонта.' : 'Лёгкие касания в паре не оставляют вмятин.'} Рекорды сохраняются.</p>
     ${PANELS.map((name, i) => (dent(bits, i) ? `<div class="fixLine"><button class="viewDent" data-action="view-dent" data-value="${i}" aria-label="Рассмотреть · ${name}" aria-pressed="${selected === i}">${icon('orbit')}<span>${name}</span></button>${button(i, repairBill(bits, i))}</div>` : '')).join('')}
   </div>`;
 }

@@ -2,6 +2,8 @@ import { icon, iconButton } from './icons.js';
 import { panel, tabs, action } from './menu.js';
 import { CARS, PARTS, vehicleSpec } from './specs.js';
 import { current } from './profile.js';
+import { adjustments, invoice, points } from './hardware.js';
+import { mountBuild, unlockAdjustment } from './winter-build.js';
 import {
   ADJUSTMENTS,
   buildsFor,
@@ -225,6 +227,10 @@ function tuning(p, parts) {
     : ADJUSTMENTS.map((item, i) => {
         const { label, key, low, high, step } = item,
           value = setup[key];
+        if (adjustments[key] && !p.tech.includes(key))
+          return `<button type="button" class="setupParam techUnlock" data-action="adjust-open" data-value="${i}">
+            <span>${label}</span><output>${tuneLabel(item,value)}</output>
+            <b>Открыть · ${points(adjustments[key].price)}</b></button>`;
         return `<label class="setupParam"><span>${label}</span><output>${tuneLabel(item, value)}</output>
     <input type="range" min="${low}" max="${high}" step="${key === 'finalDrive' && value === 444 ? 1 : step}" data-tune="${i}" value="${value}" aria-label="${label}" aria-valuetext="${tuneLabel(item, value)}"></label>`;
       }).join('');
@@ -237,12 +243,12 @@ function tuning(p, parts) {
     'Жёсткая подвеска и меньше блокировки. Перед сменой дуги чуть отпусти газ.',
   ];
   const note = parts
-    ? 'Все детали бесплатны. Они сохраняются для этой машины.'
+    ? 'Примерь деталь стрелками. Покупка за очки откроет её для всех машин.'
     : guide[active] || 'Двигай ползунки. «Запомнить» сохранит настройки и детали в слоте «Мой».';
   return panel(
     'ВАЗ-' + CARS[p.model].id,
     `
- <div class="carBuildLine"><span>${spec.hp} л.с.</span><span>${spec.lock}°</span><strong>Бесплатно</strong></div>
+ <div class="carBuildLine"><span>${spec.hp} л.с.</span><span>${spec.lock}°</span><strong>${points(p.credits)}</strong></div>
  <div class="tabs carPresets">${selectors}</div>
  <div class="adjustmentGrid ${parts ? 'detailGrid' : ''}">${rows}</div>
  <p class="tuneHint" role="status">${note}</p>
@@ -399,6 +405,16 @@ class Editor {
   }
 }
 
+function offer(p,order) {
+  const {cost,label,slider}=order;
+  const missing=cost-p.credits;
+  return panel(label,`<p class="helpText">${slider ? 'Откроется весь диапазон регулировки.' : 'Установим конфиг. В цену входят только новые детали и регулировки.'} Покупка действует для всех машин.</p>
+    <div class="line"><span>Баланс</span><b>${points(p.credits)}</b></div>
+    <div class="line"><span>Цена</span><b>${points(cost)}</b></div>
+    <div class="actions"><button class="textButton" data-action="tech-cancel">Назад</button>
+    ${missing>0 ? '<span class="techDeficit">Не хватает '+points(missing)+'</span>' : action('tech-confirm',slider?'Открыть':'Купить и установить','tick')}</div>
+    <p class="techError" role="status"></p>`,'techConfirm','tech-cancel');
+}
 export class DriverOptions {
   constructor(h) {
     this.h = h;
@@ -468,10 +484,26 @@ export class DriverOptions {
       if (current !== 'pedals') this.fromSettings = current === 'settings';
       this.fromPedals = current === 'pedals';
       this.parts = false;
+      this.order = null;
       this.show(id);
       return true;
     }
     if (!['pedals', 'setup', 'layout', 'handbrake'].includes(current)) return false;
+    if (current==='setup' && this.order) {
+      const {slider,draft,model,cost}=this.order;
+      if (id==='tech-confirm' && p.model===model && cost<=p.credits &&
+          (slider ? !p.tech.includes(slider) : invoice(p,draft).cost===cost)) {
+        const ok=slider ? unlockAdjustment(p,slider) : mountBuild(p,draft,false);
+        if (!ok) {
+          find('.techError').textContent='Не удалось сохранить. Очки не списаны.';
+          return true;
+        }
+        save();
+      }
+      this.order=null;
+      this.show(current);
+      return true;
+    }
     if (id === 'close' || id === 'escape' || id === 'cancel-layout' || id === 'save-layout') {
       if (current === 'layout' && id === 'save-layout') {
         s.layouts = padLayouts(this.editor.settings.layouts);
@@ -502,16 +534,30 @@ export class DriverOptions {
       else return true;
       controls.render();
     } else {
-      if (id === 'build') {
+      const preview=(label,draft,slider)=>{
+        const cost=slider ? adjustments[slider].price : invoice(p,draft).cost;
+        if (!cost) return applySetup(p,draft);
+        this.order={label,draft,slider,cost,model:p.model};
+        this.h.open('setup',offer(p,this.order));
+      };
+      if (id==='adjust-open') {
+        const item=ADJUSTMENTS[n];
+        if (item && adjustments[item.key] && !p.tech.includes(item.key)) preview(item.label,null,item.key);
+      } else if (id === 'build') {
         const builds = buildsFor(p.model);
-        applySetup(p, n === builds.length ? p.savedSetups[p.model] : builds[n]);
+        const draft=n===builds.length ? p.savedSetups[p.model] : builds[n];
+        if (draft) preview(draft.name || 'Мой конфиг',draft);
       } else if (id === 'part-tab') this.parts = !this.parts;
       else if (id === 'remember-setup') rememberSetup(p);
       else if ((id === 'part-higher' || id === 'part-lower') && PARTS[n]) {
         const cfg = p.garage[p.model],
           key = PARTS[n].key;
-        cfg[key] = (cfg[key] + (id === 'part-higher' ? 1 : 3)) % 4;
+        const level=(cfg[key] + (id === 'part-higher' ? 1 : 3)) % 4;
+        const part=PARTS[n],value=part.levels[level];
+        preview(part.title+' · '+(key==='engine'?CARS[p.model].hp+value:value)+(part.unit||''),
+          {...personalSetup(p),[key]:level});
       } else return true;
+      if (this.order) return true;
     }
     save();
     this.show(current);

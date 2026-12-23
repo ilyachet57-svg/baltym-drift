@@ -84,7 +84,7 @@ export const icon = (name, cls = '') =>
   (paths[name] || '') +
   '</svg>';
 export const credits = (n) =>
-  '<span class="money">' + icon('coin') + Math.floor(n).toLocaleString('ru-RU') + '</span>';
+  '<span class="money" title="Очки за дрифт">' + icon('coin') + Math.floor(n).toLocaleString('ru-RU') + '</span>';
 export const stars = (n) =>
   '<span class="stars">' + [0, 1, 2].map((i) => icon('star', i < n ? 'earned' : '')).join('') + '</span>';
 export function iconButton(name, action, label) {

@@ -51,7 +51,7 @@ test('restore a whole career on a fresh device without changing controls or publ
   const phone = memory(), tablet = memory();
   const original = pilot('Ночь 74');
   original.credits = 1550;
-  original.repairPoints = 5700;
+  original.tech = ['diff'];
   original.laps = 39;
   original.records[0] = { score: 14225, time: 52.3, stars: 2 };
   original.school[3] = 3;
@@ -91,6 +91,7 @@ test('restore a whole career on a fresh device without changing controls or publ
   assert.equal(driver.name, 'Ночь 74');
   assert.equal(driver.country, 'KZ');
   assert.equal(driver.credits, 450);
+  assert.deepEqual(driver.tech, ['diff']);
   assert.equal(driver.savedSetups[1].tune.diff, 60);
   assert.equal(driver.customLooks[1].wheels, 3);
   assert.equal(stylePrice(driver, 'wheels', 3), 0);
@@ -114,6 +115,7 @@ test('two diverging saves union unlocks once while keeping the account identity 
   b.laps = 79;
   a.laps = 73;
   b.dents[1] = 3;
+  // Stale v29 repair reserves must never be cashed in again in a v30 profile.
   a.repairPoints = 440;
   b.repairPoints = 1100;
   a.records[2] = { time: 58, score: 4800, stars: 2 };
@@ -130,7 +132,7 @@ test('two diverging saves union unlocks once while keeping the account identity 
   assert.equal(merged.profile.credits, 850);
   assert.deepEqual(merged.profile.owned, ['vinyl:3', 'wheels:2']);
   assert.equal(merged.profile.laps, 79);
-  assert.equal(merged.profile.repairPoints, 440);
+  assert.equal(merged.profile.repairPoints, 0);
   assert.equal(merged.profile.dents[1], 0);
   assert.equal(merged.profile.savedSetups[0].tune.diff, 100);
   assert.deepEqual(merged.profile.school, [3, 0, 2, 0, 0, 0]);

@@ -4,6 +4,7 @@ import { Car, STEP } from '../src/physics.js';
 import { DEG } from '../src/math.js';
 import { buildsFor, applySetup, personalSetup, matchesSetup, rememberSetup } from '../src/tuning.js';
 import { newProfile } from '../src/profile.js';
+import { mountBuild } from '../src/winter-build.js';
 
 function accelerate(config, kmh) {
   const car = new Car(config);
@@ -35,8 +36,12 @@ test('Automatic in Сам holds second when third lacks tractive force. Strong e
   assert.ok(fixed.speed * 3.6 > 70);
 });
 
-test('Model-specific presets are free, independent and leave the saved custom configuration intact', () => {
+test('Model-specific presets reuse unlocked parts and leave the saved custom configuration intact', () => {
   const p = newProfile();
+  const store = { setItem() {} };
+  p.credits = 100000;
+  assert.equal(applySetup(p, buildsFor(0)[1]), false);
+  for (const preset of buildsFor(0).slice(1)) assert.ok(mountBuild(p, preset, false, store));
   p.credits = 0;
   const sets = [];
   for (let model = 0; model < 3; model++) {
@@ -46,12 +51,12 @@ test('Model-specific presets are free, independent and leave the saved custom co
       available.map((b) => b.name),
       ['Завод', 'Парный', 'Угол', 'Перекладки']
     );
-    applySetup(p, available[1]);
+    assert.ok(applySetup(p, available[1]));
     const preset = personalSetup(p);
     sets.push(preset);
     p.tuning[model].pedal = 20 + model * 5;
     rememberSetup(p);
-    applySetup(p, available[3]);
+    assert.ok(applySetup(p, available[3]));
     assert.ok(matchesSetup(personalSetup(p), available[3]));
     assert.ok(matchesSetup(preset, buildsFor(model)[1]));
     assert.equal(p.savedSetups[model].tune.pedal, 20 + model * 5);

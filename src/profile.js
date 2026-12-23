@@ -10,6 +10,7 @@ import { countryCode } from './countries.js';
 import { padConfig } from './pad-input.js';
 import { courseRules } from './rules.js';
 import { clamp } from './math.js';
+import { readTech, partCost, enforceTech } from './hardware.js';
 import { mechanicalSetup, tuneValues } from './tuning.js';
 
 export function nickname(value) {
@@ -43,6 +44,7 @@ export const newProfile = () => ({
   tuning: CARS.map(() => tuneValues()),
   savedSetups: CARS.map(() => null),
   owned: [],
+  tech: [],
   customLooks: {},
   records: {},
   laps: 0,
@@ -105,6 +107,21 @@ export function readProfile(store) {
     p.owned = Array.isArray(data.owned)
       ? data.owned.filter((v) => typeof v === 'string' && v.length < 16)
       : [];
+    p.tech = readTech(data.tech,p);
+    enforceTech(p);
+    if (data.tech === undefined) {
+      // Only already fitted accessories survive in a pre-store guest garage.
+      // An account replaces this list with the grants in its server ledger.
+      for (const cfg of [...p.garage,...Object.values(p.customLooks)]) {
+        for (const key of ['tow','strip']) {
+          const id=key+':'+cfg[key];
+          if (cfg[key] && !p.owned.includes(id)) p.owned.push(id);
+        }
+      }
+    }
+    for (const cfg of [...p.garage,...Object.values(p.customLooks)])
+      for (const key of ['tow','strip','leverSkin','shiftSkin'])
+        if (cfg[key] && !p.owned.includes(key+':'+cfg[key])) cfg[key]=0;
     p.settings = {
       ...drivingSettings(raw),
       sound: raw.sound !== false,
@@ -130,12 +147,10 @@ export function readProfile(store) {
       if (prev && Number.isFinite(prev.time) && prev.time > 0)
         p.records[t] = { time: prev.time, score: int(prev.score, 1e9), stars: int(prev.stars, 3) };
     }
-    // Honour best laps already saved by pre-repair versions once.
-    p.repairPoints = int(
-      data.repairPoints,
-      1e12,
-      Object.values(p.records).reduce((n, r) => n + r.score, 0)
-    );
+    // The old repair-only reserve used raw drift score. Convert it once
+    // at the same 10:1 rate as laps, and keep the old schema field at zero.
+    if (data.tech === undefined)
+      p.credits = Math.min(999999999,p.credits + Math.floor(int(data.repairPoints,1e12)/10));
     return p;
   } catch {
     return init;
@@ -154,7 +169,9 @@ export function upgrade(p, key, step = 1) {
   const part = PARTS.find((x) => x.key === key);
   if (!part || ![-1, 1].includes(step)) return false;
   const cfg = current(p);
-  cfg[key] = (cfg[key] + step + part.levels.length) % part.levels.length;
+  const level = (cfg[key] + step + part.levels.length) % part.levels.length;
+  if (partCost(p,key,level)) return false;
+  cfg[key] = level;
   return true;
 }
 export function stylePrice(p, key, value) {
@@ -181,7 +198,7 @@ export function reward(p, run) {
   const pay = run.done ? run.reward : run.earned || 0;
   const gain = Math.max(0, pay - (run.paidCredits || 0));
   run.paidCredits = pay;
-  p.credits += gain;
+  p.credits = Math.min(999999999,p.credits + gain);
   if (laps > (run.paidLaps || 0)) {
     p.laps += laps - (run.paidLaps || 0);
     run.paidLaps = laps;
@@ -214,8 +231,7 @@ export function displayBuild(p, model, classic) {
   const custom = { ...cfg };
   for (const key of Object.keys(classicParts)) {
     const v = previous[key];
-    const free = key === 'strip' || key === 'tow';
-    custom[key] = free || stylePrice(p, key, v) === 0 ? v : DEFAULT_CONFIG[key];
+    custom[key] = stylePrice(p, key, v) === 0 ? v : DEFAULT_CONFIG[key];
   }
   return custom;
 }

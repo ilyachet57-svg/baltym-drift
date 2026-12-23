@@ -5,10 +5,13 @@ import { costLabel, spikes, spikePrices } from './spikes.js';
 import { icon } from './icons.js';
 import { plateText, regionText, encodePlate } from './plates.js';
 
-const order = ['wheels','wing','kit','shell','plate','steering','knob','gloves','vinyl','lights'];
+const order = ['wheels','wing','kit','shell','plate','steering','knob','gloves','vinyl','lights',
+  'tow','strip','leverSkin','shiftSkin'];
 const catalog = order.map(k => STYLES.find(it => it.key === k));
-const angles = [-1.22, -2.47, -0.75, -1.08, -Math.PI, 0, 0, 0, -1.57, -0.35];
-const names = ['Диски','Спойлеры','Обвесы','Кузов','Номера','Рули','Ручки КПП','Перчатки','Ливреи','Свет'];
+const angles = [-1.22, -2.47, -0.75, -1.08, -Math.PI, 0, 0, 0, -1.57, -0.35, -0.46, -0.35, 0, 0];
+const names = ['Диски','Спойлеры','Обвесы','Кузов','Номера','Рули','Ручки КПП','Перчатки','Ливреи','Свет',
+  'Петли','На лобовое','Ручник','Кулиса'];
+const cameras = {tow:'frontHook',strip:'windscreen',leverSkin:'levers',shiftSkin:'levers'};
 const fitNotes = {
   kit: ['Штатные бамперы', 'Два бампера и пороги', 'Бамперы, пороги и диффузор', 'Бамперы, защита и свет'],
   shell: ['Заводские арки', 'Фендеры · по 20 мм на сторону',
@@ -29,12 +32,31 @@ const palette = {
   plate: ['#c5d5e0','#f4f4ee','#c9edff','#ffd564'],
   vinyl: ['#ff6530','#87d5ff','#b1becd','#31ecd2'],
   lights: ['#ffc979','#92dfff','#fff091'],
+  tow: ['#8798ab','#ff4936','#ffdb06'],
+  strip: ['#8798ab','#66b0ff','#ff693b','#ffdb06'],
+  leverSkin: ['#8798ab','#56caff','#ffd37b'],
+  shiftSkin: ['#8798ab','#56caff','#ffd37b'],
 };
 function sample(key,i) {
   const spokes = n => Array.from({length:n}, (_,j) =>
     '<path transform="rotate('+j*360/n+' 24 24)" d="M22 22L21 8H27L26 22Z" fill="currentColor" stroke="none"/>').join('');
   let shape;
   switch (key) {
+    case 'tow':
+      shape = '<path d="M17 14V5H31V14Z" stroke="#a8bdce"/><circle cx="24" cy="9.5" r="1.5" fill="#a8bdce"/>' +
+        (i ? '<path d="M19 18C19 27 10 28 14 36C18 44 31 44 35 36C39 28 29 27 29 18Z" stroke-width="5"/><path d="M18 18H30M18 22H30" stroke="#162435"/>' :
+          '<path d="M13 21L35 41M35 21L13 41"/>');
+      break;
+    case 'strip':
+      shape = '<path d="M10 10H38L45 37H3Z" stroke="#a8bdce"/><path d="M10 10H38L40 17H8Z" fill="currentColor"/>' +
+        (i ? '<path d="M14 13H16M32 13H34M21 13H27" stroke="#112141"/>' : '');
+      break;
+    case 'leverSkin':
+      shape = '<path d="M7 39H42V44H7Z" stroke="#98abbc"/><path d="M13 38L20 16H26L20 38Z"/><path d="M22 18L26 5" stroke-width="10"/><path d="M18 14L27 17M21 7L30 10" stroke="'+(i===2?'#831d3d':'#182838')+'"/><circle cx="17" cy="34" r="2"/>';
+      break;
+    case 'shiftSkin':
+      shape = '<path d="M5 31L14 23H34L43 31V39H5ZM5 31H43" fill="currentColor" fill-opacity=".26"/><path d="M16 26L21 18H27L32 26ZM24 18V10M10 35H13M35 35H38" stroke-width="3"/><circle cx="24" cy="8" r="5" stroke="#98abbc"/>';
+      break;
     case 'wheels':
       shape = '<circle cx="24" cy="24" r="20" stroke="#647285" stroke-width="4"/><circle cx="24" cy="24" r="17"/>' +
         (i === 4 ? '<circle cx="24" cy="24" r="11" stroke-dasharray="4.3 4.34" stroke-width="7"/>' : spokes([10,6,8,18,8,5,12][i])) +
@@ -103,7 +125,7 @@ export class FittingRoom {
     this.item = catalog[tab];
     this.choose(current(this.p)[this.item.key]);
     this.view(angles[tab]);
-    this.world.storeView = this.item.key;
+    this.world.storeView = cameras[this.item.key] || this.item.key;
   }
   view(angle) {
     this.world.orbitTarget = angle;
@@ -195,8 +217,12 @@ export class FittingRoom {
     if (['fit-wallet','fit-order','fit-refresh','fit-confirm'].includes(id)) return this.payment(id,value);
     if(this.page)return;
     if (id === 'fit-tab' && catalog[value]) this.select(+value);
-    else if (id === 'fit-view' && this.item.key === 'kit') {
-      this.view(value === 'back' ? -2.46 : -0.68);
+    else if (id === 'fit-view' && ['kit','tow'].includes(this.item.key)) {
+      const rear = value === 'back';
+      if (this.item.key === 'tow') {
+        this.world.storeView = rear ? 'rearHook' : 'frontHook';
+        this.view(rear ? -2.68 : -0.46);
+      } else this.view(rear ? -2.46 : -0.68);
     }
     else if (id === 'fit-try') {
       const i = Number(value);
@@ -237,7 +263,10 @@ export class FittingRoom {
     const price = stylePrice(p,key,i), short = price - balance;
     const plate = key === 'plate' && i !== 0;
     const active = cfg[key] === i && (!plate || cfg.reg === draft.reg && cfg.area === draft.area);
-    const cabin = ['steering','gloves','knob'].includes(key);
+    const trim = cameras[key]==='levers';
+    const cabin = trim || ['steering','gloves','knob'].includes(key);
+    const note = trim ? 'Отделка · Механизм за очки в «Зимнем корче»' :
+      key==='tow' ? 'Передняя и задняя' : fitNotes[key]?.[i];
     const prior = root.querySelector('.fitList'), scroll = prior?.dataset.slot === key ? prior.scrollTop : 0;
     const cells = item.levels.map((title,j) => {
       const cost = stylePrice(p,key,j), fitted = cfg[key]===j;
@@ -249,8 +278,8 @@ export class FittingRoom {
         <div class="fitBar"><button data-action="fit-back">${icon('back')}${this.back==='home'?'Меню':'Гараж'}</button>
         <div class="fitCar"><button data-action="prev-car" aria-label="Предыдущая">${icon('prev')}</button>ВАЗ-${CARS[p.model].id}<button data-action="next-car" aria-label="Следующая">${icon('next')}</button></div></div>
         <div class="fitCaption"><small>${active ? 'На машине' : 'Примерка'}</small><strong>${displayName(draft,key,i,item.levels[i])}</strong>
-        ${fitNotes[key] ? '<span class="fitDetail">'+fitNotes[key][i]+'</span>' : world.lite ? '<span>Вид сверху · Все детали видны в 3D</span>' : cabin ? '<span>Вид из салона</span>' : '<span>Поверни машину пальцем</span>'}</div>
-        ${key==='kit' && !world.lite ? '<div class="fitViews"><button data-action="fit-view" data-value="front">Спереди</button><button data-action="fit-view" data-value="back">Сзади</button></div>' : ''}
+        ${note ? '<span class="fitDetail">'+note+'</span>' : world.lite ? '<span>Вид сверху · Все детали видны в 3D</span>' : cabin ? '<span>Вид из салона</span>' : '<span>Поверни машину пальцем</span>'}</div>
+        ${['kit','tow'].includes(key) && !world.lite ? '<div class="fitViews"><button data-action="fit-view" data-value="front">Спереди</button><button data-action="fit-view" data-value="back">Сзади</button></div>' : ''}
       </div>
       <section class="fitPanel">
         <header><h2>Магазин</h2><button class="fitWallet" data-action="fit-wallet" aria-label="Пополнить Шипы">Шипы ${spikes(balance)}<b>＋</b></button></header>

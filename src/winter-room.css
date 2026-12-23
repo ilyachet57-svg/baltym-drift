@@ -23,7 +23,8 @@
 .winterPanel header span {font-size:12px}
 .winterPanel header span .icon,.winterPanel footer button .icon {width:17px;height:17px}
 .winterPanel footer button:disabled {color:#bbd1e5;opacity:.73}
-.winterPanel nav {grid-template-columns:repeat(5,minmax(0,1fr))}
+.fitPanel.winterPanel nav {grid-template-columns:repeat(4,minmax(0,1fr))}
+.fitPanel.winterPanel nav button {grid-column:auto}
 .winterPanel nav button {font-size:clamp(11px,1vw,13px)}
 .winterList {display:flex;flex-direction:column;gap:9px;padding:1px 2px 3px 0}
 .winterList > * {flex-shrink:0}
@@ -52,7 +53,7 @@
 .winterPart h3 {display:flex;align-items:center;justify-content:space-between;margin:0 0 9px}
 .winterPart h3 span {font-size:12px;color:#82e6fb}
 .winterPart div {display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:5px}
-.winterPart button {background:#d7eaff0b;color:#dbe9f4;min-height:40px;padding:4px;font-size:13px;font-weight:690;line-height:1.1;border-radius:7px;white-space:normal}
+.winterPart button {display:block;min-width:0;overflow-wrap:anywhere;background:#d7eaff0b;color:#dbe9f4;min-height:40px;padding:4px;font-size:13px;font-weight:690;line-height:1.1;border-radius:7px;white-space:normal}
 .winterPart button[aria-pressed=true],.winterRoom .fitViews button[aria-pressed=true] {
   background:#145366;box-shadow:inset 0 0 0 1px #58d7ef;color:#effeff
 }
@@ -76,7 +77,6 @@
   .winterList[data-section="2"] .winterSpeed {padding:5px 8px}
   .winterList[data-section="2"] .winterPart {padding:4px 8px}
 }
-.winterRoom .fitViews {bottom:max(13px,env(safe-area-inset-bottom))}
 @media (max-width:1020px),(max-height:680px) {
   .winterPanel {gap:7px}
   .winterPanel header span {font-size:11px}
@@ -87,7 +87,8 @@
   .winterPart h3 {margin-bottom:6px}
   .winterPart p {margin-top:5px}
   .winterPart button,.winterSpeed span {font-size:11px}
-  .winterPart button {min-height:35px}
+  .winterPart button {min-height:37px;padding:2px;letter-spacing:-.15px}
+  .winterPart button small {font-size:10px;margin-top:1px}
   .winterRecipe {gap:8px;grid-template-columns:17% 1fr 13px}
   .winterRecipe small {font-size:11px;margin:2px 0 3px}
   .winterList p,.winterRecipe em {font-size:12px}
@@ -95,8 +96,6 @@
   .winterCaption {bottom:max(9px,env(safe-area-inset-bottom))}
   .winterCaption small {font-size:10px}
   .winterCaption strong {font-size:21px}
-  .winterRoom .fitViews {bottom:max(8px,env(safe-area-inset-bottom))}
-  .winterRoom .fitViews button {font-size:11px;padding:0 7px}
 }
 @media (max-height:460px) {
   .winterPanel {gap:5px}
@@ -111,14 +110,28 @@
   .fitPanel footer:has(.goWinter) {gap:3px;font-size:9.5px}
   .fitPanel footer:has(.goWinter) button {white-space:normal}
 }
-@media (max-width:775px) {
-  .winterStyle strong {font-size:15px}
-  .winterStyle small {letter-spacing:.8px}
-  .winterRoom .fitViews button {padding:0 5px}
-}
-@media (max-width:645px) and (orientation:landscape),(max-width:335px) {
-  .winterStyle {display:none}
-  .winterCaption:not(.winterStyle) small {font-size:9px;letter-spacing:1px}
-  .winterCaption:not(.winterStyle) strong {font-size:17px}
+
+.winterPanel header span,.techPrice,.winterPart button small {color:#ffd092}
+.winterPart button small {display:block;font:600 10px var(--numbers);margin-top:3px}
+.winterRecipe .techPrice {font:700 11px var(--numbers);white-space:nowrap;margin-left:7px;display:inline-block}
+.winterPanel .fitOrder button.techShort:disabled {background:#332c28;color:#ffcb98;opacity:1}
+.trimLinks {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#99dfef}
+.trimLinks button {background:#143749;border-radius:8px;display:flex;align-items:center;font-size:12px;padding:8px;gap:5px}
+.trimLinks .icon {width:13px;height:13px}
+.winterPanel footer span {white-space:nowrap}
+.techReceipt h3 {margin:0 0 7px;font-size:15px}
+.techReceipt div {display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;padding:7px 0;border-top:1px solid #b1dbff24}
+.techReceipt b {white-space:nowrap;color:#ffd092}
+.techReceipt p {margin-top:8px}
+.techReceipt {padding:4px 5px}
+.winterPanel footer button {white-space:normal;line-height:1.1}
+@media (max-width:645px) and (orientation:landscape),(max-width:355px) {
+  .winterCaption small {font-size:9px;letter-spacing:1px}
+  .winterCaption strong {font-size:17px}
   .winterPanel nav button {font-size:10px}
+  .winterPanel footer,.winterPanel footer button {font-size:10px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .winterPart [aria-pressed=true], .winterRecipe[aria-pressed=true] {animation:techSnap .18s ease-out}
+  @keyframes techSnap {from{transform:scale(.977)}to{transform:scale(1)}}
 }

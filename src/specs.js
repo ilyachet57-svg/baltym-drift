@@ -120,6 +120,10 @@ export const STYLES = [
   { key: 'knob', title: 'Ручки КПП', levels: ['Заводская', 'Янтарь', 'Алюминий', 'Самурай'], costs: [0, 200, 320, 480] },
   { key: 'gloves', title: 'Перчатки', levels: ['Графит', 'Огонь', 'Лёд', 'Лайм', 'Сакура'], costs: [0, 250, 300, 350, 400] },
   { key: 'plate', title: 'Номера', levels: ['По стартовому №', 'Свой номер', 'Чёрная серия', 'Золото'], costs: [0, 300, 550, 900] },
+  { key: 'tow', title: 'Петли', levels: ['Штатные', 'Красные', 'Жёлтые'], costs: [0, 100, 100] },
+  { key: 'strip', title: 'Полоса', levels: ['Штатная', 'Балтым', 'Дай угла', 'Зимний корч'], costs: [0, 100, 100, 100] },
+  { key: 'leverSkin', title: 'Ручник', levels: ['Штатный', 'Лёд · синий', 'Золото · бордо'], costs: [0, 100, 200] },
+  { key: 'shiftSkin', title: 'Кулиса', levels: ['Штатная', 'Лёд · синяя', 'Золото · бордо'], costs: [0, 100, 200] },
 ];
 export const DEFAULT_CONFIG = {
   tires: 0,
@@ -131,6 +135,8 @@ export const DEFAULT_CONFIG = {
   hydro: 0,
   strip: 0,
   tow: 0,
+  leverSkin: 0,
+  shiftSkin: 0,
   vinyl: 0,
   wheels: 0,
   wing: 0,
@@ -156,8 +162,6 @@ export function cleanConfig(raw = {}) {
   cfg.area = index(raw?.area, 999) || 196;
   cfg.paint = index(raw?.paint, PAINT.length - 1);
   for (const key of ['flywheel','shifter','hydro']) cfg[key] = index(raw?.[key], 1);
-  cfg.strip = index(raw?.strip, 3);
-  cfg.tow = index(raw?.tow, 2);
   for (const p of [...PARTS, ...STYLES]) cfg[p.key] = index(raw?.[p.key], p.levels.length - 1);
   return cfg;
 }

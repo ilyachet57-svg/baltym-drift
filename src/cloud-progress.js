@@ -1,3 +1,4 @@
+import { techList, techValue } from './hardware.js';
 import { KEY, readProfile, setCollection } from './profile.js';
 import { CARS, DEFAULT_CONFIG, STYLES } from './specs.js';
 import { LESSONS } from './school-track.js';
@@ -11,7 +12,7 @@ const HONORS = 'baltym-cup-honors-v1';
 // identity, pending runs, login credentials, recordings or room data.
 const fields = [
   'name', 'avatar', 'country', 'enrolled', 'credits', 'repairPoints', 'dents',
-  'model', 'garage', 'tuning', 'savedSetups', 'owned', 'customLooks', 'records', 'laps', 'school',
+  'model', 'garage', 'tuning', 'tech', 'savedSetups', 'owned', 'customLooks', 'records', 'laps', 'school',
 ];
 const select = (p) => Object.fromEntries(fields.map((k) => [k, p[k]]));
 // Only cosmetic options sold for in-game credits. Real-money entitlements
@@ -39,7 +40,8 @@ export function normalizeProgress(input) {
     !row(p) ||
     p.enrolled !== true ||
     typeof p.name !== 'string' ||
-    !fields.every((k) => p[k] !== undefined) ||
+    !fields.every((k) => k === 'tech' || p[k] !== undefined) ||
+    (p.tech !== undefined && !Array.isArray(p.tech)) ||
     !amount(p.credits) ||
     !amount(p.repairPoints) ||
     !amount(p.laps) ||
@@ -112,16 +114,14 @@ export function mergeProgress(local, remote, wallet) {
   // the same starting balance and may have spent it on different parts.
   const a = account.profile,
     g = guest.profile;
-  if (wallet) {
-    // Paid items never contribute to the points economy, even on restore.
-    a.credits = Math.max(a.credits,g.credits);
-    setCollection(a,wallet.grants);
-  } else {
-    // Only v25 offline fixtures/saves can contain credits spent on styles.
-    const earned = Math.max(a.credits + spent(a), g.credits + spent(g));
+  // A second device can have the pre-purchase balance. Compare lifetime
+  // earnings, then subtract the unique parts once, never Spike purchases.
+  const invested = p => techValue(p.tech) + (wallet ? 0 : spent(p));
+  const earned = Math.max(a.credits + invested(a), g.credits + invested(g));
+  a.tech = techList([...a.tech,...g.tech]);
+  if (!wallet)
     a.owned = [...prices.keys()].filter((id) => a.owned.includes(id) || g.owned.includes(id));
-    a.credits = Math.max(0, earned - spent(a));
-  }
+  a.credits = Math.max(0, earned - invested(a));
   a.laps = Math.max(a.laps, g.laps);
   a.school = a.school.map((stars, i) => Math.max(stars, g.school[i]));
   a.savedSetups = a.savedSetups.map((tune, i) => tune ?? g.savedSetups[i]);

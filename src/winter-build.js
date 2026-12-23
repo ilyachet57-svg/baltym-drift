@@ -1,3 +1,4 @@
+import { adjustments, invoice, techList } from './hardware.js';
 import { CARS, PARTS } from './specs.js';
 import { current, saveProfile } from './profile.js';
 import { matchesSetup, mechanicalSetup, personalSetup } from './tuning.js';
@@ -59,24 +60,14 @@ export function benchSections(model) {
       onOff('shifter','Кулиса КПП','Штатная','Короткоходная','На 30% меньше пауза при смене передачи. Ручка КПП остаётся твоей.'),
       onOff('hydro','Ручник','Обычный','Вертикальный','Гидроручник быстрее схватывает и отпускает задние колёса. Усилие прежнее.'),
     ]},
-    {name:'Стиль',rows:[
-      {key:'strip',title:'Полоса на лобовое',options:['Штатная','Балтым','Дай угла','Зимний корч'].map((v,i)=>choice(i,v))},
-      {key:'tow',title:'Буксировочные петли',options:[choice(0,'Штатно'),choice(1,'Красные'),choice(2,'Жёлтые')],
-        note:'Петли спереди и сзади. Крепление зависит от бампера.'},
-    ]},
+
   ];
 }
 
-export function assembled(p) {
-  const {strip,tow} = current(p);
-  return {...personalSetup(p),strip,tow};
-}
-export function sameBuild(a,b) {
-  return matchesSetup(a,b) && a.strip===b.strip && a.tow===b.tow;
-}
-
+export const assembled = personalSetup;
+export const sameBuild = matchesSetup;
 export function stageBuild(prev,recipe) {
-  return {...mechanicalSetup(recipe,recipe.tune),strip:prev.strip,tow:prev.tow};
+  return mechanicalSetup(recipe,recipe.tune);
 }
 
 // Commit a preview only after the local save succeeds. Do not copy preview
@@ -85,14 +76,28 @@ export function mountBuild(p, draft, remember, store) {
   const i=p.model;
   const {tune,...levels}=mechanicalSetup(draft,draft.tune);
   const next={...p,garage:p.garage.slice(),tuning:p.tuning.slice(),savedSetups:p.savedSetups.slice()};
-  const strip=Number.isInteger(draft.strip)&&draft.strip>=0&&draft.strip<=3 ? draft.strip : 0;
-  const tow=Number.isInteger(draft.tow)&&draft.tow>=0&&draft.tow<=2 ? draft.tow : 0;
-  next.garage[i]={...current(p),...levels,strip,tow};
+  const {cost,add}=invoice(p,{...levels,tune});
+  if (!Number.isSafeInteger(p.credits) || cost > p.credits) return false;
+  next.credits=p.credits-cost;
+  next.tech=techList([...p.tech,...add]);
+  next.garage[i]={...current(p),...levels};
   next.tuning[i]=tune;
   if (remember) next.savedSetups[i]=mechanicalSetup(levels,tune);
   if (!saveProfile(next,store)) return false;
+  p.credits=next.credits;
+  p.tech=next.tech;
   Object.assign(current(p),next.garage[i]);
   p.tuning[i]=tune;
   if (remember) p.savedSetups[i]=next.savedSetups[i];
+  return true;
+}
+
+export function unlockAdjustment(p,key,store) {
+  if (!Object.hasOwn(adjustments,key) || p.tech.includes(key)) return false;
+  const cost=adjustments[key].price;
+  if (!Number.isSafeInteger(p.credits) || cost>p.credits) return false;
+  const tech=techList([...p.tech,key]), credits=p.credits-cost;
+  if (!saveProfile({...p,tech,credits},store)) return false;
+  Object.assign(p,{tech,credits});
   return true;
 }

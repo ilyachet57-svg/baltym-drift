@@ -142,8 +142,8 @@ try {
   const fixed = await profile(p);
   assert.equal(fixed.dents[0], 0);
   assert.equal(fixed.dents[1], 1);
-  assert.equal(fixed.repairPoints, after.repairPoints - bill);
-  assert.equal(fixed.credits, after.credits);
+  assert.equal(fixed.repairPoints, 0);
+  assert.equal(fixed.credits, after.credits - bill);
   await p.waitForFunction(() => window.baltym.world.driver.dents?.bits === 0);
   await p.reload();
   await ready(p);

@@ -28,7 +28,31 @@ const vehicleSelector = (p) => {
     </button>${btn('next', 'next-car', 'Следующая машина')}
   </div>`;
 };
-export function home(p) {
+const mileagePrize = () => `${spikes('1 000')} Шипов`;
+export function mileageBadge(data) {
+  const label = data?.won ? 'Твоя победа' : data?.done ? 'Приз разыгран' : 'Первому за 10 000 км';
+  return `<span>${label}</span><b>${mileagePrize()}</b>${icon('next')}`;
+}
+export function mileageRules({ data, linked, error }) {
+  const fmt = m => m < 1000 ? m + ' м' : (m / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 3 }) + ' км';
+  const meter = (title, m) => `<div class="kmLine"><span>${title}</span><b>${fmt(m)}</b>
+    <progress max="10000000" value="${m}" aria-label="${title}"></progress></div>`;
+  const info = data?.won ? 'Ты первым проехал 10 000 км! Приз на счёте.' :
+    data?.done ? 'Финиш! Победитель получил приз.' : 'Кто первым проедет 10 000 км, получит весь приз.';
+  return panel('Марафон Балтыма', `
+    <div class="kmPrize">${icon('trophy')}<strong>${mileagePrize()}</strong><span>${info}</span></div>
+    <div class="kmProgress" role="status">
+      ${data && linked ? meter('Твой пробег',data.metres) : ''}
+      ${data ? meter('Лидер',data.leader) : ''}
+      ${error || (!data ? 'Проверяем пробег…' : '')}
+    </div>
+    ${data?.done ? '' : `<p>Все начинают с нуля. ${linked ? '' : 'Войди в профиль перед стартом. '}Катай в соло, в паре, на свободном льду или в зачёте Кубка. Тренировки, показы и повторы не считаются.</p>
+    <p>Нужен интернет. Сервер считает пробег с момента подключения к заезду и автоматически начисляет приз первому на финише.</p>`}
+    ${!linked && !data?.done ? action('profile','Войти в профиль') :
+      error ? action('mileage','Обновить') : ''}
+    `, 'kmRules');
+}
+export function home(p, race) {
   const t = TRACKS[p.track];
   return `<section class="home safe">
     <header class="mainTop">
@@ -56,6 +80,7 @@ export function home(p) {
         </div>
       </div>
     </div>
+    <button class="kmBadge" data-action="mileage">${mileageBadge(race)}</button>
     <div class="homeCar">${vehicleSelector(p)}</div>
     <div class="how">
       <button class="homeDaily" data-action="daily" aria-label="Задания дня и зачёт недели">${icon('flag')}<span>Задания</span></button>
@@ -184,7 +209,7 @@ export function garage(p, style, preview, selected) {
       <div class="garageHeader"><h2>Гараж</h2><span>${c.mass} кг · ${c.lock}°</span></div>
       ${tabs('category', ['Тюнинг', 'Вид', 'Кузов' + (p.dents[p.model] ? ' <i class="dentDot"></i>' : '')], fix ? 2 : style ? 1 : 0)}
       <div class="garageParts">${fix ? bodyShop(p, selected) : style ? visuals(p, preview) : mechanical(p)}</div>
-      <p class="garageFoot" ${fix ? 'hidden' : ''}>${preview ? 'Примерка. Нажми на цену для покупки.' : style ? 'Бесплатные детали ставятся сразу.' : 'Меняй детали и настройки бесплатно.'}</p>
+      <p class="garageFoot" ${fix ? 'hidden' : ''}>${preview ? 'Примерка. Нажми на цену для покупки.' : style ? 'Шипы меняют только внешний вид.' : 'Техника за очки · одна покупка на все машины'}</p>
       ${action('start', 'На старт')}
     </div>
   </section>`;
@@ -199,7 +224,8 @@ export function help(assist = 2) {
     <div>${icon('hand')}<p><b>Режим «Сам»</b>С началом заноса поверни руль в сторону скольжения задней оси. Пробуй держать газ около 60%. Добавляй тягу для увеличения угла или приотпусти педаль, чтобы выровняться. Резкий сброс меняет баланс.</p></div>
     <div>${icon('hand')}<p><b>Ручник</b>Нажми ручник или пробел. Веди палец вниз, чтобы ослабить ручник. С автовыжимом веди вбок для перегазовки, затем вниз для выхода на тяге. Усилие и перегазовка меняются в «Педали и КПП».</p></div>
     <div>${icon('engine')}<p><b>КПП и сцепление</b>Включаются отдельно в «Педали и КПП». На механике меняй передачи кнопками «−» и «+» или Q и E. Задняя идёт после нейтрали. Для срыва колёс выжми сцепление (X), добавь газ и отпусти сцепление.</p></div>
-    <div>${icon('tune')}<p><b>Настройка машины</b>В настройках выбери «Машина». Для точных поправок газом выбери «Парный», для большего выворота — «Угол». «Запомнить» сохранит твой вариант для этой машины. Детали и настройка бесплатны.</p></div>
+    <div>${icon('tune')}<p><b>Техника за очки</b>В «Зимнем корче» примеряй сборки бесплатно. Плати только за новые детали. Они доступны всем твоим машинам. «Запомнить» сохраняет конфиг для выбранной модели. Ремонт тоже оплачивается очками.</p></div>
+    <div>${icon('shop')}<p><b>Внешний вид за Шипы</b>В магазине выбирай диски, обвесы, петли и отделку салона. Шипы можно купить или выиграть. Оформление ручника и кулисы не меняет отклик.</p></div>
     <div>${icon('trophy')}<p><b>Очки</b>Нужны от 22 км/ч и угол от 12°. Подержи занос, свяжи дуги чистой перекладкой и подведи корму к жёлтым вешкам. Разворот сжигает серию. Круги на одном месте перестают приносить очки.</p></div>
     <div>${icon('users')}<p><b>Парный дрифт</b>Скользите в одну сторону с зазором до 1,75 м. Через 4 с зазор до 75 см даёт ×8. Лёгкое касание и быстрая перекладка сохраняют серию.</p></div>
     <div>${icon('flag')}<p><b>Свободный заезд</b>Выбери ∞ в разделе «Трассы». Награды сохраняются каждый круг. В паузе можно завершить заезд и забрать очки текущего круга.</p></div>

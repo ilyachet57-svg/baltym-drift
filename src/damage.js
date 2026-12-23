@@ -42,30 +42,24 @@ export function repairBill(bits, zone = -1) {
   let cost = 0;
   for (let i = 0; i < PANELS.length; i++) {
     const k = dent(bits, i);
-    if (k && (zone === -1 || zone === i)) cost += 50 + 70 * k;
+    if (k && (zone === -1 || zone === i)) cost += 5 + 7 * k;
   }
   return cost;
 }
 export function repair(p, zone = -1) {
   const bits = p.dents[p.model];
   const cost = repairBill(bits, zone);
-  if (!cost || !Number.isSafeInteger(p.repairPoints) || p.repairPoints < cost) return false;
-  p.repairPoints -= cost;
+  if (!cost || !Number.isSafeInteger(p.credits) || p.credits < cost) return false;
+  p.credits -= cost;
   p.dents[p.model] = zone === -1 ? 0 : bits & ~(7 << (3 * zone));
   return true;
 }
-// Only banked drift points can be spent. Gross race totals and the
-// leaderboard never change on repair. The ledger also covers open sessions.
+// Reward settlement owns all earnings, including open sessions.
 export function recordBody(p, run) {
   if (!run?.car || run.cup || run.mode === 'practice' || run.practice66) return false;
   const model = run.model ?? p.model,
     bits = cleanDents(run.car.dents);
-  const gain = Math.max(0, Math.floor(run.score || 0) - (run.paidPoints || 0));
-  if (p.dents[model] === bits && !gain) return false;
+  if (p.dents[model] === bits) return false;
   p.dents[model] = bits;
-  if (gain) {
-    run.paidPoints = (run.paidPoints || 0) + gain;
-    p.repairPoints = Math.min(1e12, p.repairPoints + gain);
-  }
   return true;
 }

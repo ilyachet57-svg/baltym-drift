@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { Batch } from '../src/geometry.js';
 import {
   brakeHousing, brakePivot, brakeSweep, quickShift,
-  selectorHousing, shortDrop, shortTravel, verticalLever,
+  selectorHousing, shortDrop, shortTravel, tunnelFinish, verticalLever,
 } from '../src/tunnel.js';
 
 test('Independent cockpit mechanisms clear both seat rails and stay within the interior batch budget', () => {
@@ -44,4 +44,24 @@ test('Raised gate keeps a distinct but shorter first-to-second lever throw', () 
   const full = 2*0.165*Math.sin(0.22);
   const shortened = 2*(0.165-shortDrop)*Math.sin(0.22*shortTravel);
   assert.ok(shortened > 0.5*full && shortened < 0.7*full);
+});
+
+test('Trim colours are baked into the same brackets and moving lever geometry',()=>{
+  assert.equal(tunnelFinish(0), null);
+  for (const assemble of [
+    (batch,finish)=>brakeHousing(batch,brakePivot,finish), verticalLever,
+    (batch,finish)=>selectorHousing(batch,-0.005,0.64,-0.016,finish), quickShift,
+  ]) {
+    const [factory,blue,gold] = [0,1,2].map(n=>{
+      const batch = new Batch();
+      assemble(batch,tunnelFinish(n));
+      return batch;
+    });
+    for (const trim of [blue,gold]) {
+      assert.deepEqual(trim.p,factory.p);
+      assert.deepEqual(trim.idx,factory.idx);
+      assert.notDeepEqual(trim.col,factory.col);
+    }
+    assert.notDeepEqual(blue.col,gold.col);
+  }
 });

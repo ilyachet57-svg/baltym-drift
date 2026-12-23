@@ -328,6 +328,7 @@ test('Preview is read only and the previous drift build survives a Classic swap 
     },
   };
   p.model = 1;
+  p.tech = ['engine:3'];
   p.garage[1].engine = 3;
   p.garage[1].paint = 7;
   assert.ok(legacyPurchase(p, 'wheels', 3));

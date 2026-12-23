@@ -11,7 +11,8 @@
   border:1px solid #e6f4ff44;border-radius:10px;background:#0a1a2cca;white-space:nowrap}
 .fitBar>button {padding:0 12px}
 .fitCar button {width:39px;height:40px}
-.fitCaption {position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:max(5%,env(safe-area-inset-left));text-shadow:0 1px 5px #071322}
+.fitCaption {position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:max(5%,env(safe-area-inset-left));right:4%;text-shadow:0 1px 5px #071322}
+.fitStage:has(.fitViews) .fitCaption {right:calc(4% + 180px)}
 .fitCaption small {text-transform:uppercase;display:block;font-weight:800;letter-spacing:1.9px;color:#ffca76;font-size:11px}
 .fitCaption strong {display:block;font:clamp(20px,3.8vw,40px) var(--display);margin:3px 0}
 .fitCaption span {font-size:13px;font-weight:550}
@@ -22,6 +23,7 @@
 .fitViews button:active,.fitViews button:focus-visible {background:#334f69}
 .fitViews button+button {box-shadow:-1px 0 #cfe5ff40}
 @media (max-width:780px),(max-height:610px) {
+  .fitStage:has(.fitViews) .fitCaption {right:146px}
   .fitViews {bottom:max(6px,env(safe-area-inset-bottom));right:8px;gap:0}
   .fitViews button {padding:0 8px;min-height:35px;font-size:11px}
 }
@@ -41,8 +43,9 @@
 .fitPanel h2 {font:italic clamp(18px,2.4vw,27px) var(--display);text-transform:uppercase}
 .fitWallet {display:flex;align-items:center;gap:8px;font-size:11px;color:#bbcede}
 .fitPanel header .money {font:650 17px var(--numbers);color:#ffd579;letter-spacing:.5px}
-.fitPanel nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;}
-.fitPanel nav button {height:42px;background:#ffffff0b;font-size:clamp(10px,1.08vw,13px);font-weight:620;line-height:1.06;border-radius:7px;color:#c9d8e6;}
+.fitPanel nav {display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:4px;}
+.fitPanel nav button {grid-column:span 4;height:42px;background:#ffffff0b;font-size:clamp(10px,1.08vw,13px);font-weight:620;line-height:1.06;border-radius:7px;color:#c9d8e6;}
+.fitPanel nav button:nth-child(n+11) {grid-column:span 5}
 .fitPanel nav button[aria-pressed=true] {background:var(--accent);color:white}
 .fitList {min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7492ad33 transparent}
 .fitCells {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
@@ -110,6 +113,19 @@
 @media (max-width:355px) {
   .fitPanel nav button {font-size:9.5px}
   .fitCells button>span {font-size:11px}
+}
+@media (max-height:350px), (max-aspect-ratio:19/20) and (max-height:610px) {
+  .fitPanel nav {row-gap:2px}
+  .fitPanel nav button {height:29px}
+  .fitPanel {gap:4px}
+  .fitCells button {min-height:44px;padding-block:4px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .fitCells button[aria-pressed=true] .partSample {animation:fitSampleIn .2s ease-out}
+}
+@keyframes fitSampleIn {
+  from {opacity:.72;transform:scale(.88)}
+  to {opacity:1;transform:scale(1)}
 }
 .spikes {display:inline-flex;align-items:center;gap:3px;color:#8cecff;font:750 14px var(--numbers);vertical-align:middle}
 .spikes svg {width:14px;height:16px;flex-shrink:0}
