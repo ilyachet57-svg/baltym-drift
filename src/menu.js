@@ -1,3 +1,4 @@
+import { spikes } from './spikes.js';
 import { PARTNERS, partnerId } from './partners.js';
 import { cloudField } from './cloud-ui.js';
 import { shopForm, startingPrice } from './shop.js';
@@ -162,7 +163,7 @@ function visuals(p, preview) {
       price = stylePrice(p, key, v);
     return `<div class="styleLine">
        <b>${part.title}</b>
-       ${price ? `<button data-action="apply-style" class="purchase">${credits(price)}</button>` : ''}
+       ${price ? `<button data-action="apply-style" class="purchase">${spikes(price)}</button>` : ''}
        <div class="selectPart">
         <button data-action="style-previous" data-value="${key}" aria-label="${part.title} назад">${icon('prev')}</button>
         <span>${part.levels[v]}</span>

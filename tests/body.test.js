@@ -1,3 +1,4 @@
+import { legacyPurchase } from './legacy-shop.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,7 +24,6 @@ import {
   saveProfile,
   applyBuild,
   displayBuild,
-  buyStyle,
   isClassic,
 } from '../src/profile.js';
 
@@ -330,7 +330,7 @@ test('Preview is read only and the previous drift build survives a Classic swap 
   p.model = 1;
   p.garage[1].engine = 3;
   p.garage[1].paint = 7;
-  assert.ok(buyStyle(p, 'wheels', 3));
+  assert.ok(legacyPurchase(p, 'wheels', 3));
   const before = structuredClone(p);
   for (const [i] of CARS.entries()) assert.ok(isClassic(displayBuild(p, i, true)));
   assert.deepEqual(p, before);

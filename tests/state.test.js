@@ -42,6 +42,8 @@ test('garage, role, cockpit and personal bests survive saving', () => {
   reward(p, next);
   assert.equal(p.laps, 2);
   assert.deepEqual(p.records[1], { score: 4212, time: 69.7, stars: 2 });
+  assert.equal(buyStyle(p, 'wheels', 3), false);
+  p.owned.push('wheels:3');
   assert.equal(buyStyle(p, 'wheels', 3), true);
   const remaining = p.credits;
   p.model = 1;

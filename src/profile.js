@@ -1,3 +1,4 @@
+import { spikePrices, ownedList } from './spikes.js';
 import { schoolStars } from './school-track.js';
 import { DEFAULT_PARTNER, partnerId } from './partners.js';
 import { avatarId } from './avatars.js';
@@ -159,17 +160,19 @@ export function upgrade(p, key, step = 1) {
 export function stylePrice(p, key, value) {
   const style = STYLES.find((s) => s.key === key);
   if (!style || !Number.isInteger(value) || value < 0 || value >= style.costs.length) return undefined;
-  return p.owned.includes(key + ':' + value) ? 0 : style.costs[value];
+  return p.owned.includes(key + ':' + value) ? 0 : spikePrices[key][value];
 }
 export function buyStyle(p, key, value) {
-  const cost = stylePrice(p, key, value);
-  if (!Number.isFinite(cost) || cost > p.credits) return false;
-  if (cost) {
-    p.credits -= cost;
-    p.owned.push(key + ':' + value);
-  }
+  if (stylePrice(p, key, value) !== 0) return false;
   current(p)[key] = value;
   return true;
+}
+export function setCollection(p,grants) {
+  p.owned = ownedList(grants);
+  for (const cfg of [...p.garage,...Object.values(p.customLooks)]) {
+    for(const {key} of STYLES)
+      if (key in cfg && stylePrice(p,key,cfg[key]) !== 0) cfg[key]=DEFAULT_CONFIG[key];
+  }
 }
 export function reward(p, run) {
   if (run.mode === 'practice' || run.practice66 || run.cup) return 0;

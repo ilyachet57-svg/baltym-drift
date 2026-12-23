@@ -692,7 +692,8 @@ function openParts() {
   const from = screen;
   changeScreen('garage');
   world.repairSpot = preview = null;
-  fitting = new FittingRoom(p,ui,world,from,()=>cloud.schedule(),toast);
+  const room = new FittingRoom(p,ui,world,from,()=>cloud.schedule(),toast,cloud,()=>dialog('profile'),()=>fitting===room);
+  fitting = room;
   drawSetup();
 }
 function openRepairs() {
@@ -745,6 +746,8 @@ function dispatch(id, value) {
   const n = Number(value);
   if (screen === 'inspect') return leaveShowroom(world.inspection.act(id, n));
   if (fitting && !popup) {
+    if (fitting.busy) return;
+    if (id === 'escape' && fitting.page) return fitting.action('fit-close');
     if (id === 'fit-back' || id === 'escape') {
       const back = fitting.back;
       switchMenu(back);
@@ -1016,12 +1019,9 @@ function dispatch(id, value) {
   }
   if (id === 'style-next' || id === 'style-previous') return chooseStyle(value, id === 'style-next' ? 1 : -1);
   if (id === 'apply-style' && preview) {
-    if (buyStyle(p, preview.key, preview.value)) {
-      save();
-      sound.ping(510, 2);
-      preview = null;
-      refreshGarage();
-    } else toast('Не хватает кредитов');
+    const {key,value} = preview;
+    openParts();
+    fitting?.preview(key,value);
     return;
   }
   if (id === 'cabin') return dialog('cabin');
@@ -1218,6 +1218,8 @@ for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
     drag = null;
   });
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !popup && fitting?.page==='receipt' && !fitting.busy)
+    fitting.action('fit-refresh');
   if (document.hidden) {
     controls.reset();
     sound.mute();
@@ -1525,12 +1527,15 @@ async function boot() {
     if (!world.lite && restartLight()) return;
     throw error;
   }
-  cloud.start().then(orderDraft);
+  cloud.start().then(()=>{
+    orderDraft();
+    if (fitting && !popup && !fitting.busy && !ui.querySelector('.fitPlate:focus-within')) drawSetup();
+  });
   const manualInvite = arrival?.manual;
   openAddress(manualInvite);
   arrival?.done();
   loading.hidden = true;
-  if (world.lite) toast('Лёгкий режим · Вид сверху');
+  if (world.lite && !fitting) toast('Лёгкий режим · Вид сверху');
   window.addEventListener('hashchange', () => openAddress(manualInvite));
   requestAnimationFrame(frame);
   if (import.meta.env.PROD) {

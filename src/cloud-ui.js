@@ -137,7 +137,7 @@ export class CloudPanel {
     const cloud = this.cloud;
     const a = cloud.active() ? cloud.account : null;
     const turn = this.draw(a ? 'Твоё сохранение' : 'Облачный профиль', a
-      ? `<p id="cloudStatus"></p><div class="cloudRef">Номер профиля <b>${a.id}</b></div>
+      ? `<p id="cloudStatus"></p>${a.wallet ? `<p>Шипы · ${a.wallet.balance} &nbsp; Деталей в коллекции · ${a.wallet.grants.length}</p>` : ''}<div class="cloudRef">Номер профиля <b>${a.id}</b></div>
         <p>Укажи этот номер при заказе личной машины. Код восстановления никому не отправляй.</p>
         <div id="cloudPurchases" hidden></div>
         <div id="cloudTelegramSlot"></div>
@@ -258,7 +258,7 @@ export class CloudPanel {
     if (!data) return this.error(message(new Error('invalid')));
     this.draw('Профиль найден', `<b class="cloudName" id="cloudName"></b>
       <p>Круги · ${data.profile.laps} &nbsp; Победы в Кубке · ${data.cup.reduce((s,c)=>s+c.wins,0)}</p>
-      <p>${this.cloud.profile.enrolled ? 'Объединим покупки и лучшие результаты. Ник и настройки машины возьмём из облака.' : 'Восстановим гараж, покупки и награды. Настройки управления останутся на этом устройстве.'}</p>
+      <p>${this.cloud.profile.enrolled ? 'Объединим лучшие результаты. Покупки, Шипы, ник и настройки машины возьмём из облака.' : 'Восстановим гараж, покупки и награды. Настройки управления останутся на этом устройстве.'}</p>
       ${action('Confirm', this.cloud.profile.enrolled ? 'Объединить прогресс' : 'Восстановить', 'primary')}`);
     $('cloudName').textContent = data.profile.name;
     $('cloudConfirm').onclick = e => this.task(e.currentTarget, () => this.accept(result));
@@ -278,7 +278,7 @@ export class CloudPanel {
     this.close();
   }
   disconnect() {
-    this.draw('Отключить облако?', `<p>Этот браузер сохранит локальный прогресс. Для повторного входа понадобится личный код или привязанный Telegram.</p>
+    this.draw('Отключить облако?', `<p>Прогресс останется на устройстве. Шипы и купленные детали доступны в твоём профиле. Для повторного входа понадобится личный код или привязанный Telegram.</p>
       ${action('Disconnect','Отключить на устройстве')}${action('Done','Оставить подключённым','primary')}`);
     $('cloudDisconnect').onclick = e => this.task(e.currentTarget, async () => {
       await this.cloud.leave();

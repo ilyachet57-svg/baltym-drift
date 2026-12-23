@@ -1,4 +1,4 @@
-import { KEY, readProfile } from './profile.js';
+import { KEY, readProfile, setCollection } from './profile.js';
 import { CARS, DEFAULT_CONFIG, STYLES } from './specs.js';
 import { LESSONS } from './school-track.js';
 import { CUP_TRACKS } from './cup-course.js';
@@ -101,7 +101,7 @@ export function snapshotProgress(profile, store, stats) {
   return normalizeProgress({ v: 1, profile, cup: records.rows, honors: journal.rows });
 }
 
-export function mergeProgress(local, remote) {
+export function mergeProgress(local, remote, wallet) {
   if (local == null || remote == null) return normalizeProgress(local ?? remote);
   const guest = normalizeProgress(local),
     account = normalizeProgress(remote);
@@ -112,13 +112,21 @@ export function mergeProgress(local, remote) {
   // the same starting balance and may have spent it on different parts.
   const a = account.profile,
     g = guest.profile;
-  const earned = Math.max(a.credits + spent(a), g.credits + spent(g));
-  a.owned = [...prices.keys()].filter((id) => a.owned.includes(id) || g.owned.includes(id));
-  a.credits = Math.max(0, earned - spent(a));
+  if (wallet) {
+    // Paid items never contribute to the points economy, even on restore.
+    a.credits = Math.max(a.credits,g.credits);
+    setCollection(a,wallet.grants);
+  } else {
+    // Only v25 offline fixtures/saves can contain credits spent on styles.
+    const earned = Math.max(a.credits + spent(a), g.credits + spent(g));
+    a.owned = [...prices.keys()].filter((id) => a.owned.includes(id) || g.owned.includes(id));
+    a.credits = Math.max(0, earned - spent(a));
+  }
   a.laps = Math.max(a.laps, g.laps);
   a.school = a.school.map((stars, i) => Math.max(stars, g.school[i]));
   a.savedSetups = a.savedSetups.map((tune, i) => tune ?? g.savedSetups[i]);
   a.customLooks = { ...g.customLooks, ...a.customLooks };
+  if (wallet) setCollection(a,wallet.grants);
   for (const [i, best] of Object.entries(g.records)) {
     const current = a.records[i] || best;
     a.records[i] = {

@@ -12,7 +12,7 @@ function setup() {
   const store = { getItem:()=>data, setItem:(_,s)=>{data=s;} };
   return {p,store};
 }
-test('fitting purchases are atomic and unlock the whole garage, without altering race specs',()=>{
+test('only unlocked parts can be installed and unlock the whole garage, without altering race specs',()=>{
   const {p,store}=setup(), initial = structuredClone(p);
   assert.equal(installPart(p,'shell',3,0,196,store),false);
   assert.equal(installPart(p,'gloves',1,0,196,{setItem(){throw Error()}}),false);
@@ -23,12 +23,17 @@ test('fitting purchases are atomic and unlock the whole garage, without altering
   for(const part of STYLES) {
     for(const [v,cost] of part.costs.entries()){
       const before=p.credits;
+      if(cost) {
+        assert.ok([100,200,300].includes(stylePrice(p,part.key,v)));
+        assert.equal(installPart(p,part.key,v,encodePlate('А777ВЕ'),96,store),false);
+        p.owned.push(part.key+':'+v);
+      } else assert.equal(stylePrice(p,part.key,v),0);
       for(let model=0;model<3;model++){
         p.model=model;
         const spec=vehicleSpec(current(p));
         assert.ok(installPart(p,part.key,v,encodePlate('А777ВЕ'),96,store));
         assert.equal(stylePrice(p,part.key,v),0);
-        assert.equal(p.credits,before-cost);
+        assert.equal(p.credits,before);
         assert.deepEqual(vehicleSpec(current(p)),spec);
         assert.equal(readProfile(store).garage[model][part.key],v);
       }

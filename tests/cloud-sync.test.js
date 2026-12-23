@@ -1,8 +1,9 @@
+import { legacyPurchase } from './legacy-shop.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Cloud, cloudRequest } from '../src/cloud.js';
 import { snapshotProgress } from '../src/cloud-progress.js';
-import { KEY, newProfile, readProfile, saveProfile, buyStyle } from '../src/profile.js';
+import { KEY, newProfile, readProfile, saveProfile } from '../src/profile.js';
 import { Statistics } from '../src/stats.js';
 import { GITHUB } from '../src/hosts.js';
 
@@ -155,7 +156,7 @@ test('a new device restores a purchase, then loads changes from the first device
   const api = service(t);
   const first = browser().cloud;
   await first.connect(api.read());
-  assert.ok(buyStyle(first.profile, 'vinyl', 3));
+  assert.ok(legacyPurchase(first.profile, 'vinyl', 3));
   await api.tick();
   assert.equal(api.rev, 1);
   const other = browser(newProfile());
@@ -181,7 +182,7 @@ test('HTTP 409 preserves both devices’ unlocks and retries with the returned r
   const api = service(t, saved('Первый'));
   const { cloud } = browser();
   await cloud.connect(api.read());
-  assert.ok(buyStyle(cloud.profile, 'wheels', 2));
+  assert.ok(legacyPurchase(cloud.profile, 'wheels', 2));
   cloud.profile.school[1] = 2;
   const remote = saved('Второй');
   remote.profile.school[0] = 3;
@@ -397,4 +398,27 @@ test('a late 401 cannot sign out a newly connected session for the same account'
   assert.equal(cloud.account.token, second);
   assert.equal(sessions.get(id).token, second);
   assert.equal(api.calls.filter((c) => c.action === 'logout').length, 1);
+});
+test('paid wardrobe follows the account, cannot be imported from a guest and leaves no paid items on logout',async t=>{
+  const api=service(t,saved('Пилот'));
+  const {cloud,store}=browser();
+  cloud.profile.owned=['vinyl:3'];
+  cloud.profile.garage[0].vinyl=3;
+  const amount=cloud.profile.credits;
+  const wallet={balance:100,grants:['wheels:3'],count:2,pending:[]};
+  await cloud.connect({...api.read(),wallet});
+  assert.deepEqual(cloud.profile.owned,['wheels:3']);
+  assert.equal(cloud.profile.garage[0].vinyl,0);
+  assert.equal(cloud.profile.credits,amount);
+  cloud.request=async()=>({wallet:{balance:0,grants:['wheels:3','gloves:1'],count:3,pending:[]}});
+  await cloud.shop('buyPart',{item:'gloves:1',amount:100});
+  assert.equal(cloud.account.wallet.balance,0);
+  assert.equal(cloud.profile.credits,amount);
+  assert.equal(cloud.read().profile.wallet,undefined);
+  assert.deepEqual(cloud.profile.owned,['wheels:3','gloves:1']);
+  cloud.profile.garage[0].gloves=1;
+  await cloud.leave();
+  assert.deepEqual(readProfile(store).owned,['vinyl:3']);
+  assert.equal(readProfile(store).garage[0].gloves,0);
+  await assert.rejects(cloud.shop('topup',{amount:100}),/login/);
 });

@@ -1,6 +1,7 @@
+import { legacyPurchase } from './legacy-shop.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KEY, newProfile, readProfile, buyStyle, applyBuild, stylePrice } from '../src/profile.js';
+import { KEY, newProfile, readProfile, applyBuild, stylePrice } from '../src/profile.js';
 import { rememberSetup } from '../src/tuning.js';
 import { Statistics } from '../src/stats.js';
 import { CupRecords } from '../src/cup-series.js';
@@ -59,9 +60,9 @@ test('restore a whole career on a fresh device without changing controls or publ
   original.garage[1].paint = 18;
   original.tuning[1].diff = 60;
   rememberSetup(original);
-  assert.ok(buyStyle(original, 'wheels', 3));
+  assert.ok(legacyPurchase(original, 'wheels', 3));
   applyBuild(original, 1, true);
-  assert.ok(buyStyle(original, 'vinyl', 3));
+  assert.ok(legacyPurchase(original, 'vinyl', 3));
 
   const cup = new CupRecords(phone);
   cup.save(2, 80, 1);
@@ -104,9 +105,9 @@ test('two diverging saves union unlocks once while keeping the account identity 
   const phone = memory(), tablet = memory();
   const a = pilot('Аккаунт'), b = pilot('Гость');
   a.credits = b.credits = 1650;
-  assert.ok(buyStyle(a, 'wheels', 2));
-  assert.ok(buyStyle(b, 'vinyl', 3));
-  assert.ok(buyStyle(b, 'wheels', 2));
+  assert.ok(legacyPurchase(a, 'wheels', 2));
+  assert.ok(legacyPurchase(b, 'vinyl', 3));
+  assert.ok(legacyPurchase(b, 'wheels', 2));
   a.school[0] = 3;
   b.school[0] = 1;
   b.school[2] = 2;
@@ -149,8 +150,8 @@ test('two diverging saves union unlocks once while keeping the account identity 
 
 test('a guest login cannot mint another starting wallet or refund already spent credits', () => {
   const account = pilot(), guest = pilot('Гость');
-  assert.ok(buyStyle(account, 'vinyl', 3));
-  assert.ok(buyStyle(guest, 'wheels', 3));
+  assert.ok(legacyPurchase(account, 'vinyl', 3));
+  assert.ok(legacyPurchase(guest, 'wheels', 3));
   const remote = snapshotProgress(account, memory());
   const local = snapshotProgress(guest, memory());
   const empty = snapshotProgress(pilot(), memory());

@@ -1,6 +1,8 @@
 import { STYLES, CARS } from './specs.js';
 import { current, buyStyle, stylePrice, saveProfile } from './profile.js';
-import { icon, credits } from './icons.js';
+import { walletPanel } from './parts-wallet.js';
+import { costLabel, spikes, spikePrices } from './spikes.js';
+import { icon } from './icons.js';
 import { plateText, regionText, encodePlate } from './plates.js';
 
 const order = ['wheels','wing','kit','shell','plate','steering','knob','gloves','vinyl','lights'];
@@ -73,11 +75,13 @@ export function installPart(p, key, value, reg, area, store) {
 }
 
 export class FittingRoom {
-  constructor(p, root, world, back, sync, toast) {
-    Object.assign(this,{p,root,world,back,sync,toast});
+  constructor(p, root, world, back, sync, toast, cloud, login, isOpen) {
+    Object.assign(this,{p,root,world,back,sync,toast,cloud,login,isOpen});
     this.select(0);
   }
   select(tab) {
+    this.page='';
+    this.receipt=null;
     this.tab = tab;
     this.item = catalog[tab];
     this.choose(current(this.p)[this.item.key]);
@@ -94,7 +98,82 @@ export class FittingRoom {
     if (this.item.key==='plate' && i && !this.draft.reg)
       this.draft.reg = encodePlate(plateText(cfg));
   }
+  preview(key,value) {
+    const tab=catalog.findIndex(part=>part.key===key);
+    if(tab<0)return;
+    this.select(tab);
+    this.choose(value);
+    this.draw();
+  }
+  install(bought=false) {
+    const {key}=this.item;
+    if (!installPart(this.p,key,this.draft[key],this.draft.reg,this.draft.area))
+      return this.toast(bought?'Покупка в коллекции. Повтори установку':'Не удалось сохранить на устройстве');
+    this.sync();
+    this.toast(bought?'Куплено для всех машин · Установлено':'Установлено');
+  }
+  async payment(id,value) {
+    if(this.busy)return;
+    const {cloud,draft,item:{key}}=this;
+    const sku=key+':'+draft[key];
+    const price=stylePrice(this.p,key,draft[key]);
+    const buying=id==='fit-confirm', order=id==='fit-order';
+    if(buying && (this.page!=='confirm'||value!==sku||!price))return;
+    if(order && (this.page!=='packs'||![100,200,300].includes(+value)))return;
+    if(!cloud.active()) {
+      this.page='login';
+      return this.draw();
+    }
+    const before=cloud.account.wallet?.balance||0;
+    this.busy=true;
+    this.draw();
+    try {
+      const w=await cloud.shop(buying?'buyPart':order?'topup':'wallet',
+        buying?{item:sku,amount:price}:order?{amount:+value}:{});
+      if(!this.isOpen())return;
+      this.waiting=false;
+      if(buying && w.grants.includes(sku)){
+        this.page='';
+        this.install(true);
+      } else if (order) {
+        this.receipt=w.pending.find(o=>o.amount===Number(value));
+        this.page=this.receipt?'receipt':'packs';
+      } else if (id==='fit-refresh' && this.receipt && w.pending.some(o=>o.id===this.receipt.id)) {
+        this.waiting=true;
+        this.page='receipt';
+      } else {
+        this.receipt=null;
+        const cost=stylePrice(this.p,key,draft[key]);
+        this.page=id==='fit-wallet'?'packs':cost>w.balance?'packs':cost?'confirm':'';
+        if(w.balance>before) this.toast('Зачислено '+(w.balance-before)+' Шипов');
+        else if(id==='fit-refresh') this.toast('На счёте '+w.balance+' Шипов');
+        else if(price&&!cost) this.toast('Деталь уже в коллекции');
+      }
+    } catch(e) {
+      this.page='error';
+      this.reason=e.status===401?'Сессия истекла. Войди снова через профиль.':
+        e.status===409?'Профиль ещё сохраняется. Повтори через несколько секунд.':
+        e.status===429?'Слишком много запросов. Попробуй через несколько минут.':
+        'Нет ответа от магазина. Проверь баланс и коллекцию перед повторной покупкой.';
+      if(e.status===401) await cloud.leave().catch(()=>{});
+    } finally {
+      this.busy=false;
+      if(this.isOpen()) this.draw();
+    }
+  }
   action(id, value) {
+    if(id==='fit-close') {
+      this.receipt=null;
+      this.page='';
+      return this.draw();
+    }
+    if(id==='fit-login') {
+      this.page='';
+      this.draw();
+      return this.login();
+    }
+    if (['fit-wallet','fit-order','fit-refresh','fit-confirm'].includes(id)) return this.payment(id,value);
+    if(this.page)return;
     if (id === 'fit-tab' && catalog[value]) this.select(+value);
     else if (id === 'fit-try') {
       const i = Number(value);
@@ -108,11 +187,8 @@ export class FittingRoom {
       if (value !== key + ':' + i) return;
       if (key === 'plate' && i && !this.readPlate()) return;
       const price = stylePrice(this.p,key,i);
-      if (price > this.p.credits) return;
-      if (!installPart(this.p,key,i,this.draft.reg,this.draft.area))
-        return this.toast('Не удалось сохранить. Кредиты остались на счёте');
-      this.sync();
-      this.toast(price ? 'Куплено для всех машин · Установлено' : 'Установлено');
+      if (price) return this.payment('fit-apply');
+      this.install();
     } else if (id === 'fit-reset') this.select(this.tab);
     else if (id === 'fit-look') {
       if (!this.readPlate()) return;
@@ -131,9 +207,11 @@ export class FittingRoom {
     return true;
   }
   draw() {
+    if(this.draft.model!==this.p.model)this.select(this.tab);
     const {p,world,root,item,tab,draft} = this;
+    const balance=this.cloud.active()?this.cloud.account.wallet?.balance||0:0;
     const cfg = current(p), key = item.key, i = draft[key];
-    const price = stylePrice(p,key,i), short = price - p.credits;
+    const price = stylePrice(p,key,i), short = price - balance;
     const plate = key === 'plate' && i !== 0;
     const active = cfg[key] === i && (!plate || cfg.reg === draft.reg && cfg.area === draft.area);
     const cabin = ['steering','gloves','knob'].includes(key);
@@ -141,7 +219,7 @@ export class FittingRoom {
     const cells = item.levels.map((title,j) => {
       const cost = stylePrice(p,key,j), fitted = cfg[key]===j;
       return `<button data-action="fit-try" data-value="${j}" aria-pressed="${i===j}">
-        ${sample(key,j)}<span>${title}<small>${fitted ? 'Установлено' : cost ? credits(cost) : item.costs[j] ? 'В коллекции' : 'Бесплатно'}</small></span></button>`;
+        ${sample(key,j)}<span>${title}<small>${fitted ? 'Установлено' : cost ? costLabel(cost) : spikePrices[key][j] ? 'В коллекции' : 'Бесплатно'}</small></span></button>`;
     }).join('');
     root.innerHTML = `<section class="fitting">
       <div class="fitStage">
@@ -151,16 +229,20 @@ export class FittingRoom {
         ${world.lite ? '<span>Вид сверху · Все детали видны в 3D</span>' : cabin ? '<span>Вид из салона</span>' : '<span>Поверни машину пальцем</span>'}</div>
       </div>
       <section class="fitPanel">
-        <header><h2>Магазин</h2><span class="fitWallet">Кредиты ${credits(p.credits)}</span></header>
+        <header><h2>Магазин</h2><button class="fitWallet" data-action="fit-wallet" aria-label="Пополнить Шипы">Шипы ${spikes(balance)}<b>＋</b></button></header>
         <nav aria-label="Категории деталей">${names.map((name,j)=>`<button data-action="fit-tab" aria-pressed="${tab===j}" data-value="${j}">${name}</button>`).join('')}</nav>
         <div class="fitList" data-slot="${key}">
         ${plate ? `<div class="fitPlate"><input id="fitLetters" aria-label="Буквы и цифры номера" maxlength="6" value="${plateText(draft)}" autocomplete="off" spellcheck="false"><input id="fitRegion" aria-label="Регион" inputmode="numeric" maxlength="3" value="${regionText(draft)}"><button data-action="fit-look">Примерить</button></div>` : ''}
         <div class="fitCells">${cells}</div></div>
         <div class="fitOrder"><button data-action="fit-reset" ${active?'disabled':''} aria-label="Отменить примерку">${icon('back')}</button>
-        <button data-action="fit-apply" data-value="${key}:${i}" ${active||short>0?'disabled':''}>${active ? 'Установлено' : short>0 ? 'Не хватает '+credits(short) : price ? 'Купить и установить '+credits(price) : 'Установить'}</button></div>
-        <footer><span>${short>0 ? '10 очков заезда = 1 кредит' : 'Одна покупка для всех авто'}</span><button data-action="shop">Своя Жига по фото ${icon('next')}</button></footer>
-      </section></section>`;
+        <button data-action="fit-apply" data-value="${key}:${i}" ${active?'disabled':''}>${active ? 'Установлено' : short>0 ? 'Пополнить на '+short+' ₽' : price ? 'Купить за '+price+' Шипов' : 'Установить'}</button></div>
+        <footer><span>${price ? '1 Шип = 1 ₽ · Для всех авто' : 'Одна покупка для всех авто'}</span><button data-action="shop">Своя Жига по фото ${icon('next')}</button></footer>
+      ${this.page||this.busy?walletPanel(this,price):""}</section></section>`;
     const list = root.querySelector('.fitList');
+    if(this.page||this.busy){
+      for(const node of root.querySelectorAll('.fitStage,.fitPanel > :not(.spikeSheet)')) node.inert=true;
+      root.querySelector('.spikeSheet button')?.focus({preventScroll:true});
+    }
     list.scrollTop = scroll;
     const selected = list.querySelector('[aria-pressed=true]');
     if (!plate && selected) {
