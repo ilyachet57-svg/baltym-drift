@@ -348,13 +348,26 @@ export function makeCockpit(body, maps, cfg) {
       0.053 - 0.01 * i
     );
   }
-  lever.pipe([0, 0.118, 0.028], [0, 0.148, 0.039], 0.026, black, 16, 0.032);
-  lever.pipe([0, 0.148, 0.039], [0, 0.164, 0.042], 0.032, 0x42494e, 16, 0.023);
-  lever.pipe([0, 0.164, 0.042], [0, 0.165, 0.043], 0.018, 0x13171c, 16);
+  const knob = cfg.knob || 0;
+  const grip = [black, 0xe58925, 0xc3cdd5, 0x9b161e][knob];
+  const radius = [0.032, 0.035, 0.025, 0.021][knob];
+  const ring = (a,b,r,t,r2=r) => lever.pipe([0,a,0.043+(a-0.165)*0.3],
+    [0,b,0.043+(b-0.165)*0.3], r, t, 20, r2);
+  ring(0.113,0.146,knob === 1 ? 0.019 : radius*0.84,grip,radius);
+  ring(0.146,0.164,radius,knob ? grip : 0x42494e,0.022);
+  ring(0.164,0.165,0.019,0x13171c);
+  if (knob) ring(0.109,0.116,0.023,knob===3 ? 0xe9bc59 : steel);
+  if (knob === 3 || knob === 2) {
+    for (let j = 0; j < 6; j++) {
+      const y = 0.119 + j*0.005;
+      ring(y,y+0.002,radius*(0.9+j*0.025),knob===3 ? black : 0x707b85);
+    }
+    if (knob === 3) ring(0.145,0.15,0.023,0xe9bc59);
+  }
   const gear = lever.finish(cab);
   gear.position.set(-0.005, 0.644, -0.016);
   const gateMap = canvasMap(128, 128, (g) => {
-    g.fillStyle = '#20242b';
+    g.fillStyle = ['#20242b','#522c15','#122339','#47101d'][knob];
     g.fillRect(0, 0, 128, 128);
     g.fillStyle = g.strokeStyle = '#fff5d3';
     g.lineWidth = 5;

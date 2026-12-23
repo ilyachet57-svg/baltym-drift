@@ -4,7 +4,7 @@ import { clamp, TAU } from './math.js';
 // One indexed material for the entire cockpit seen through the windows.
 // The helmet, steering column and hands use separate pivots. The sleeves
 // blend from a stationary elbow to the wrist. Export these weights too.
-export function racer(batch, low) {
+export function racer(batch, low, cfg = {}) {
   const joints = [];
   let first = batch.p.length / 3;
   function role(id, weight = 1) {
@@ -17,7 +17,7 @@ export function racer(batch, low) {
   }
   const carbon = 0x0d141d,
     suit = 0x273449,
-    glove = 0x111c29;
+    glove = [0x111c29,0xed281e,0xe2f7ff,0xa7ef31,0xff599e][cfg.gloves || 0];
   const pearl = 0xe2e8ea,
     red = 0xd33a25,
     stripe = 0x9e1614;
@@ -64,7 +64,7 @@ export function racer(batch, low) {
   const centre = [-0.348, 0.93, -0.225],
     axis = [0, 0.38, 1];
   if (!low) {
-    batch.ring(centre, axis, 0.148, 0.014, carbon, 24, 6);
+    batch.ring(centre, axis, 0.148, 0.014, [carbon,0xaf5727,0xce2321,0xf0f3f5][cfg.steering || 0], 24, 6);
     batch.pipe(centre, [-0.348, 0.937, -0.209], 0.036, 0x32363d, 9);
     batch.box(-0.348, 1.068, -0.278, 0.029, 0.03, 0.034, 0xf3b732);
     for (const dx of [-0.141, 0, 0.141]) {

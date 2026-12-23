@@ -86,6 +86,20 @@ function arch(b, form, sign, rear) {
   const a = edge(0, 0),
     c = edge(1, 0.019);
   skin(paint, low ? [a, c] : [a, edge(0.37, 0.012), edge(0.78, 0.018), c]);
+  if (cfg.shell) {
+    const wide = cfg.shell === 3, dark = cfg.shell === 1;
+    const radius = wide ? 0.072 : 0.043;
+    const seam = edge(-1.6, 0.014), bulge = edge(-0.7, radius);
+    skin(dark ? trim : paint, [edge(-1.91, -0.003), seam, bulge, edge(0.65, radius + 0.004), c],
+      { tint: () => dark ? 0.024 : 1 });
+    if (wide || dark) {
+      bead(trim, seam, 0.004, black, 5);
+      if (!low) for (let i = 1; i < seam.length; i += 3) {
+        const [x,y,z] = bulge[i];
+        metal.pipe([x, y, z], [x + sign * 0.005, y, z], 0.006, chrome, 6);
+      }
+    }
+  }
   const lip = edge(1.13, 0.018);
   skin(classic ? metal : paint, [c, lip], { tint: () => (classic ? 0.64 : 0.77) });
   const inside = edge(1.16, 0.004);
@@ -571,6 +585,23 @@ function spoilers(b, form) {
   if (cfg.wing === 1) return;
   const z = wagon ? d.roof : d.rear - 0.089,
     base = wagon ? 1.348 : form.height(z) + 0.002;
+  if (cfg.wing === 3) {
+    const row = (y, dz) => [-1,-0.94,-0.8,-0.4,0,0.4,0.8,0.94,1].map(t =>
+      [t * (wagon ? 0.63 : 0.73), base + y - 0.041*t**4, z + dz - 0.064*t**4]);
+    const sections = [row(-0.016,-0.18), row(0.025,-0.086), row(0.119,0.068), row(0.115,0.091), row(-0.023,0.079), row(-0.016,-0.18)];
+    skin(paint, sections);
+    for (const end of [0,8]) paint.face(sections.slice(0,-1).map(s => s[end]), white);
+    bead(trim, sections[2], 0.008, black);
+    return;
+  }
+  if (cfg.wing === 4) {
+    for (const s of [-1,1]) {
+      trim.box(s*0.81,base+0.306,z+0.07,0.018,0.202,0.31,black,[-0.22,0,0]);
+      for (const y of [0.26,0.365]) b.metal.pipe([s*0.811,base+y,z+0.112],[s*0.824,base+y,z+0.112],0.009,chrome);
+    }
+    paint.box(0,base+0.363,z+0.108,1.61,0.027,0.17,white,[0.28,0,0],0.008);
+    trim.box(0,base+0.39,z+0.188,1.61,0.024,0.015,black);
+  }
   if (!cfg.wing) {
     const edge = [-0.711, -0.675, -0.555, -0.282, 0, 0.282, 0.555, 0.675, 0.711];
     const wing = (y, u) =>
@@ -607,7 +638,55 @@ function spoilers(b, form) {
   paint.box(0, base + 0.272, z + 0.143, 1.616, 0.018, 0.019, white);
 }
 
+// All accessories share existing body batches and damage transforms.
+function aero(b) {
+  const { cfg, size: d, trim, paint, metal, low } = b;
+  if (!cfg.kit) return;
+  const track = cfg.kit === 2, rally = cfg.kit === 3;
+  const front = d.nose, rear = d.tail;
+  const broad = cfg.shell === 3 ? 0.854 : 0.818;
+  const drop = track ? 0.154 : 0.187;
+  const r = low ? 0 : 0.009;
+  for (const s of [-1,1]) {
+    paint.box(s*(broad-0.037),0.237,0.08,0.09,0.113,1.64,white,null,r);
+    trim.box(s*broad,drop,0.08,0.067,0.032,1.64,black);
+    trim.box(s*broad, (drop+0.228)/2,0.08,0.019,0.228-drop,1.61,rubber);
+    if (rally) {
+      for (const z of AXLES) {
+        trim.box(0.73*s,0.19,z+0.388,0.23,0.246,0.019,0xb81812,[0.12,0,0]);
+        trim.box(0.73*s,0.132,z+0.408,0.162,0.016,0.008,white);
+      }
+    }
+  }
+  if (rally) {
+    metal.box(0,0.222,front+0.096,1.02,0.052,0.38,satin,[0.28,0,0]);
+    for (const x of [-0.312,-0.105,0.105,0.312]) {
+      trim.pipe([x,0.5,front+0.089],[x,0.5,front-0.047],0.097,black,16);
+      metal.ring([x,0.5,front-0.047],[0,0,1],0.091,0.009,chrome,16,5);
+      trim.pipe([x,0.5,front-0.047],[x,0.5,front-0.056],0.084,0xffd26a,16);
+    }
+    return;
+  }
+  for (const end of [-1,1]) {
+    const z = end === -1 ? front : rear;
+    const depth = track ? 0.33 : 0.24;
+    trim.box(0,drop,z-end*0.052,2*broad,0.038,depth,black,null,r);
+    trim.box(0,0.232,z-end*0.072,1.49,0.122,0.114,rubber);
+    paint.box(0,drop+0.032,z-end*0.002,1.53,0.035,0.116,white,null,r);
+    for (const s of [-1,1]) {
+      paint.box(s*0.619,0.248,z-end*0.065,0.33,0.136,0.194,white,[0,s*end*0.12,0],r);
+      trim.box(s*0.62,0.247,z+end*0.038,0.174,0.057,0.024,black,[0,s*end*0.12,0]);
+      if (track) trim.box(s*(broad-0.012),0.214,z-end*0.039,0.016,0.134,0.286,rubber,[0.23*end,0,0]);
+    }
+    if (track && end === 1) for (let i=-3;i<=3;i++)
+      trim.box(i*0.126,0.168,z+0.011,0.016,0.126,0.273,black,[-0.18,0,0]);
+    if (end === -1) for (const y of [0.216,0.24,0.264])
+      trim.box(0,y,z-0.012,0.91,0.008,0.037,0x35414c);
+  }
+}
+
 export function shell(b) {
+  aero(piece(b, 0, 'Body kit'));
   const form = pressing(b);
   flanks(b, form, -1);
   const right = flanks(b, form, 1);

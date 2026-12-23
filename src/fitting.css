@@ -1,0 +1,99 @@
+.fitting {
+  position:absolute; inset:0; display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(340px,38vw,505px);
+  color:var(--ice);
+}
+.fitStage {position:relative; min-width:0; min-height:0;
+  background:linear-gradient(180deg,#06111e6b,transparent 24%,transparent 63%,#061424cb);}
+.fitBar {position:absolute; top:max(12px,env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left));right:14px;
+  display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fitCar,.fitBar>button {display:flex;align-items:center;min-height:42px;gap:5px;font:14px var(--display);
+  border:1px solid #e6f4ff44;border-radius:10px;background:#0a1a2cca;white-space:nowrap}
+.fitBar>button {padding:0 12px}
+.fitCar button {width:39px;height:40px}
+.fitCaption {position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:max(5%,env(safe-area-inset-left));text-shadow:0 1px 5px #071322}
+.fitCaption small {text-transform:uppercase;display:block;font-weight:800;letter-spacing:1.9px;color:#ffca76;font-size:11px}
+.fitCaption strong {display:block;font:clamp(20px,3.8vw,40px) var(--display);margin:3px 0}
+.fitCaption span {font-size:13px;font-weight:550}
+.fitPanel {
+  min-width:0;min-height:0;
+  background:linear-gradient(156deg,#1d3044 0%,#101d2d 47%,#0a1422 100%);
+  border:1px solid #f1f8ff21;
+  display:grid;grid-template-rows:auto auto 1fr auto auto;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 16px;
+  gap:12px;pointer-events:auto;
+}
+.fitPanel header,.fitPanel footer {display:flex;align-items:center;justify-content:space-between;gap:5px}
+.fitPanel h2 {font:italic clamp(18px,2.4vw,27px) var(--display);text-transform:uppercase}
+.fitWallet {display:flex;align-items:center;gap:8px;font-size:11px;color:#bbcede}
+.fitPanel header .money {font:650 17px var(--numbers);color:#ffd579;letter-spacing:.5px}
+.fitPanel nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;}
+.fitPanel nav button {height:42px;background:#ffffff0b;font-size:clamp(10px,1.08vw,13px);font-weight:620;line-height:1.06;border-radius:7px;color:#c9d8e6;}
+.fitPanel nav button[aria-pressed=true] {background:var(--accent);color:white}
+.fitList {min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7492ad33 transparent}
+.fitCells {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.fitCells button {position:relative;min-width:0;text-align:left;justify-content:flex-start;gap:9px;padding:12px 9px;
+  min-height:78px;background:linear-gradient(130deg,#ffffff10,#ffffff04);border:1px solid #e4f5ff24;border-radius:10px}
+.fitCells button[aria-pressed=true] {border-color:#ff723c;background:linear-gradient(120deg,#f65c242b,#ff692111);box-shadow:inset 0 0 0 1px #ff692e77}
+.fitCells button[aria-pressed=true]::after {content:"";position:absolute;top:5px;right:5px;width:5px;height:5px;background:#ff7849;border-radius:50%}
+.partSample {width:clamp(35px,3.9vw,54px);height:auto;filter:drop-shadow(0 3px 4px #07111b88)}
+.fitCells button>span {font-size:clamp(12px,1.09vw,15px);font-weight:740;line-height:1.14;overflow-wrap:anywhere}
+.fitCells small {display:block;color:#9fc4dc;font-size:11px;font-weight:550;margin-top:6px}
+.fitCells .money {font-size:13px;color:#ffda8b}
+.fitOrder {display:flex;gap:7px}
+.fitOrder button {background:#ffffff12;border:1px solid #ffffff1f;border-radius:9px;height:49px;min-width:47px;font-weight:740}
+.fitOrder button:last-child {flex:1;background:var(--accent);font-size:15px}
+.fitOrder button:last-child:disabled {background:#274155;color:#b9d1e4;opacity:1}
+.fitOrder button:last-child:not(:disabled) .money svg {color:white}
+.fitPanel footer {font-size:11px;color:#b4cadc;line-height:1.2}
+.fitPanel footer button {min-height:32px;color:#ffcb78;font-weight:670;gap:3px}
+.fitPlate {display:grid;grid-template-columns:1fr 54px auto;gap:5px;margin-bottom:8px;}
+.fitPlate input {min-width:0;color:#111927;background:#eef5f8;border-radius:6px;height:41px;text-align:center;letter-spacing:1px;text-transform:uppercase;font:700 19px var(--numbers);user-select:text;-webkit-user-select:text;}
+.fitPlate button {padding:0 10px;background:#244660;font-size:13px;font-weight:650;border-radius:7px}
+.garageParts .goParts {background:#ed5a2724;color:white;border-color:#f5744066}
+.garageParts .goParts b {color:#ffa376}
+@media (max-aspect-ratio: 19/20) {
+  .fitting {grid-template-columns:100%;grid-template-rows:43% 57%}
+  .fitCaption {bottom:10px}
+  .fitCaption span {display:none}
+  .fitPanel {border-radius:18px 18px 0 0;gap:9px;padding:13px 12px max(5px,env(safe-area-inset-bottom))}
+  .fitPanel nav button {height:36px;font-size:clamp(10px,2.8vw,13px)}
+  .fitCells button {min-height:60px;padding:8px}
+  .fitPanel footer {font-size:clamp(10px,2.8vw,12px)}
+  .fitCells button {min-height:54px;padding-block:6px}
+  .fitCells small {margin-top:3px}
+  .fitCells {gap:5px}
+}
+@media (max-height:610px) {
+  .fitPanel {gap:6px;padding:8px max(11px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) 11px;}
+  .fitPanel h2 {font-size:19px}
+  .fitPanel nav button {height:32px;font-size:10.5px}
+  .fitCells {gap:5px}
+  .fitCells button {min-height:54px;padding:6px;gap:6px}
+  .fitCells small {margin-top:3px}
+  .fitOrder button {height:40px}
+  .fitPanel footer {font-size:10px}
+  .fitPanel footer button {min-height:25px}
+  .fitBar {top:max(6px,env(safe-area-inset-top));left:max(7px,env(safe-area-inset-left));right:7px}
+  .fitCar,.fitBar>button {font-size:12px;min-height:36px}
+  .fitCar button {height:35px;width:31px}
+  .fitCaption {bottom:max(6px,env(safe-area-inset-bottom))}
+  .fitCaption strong {font-size:20px;margin:1px 0}
+  .fitCaption span {display:none}
+}
+@media (max-width:740px) and (min-aspect-ratio:19/20) {
+  .fitting {grid-template-columns:1fr min(52vw,340px)}
+  .fitPanel nav button {font-size:9.5px}
+  .fitCells button>span {font-size:11px}
+  .fitBar>button {font-size:0;width:36px}
+  .fitBar>button svg {font-size:14px}
+  .fitCar {gap:1px}
+  .fitCaption strong {font-size:18px}
+}
+@media (max-width:740px) and (min-aspect-ratio:19/20), (max-width:355px) {
+  .fitWallet {font-size:0;gap:0}
+}
+@media (max-width:355px) {
+  .fitPanel nav button {font-size:9.5px}
+  .fitCells button>span {font-size:11px}
+}

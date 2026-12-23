@@ -352,9 +352,55 @@ export class World {
     ray.setFromCamera({ x: (x * 2) / width - 1, y: 1 - (y * 2) / height }, this.cam);
     return ray.intersectObjects(meshes, false)[0]?.point;
   }
+  fittingCamera(dt) {
+    const camera = this.cam, key = this.storeView;
+    const { width: w, height: h } = this.viewport;
+    const stage = this.storeStage.getBoundingClientRect();
+    const width = Math.max(1,stage.width), height = Math.max(1,stage.height);
+    const z = this.driver.center;
+    const cabin = ['gloves','knob','steering'].includes(key);
+    camera.up.set(0,1,0);
+    let span, distance;
+    if (cabin) {
+      const lever = key === 'knob';
+      const y = -0.009 * this.driver.cfg.springs;
+      const target = this.fitTarget ??= new T.Vector3();
+      target.set(lever ? -0.029 : -0.329, (lever ? 0.768 : 0.879)+y, z+(lever ? 0.002 : -0.108));
+      this.fitPose = null;
+      camera.position.set(lever ? 0.14 : -0.315, (lever ? 1.07 : 1.082)+y,z+(lever ? 0.228 : 0.263));
+      camera.lookAt(target);
+      distance = camera.position.distanceTo(target);
+      span = Math.max(lever ? 0.33 : 0.62, width/height*(lever ? 0.34 : 0.59));
+    } else {
+      this.angle = damp(this.angle,this.orbitTarget,13,dt);
+      const focus = !this.dragged;
+      const plate = focus && key === 'plate', wheel = focus && key === 'wheels';
+      const wing = focus && key === 'wing';
+      const side = wheel ? -0.68 : 0;
+      const aim = z + (plate ? 2.25 : wheel ? -1.12 : wing ? 1.94 : 0.27);
+      const y = plate ? 0.61 : wheel ? 0.42 : wing ? (this.driver.cfg.model===2 ? 1.23 : 0.94) : 0.67;
+      distance = 6.35;
+      const tight = plate || wheel || wing;
+      const extent = Math.max(plate ? 1.32 : wheel ? 1.95 : wing ? 3.2 : 5.34,
+        width/height*(plate ? 0.91 : wheel ? 1.42 : wing ? 1.81 : 3.36));
+      const slope = plate ? 0.023 : tight ? 0.118 : 0.208;
+      const pose = this.fitPose ??= {x:side, y, z:aim, span:extent, slope};
+      pose.x = damp(pose.x,side,12,dt);
+      pose.y = damp(pose.y,y,12,dt);
+      pose.z = damp(pose.z,aim,12,dt);
+      pose.slope = damp(pose.slope,slope,12,dt);
+      span = pose.span = damp(pose.span,extent,12,dt);
+      camera.position.set(pose.x+Math.sin(this.angle)*distance,pose.y+distance*pose.slope,pose.z-Math.cos(this.angle)*distance);
+      camera.lookAt(pose.x,pose.y,pose.z);
+    }
+    camera.fov = 2*Math.atan(span*h/(2*distance*width))/DEG;
+    camera.setViewOffset(w,h,(w-width)/2-stage.left,(h-height)/2-stage.top+height*0.018,w,h);
+    camera.updateMatrixWorld();
+  }
   // Off-axis projection keeps the car clear of the garage's controls.
   showcase(dt, garage = false) {
     if (this.inspection) return this.inspection.place(dt);
+    if (this.storeStage) return this.fittingCamera(dt);
     const camera = this.cam;
     const { width: w, height: h } = this.viewport;
     const aspect = w / h,
@@ -543,7 +589,9 @@ export class World {
     if (this.pendingSteel) this.promoteShell(state, mode);
     this.age += dt;
     this.ice.uniforms.clock.value = this.age;
-    this.eyes.active = mode === 3 && !this.show;
+    const fittingCabin = !!this.storeView && this.show && ['gloves','steering','knob'].includes(this.storeView);
+    this.eyes.active = (mode === 3 && !this.show) || fittingCabin;
+    if (fittingCabin) state = { ...parked, steerL: 0, steerR: 0, throttle: 0, shift: 0, rpm: 920 };
     const tier = this.performance,
       plan = this.plan,
       cam = this.cam;
@@ -583,7 +631,7 @@ export class World {
     this.ice.uniforms.mirrorPower.value = +this.mirror.enabled;
     this.ice.uniforms.held.value = +(this.mirror.enabled && !refreshIce);
     this.lakeLights.update((this.show ? this.pad : this.route).userData.lamps, state, cam, this.ice.uniforms);
-    this.driver.update(state, cam, this.lighting.sun, mode === 3 && !this.show, dt, this);
+    this.driver.update(state, cam, this.lighting.sun, this.eyes.active, dt, this);
     this.ice.light(state, this.driver, cam);
     const snow = this.show ? null : this.route.userData.snow;
     if (!this.show) {

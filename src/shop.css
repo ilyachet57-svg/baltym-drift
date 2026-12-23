@@ -36,7 +36,7 @@
     display: inline;
   }
 }
-.shopBanner {
+.shopBanner, .goParts {
   display: flex;
   gap: 0.45em;
   align-items: center;
@@ -50,11 +50,11 @@
   padding: 0.65em 0.5em;
   font-weight: 650;
 }
-.shopBanner b {
+.shopBanner b, .goParts b {
   margin-left: auto;
   white-space: nowrap;
 }
-.shopBanner .icon {
+.shopBanner .icon, .goParts .icon {
   width: 1.15em;
   height: 1.15em;
 }

@@ -155,7 +155,7 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
           [x + sign * 0.102, 0.296, z],
           [x + sign * 0.108, 0.296, z],
           0.168,
-          [0xbdbfc0, 0x45474c, 0x976333, chrome, 0x999ba0][cfg.wheels],
+          [0xbdbfc0, 0x45474c, 0x976333, chrome, 0x999ba0, 0xed507f, 0xa2e9ff][cfg.wheels],
           10
         );
         trim.pipe([x + sign * 0.108, 0.296, z], [x + sign * 0.111, 0.296, z], 0.073, 0x54575d, 6);
@@ -228,7 +228,7 @@ export function outline(body, b, crowdLights = null, mirrors = false) {
   if (cfg.wing !== 1)
     trim.box(
       0,
-      (wagon ? 1.346 : 0.824) + (cfg.wing === 2 ? 0.225 : 0.032),
+      (wagon ? 1.346 : 0.824) + (cfg.wing === 4 ? 0.34 : cfg.wing === 2 ? 0.225 : cfg.wing === 3 ? 0.105 : 0.032),
       wagon ? B : R - 0.046,
       1.5,
       0.058,

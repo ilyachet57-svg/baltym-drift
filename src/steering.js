@@ -8,7 +8,7 @@ const black = 0x0c1015,
   chrome = 0xa2a3a4;
 const normal = [0, 0, 1];
 const wheelRadius = 0.162;
-function spokes(b, count, classic) {
+function spokes(b, count, classic, style) {
   const shape = new T.Shape();
   shape.moveTo(0.029, -0.02);
   shape.lineTo(0.089, -0.015);
@@ -32,8 +32,8 @@ function spokes(b, count, classic) {
     curveSegments: 6,
   });
   for (let i = 0; i < count; i++) {
-    const a = [-0.16, Math.PI + 0.16, Math.PI * 1.5][i];
-    b.add(geo, classic ? 0x8d806d : 0x545d67, 0, 0, -0.008, [0, 0, a]);
+    const a = style === 3 ? (i + 0.5) * Math.PI / 2 : [-0.16, Math.PI + 0.16, Math.PI * 1.5][i];
+    b.add(geo, [classic ? 0x8d806d : 0x545d67, 0xd5c39c, 0x171a20, 0x3d7fa6][style], 0, 0, -0.008, [0, 0, a]);
   }
   geo.dispose();
 }
@@ -70,8 +70,10 @@ function wheel(parent, material, cfg) {
   cylinder(-0.116, -0.049, 0.031, black, 0.04);
   for (let i = 0; i < 6; i++) cylinder(-0.075 + i * 0.006, -0.072 + i * 0.006, 0.041, skin);
   cylinder(-0.042, 0.003, 0.043, black);
-  spokes(rim, 3, classic);
-  rim.ring([0, 0, 0], normal, wheelRadius, 0.016, classic ? 0x2e2927 : skin, 96, 12);
+  const style = cfg.steering || 0;
+  const leather = [classic ? 0x2e2927 : skin, 0xaf5727, 0xce2321, 0xf0f3f5][style];
+  spokes(rim, style === 1 ? 2 : style === 3 ? 4 : 3, classic, style);
+  rim.ring([0, 0, 0], normal, wheelRadius, style === 1 ? 0.013 : 0.016, leather, 96, 12);
   rim.ring([0, 0, 0.009], normal, 0.149, 0.0017, 0x080b11, 72, 5);
   rim.ring([0, 0, 0.009], normal, 0.175, 0.0014, 0x15171d, 84, 5);
   // Tangential cross-stitches on the inner edge of the suede.
@@ -85,7 +87,7 @@ function wheel(parent, material, cfg) {
       0.0034,
       0.0044,
       0.00092,
-      i % 2 === 0 ? 0xb25834 : 0x815444,
+      style ? [0,0x4c2010,0xffdb94,0x128fd7][style] : i % 2 === 0 ? 0xb25834 : 0x815444,
       [0, 0, a + (i % 2 ? 0.42 : -0.42)]
     );
   }
@@ -96,7 +98,7 @@ function wheel(parent, material, cfg) {
   }
   for (const x of [-0.011, 0.011])
     rim.pipe([x - 0.002, 0.1617, 0], [x + 0.002, 0.1617, 0], 0.0165, rubber, 14);
-  rim.pipe([-0.009, 0.162, 0], [0.009, 0.162, 0], 0.0168, marker, 18);
+  rim.pipe([-0.009, 0.162, 0], [0.009, 0.162, 0], 0.0168, [marker,0xecc17c,0xffffff,0x008cc4][style], 18);
   cylinder(0.002, 0.009, 0.043, classic ? 0x423937 : 0x232831);
   rim.ring([0, 0, 0.01], normal, 0.041, 0.0017, 0x5f6570, 40, 5);
   cylinder(0.008, 0.015, 0.029, black);
@@ -114,7 +116,9 @@ function wheel(parent, material, cfg) {
 }
 
 const round = new T.SphereGeometry(1, 12, 7);
-function glove(parent, side, material, accent) {
+function glove(parent, side, material, style) {
+  const accent = [0xeb531f,0xffc258,0x25cdfc,0x203515,0x733499][style];
+  const fabric = [0x465466,0xed281e,0xe2f7ff,0xa7ef31,0xff599e][style];
   const mount = new T.Group();
   parent.add(mount);
   const b = new Batch(material);
@@ -122,12 +126,12 @@ function glove(parent, side, material, accent) {
     b.add(round, tint, x * side, y, z, [rx, ry * side, rz * side], new T.Vector3(w, h, d));
   // Palm, then four independently curved fingers wrapped behind the rim.
   piece(0.011, -0.006, 0.024, 0.039, 0.048, 0.0195, rubber, -0.16, 0.15, 0.03);
-  piece(0.021, -0.011, 0.034, 0.03, 0.041, 0.014, 0x465466, -0.23, 0.19, -0.31);
+  piece(0.021, -0.011, 0.034, 0.03, 0.041, 0.014, fabric, -0.23, 0.19, -0.31);
   for (let j = 0; j < 4; j++) {
     const y = 0.029 - j * 0.0182,
       len = 1 - j * 0.039,
       dx = j === 0 ? -0.003 : j === 3 ? -0.004 : 0;
-    const color = j % 2 ? 0x232a32 : 0x272e36;
+    const color = style && j < 3 ? fabric : j % 2 ? 0x232a32 : 0x272e36;
     piece(0.015 + dx, y, 0.024, 0.026 * len, 0.0104, 0.0115, color, -0.02, -0.37, 0.095 - j * 0.024);
     piece(0.024 + dx, y, 0.003, 0.012 * len, 0.0103, 0.0225, color, 0.03, -0.09);
     piece(0.008 + dx, y, -0.015, 0.02 * len, 0.0093, 0.0106, 0x151a20, 0.05, 0.22);
@@ -138,7 +142,7 @@ function glove(parent, side, material, accent) {
   piece(-0.009, 0.001, 0.027, 0.015, 0.031, 0.014, 0x252b33, -0.12, -0.45, 0.48);
   piece(-0.021, 0.024, 0.018, 0.0124, 0.024, 0.0118, skin, -0.49, -0.18, 0.24);
   piece(-0.024, 0.039, 0.008, 0.011, 0.014, 0.011, rubber, -0.43, -0.12, 0.13);
-  piece(0.012, -0.046, 0.05, 0.031, 0.04, 0.025, 0x202732, -0.56, 0.16, 0.21);
+  piece(0.012, -0.046, 0.05, 0.031, 0.04, 0.025, style ? fabric : 0x202732, -0.56, 0.16, 0.21);
   for (const j of [0, 1, 2])
     piece(
       0.004 + j * 0.006,
@@ -270,8 +274,8 @@ export function steering(parent, material, cfg, gear, handbrake) {
   const lap = new T.Group();
   parent.add(lap);
   const legs = driverLegs(lap, material);
-  const left = glove(limbs, -1, material, 0xeb531f),
-    right = glove(limbs, 1, material, 0xeb531f);
+  const left = glove(limbs, -1, material, cfg.gloves || 0),
+    right = glove(limbs, 1, material, cfg.gloves || 0);
   let rotation = 0,
     reach = 0,
     grip = 0,
@@ -291,7 +295,7 @@ export function steering(parent, material, cfg, gear, handbrake) {
     const target = -(state.steerL + state.steerR) * 2.27;
     rotation = reset || !dt ? target : damp(rotation, target, 33, dt);
     rim.rotation.z = rotation;
-    lap.visible = limbs.visible = world.opts.hands !== false;
+    lap.visible = limbs.visible = world.show && world.storeView ? world.storeView === 'gloves' : world.opts.hands !== false;
     if (!limbs.visible) return;
     legs(state);
     // At large lock the suede slides through the palms instead of tying the

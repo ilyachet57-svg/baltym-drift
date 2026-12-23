@@ -17,6 +17,8 @@ import './cup.css';
 import './qual.css';
 import './awards.css';
 import './shop.css';
+import './fitting.css';
+import { FittingRoom } from './fitting.js';
 import './school.css';
 import { schoolGrid, schoolResult } from './school-ui.js';
 import { LESSONS, schoolTrack, saveLesson, schoolLink } from './school-track.js';
@@ -131,6 +133,7 @@ let screen = 'boot',
   run = null,
   coach,
   style = false,
+  fitting = null,
   preview = null;
 let lastTime = 0,
   accumulator = 0,
@@ -225,6 +228,11 @@ function changeScreen(next) {
   iceChat.close();
   if (screen === 'replay' && next !== 'replay') replays.stop();
   if (next !== 'garage' && world) world.repairSpot = null;
+  if (fitting) {
+    world.storeView = world.storeStage = world.fitPose = fitting = null;
+    world.orbitTarget = -0.835;
+    world.dragged = false;
+  }
   if (screen === 'inspect' && next !== 'inspect') world.inspection?.close();
   music.hide();
   $('toast').classList.remove('on');
@@ -283,6 +291,11 @@ function showLocation() {
 function drawSetup() {
   showLocation();
   world.parkedDents = p.dents[p.model];
+  if (fitting && screen === 'garage') {
+    fitting.draw();
+    worldDirty = true;
+    return;
+  }
   ui.innerHTML = screen === 'garage' ? menu.garage(p, style, preview, world.repairSpot?.index) : menu.home(p);
   world.setCar({ ...current(p), ...(preview ? { [preview.key]: preview.value } : {}) });
   worldDirty = true;
@@ -319,6 +332,7 @@ function switchMenu(dest = 'home') {
       '#ice',
       '#stats',
       '#shop',
+      '#parts',
       '#cupstats',
       '#awards',
       '#clips',
@@ -489,6 +503,7 @@ function startLinkedSession() {
   if (location.hash === '#graphics') return dialog('graphics');
   if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
   if (location.hash === '#repair') return openRepairs();
+  if (location.hash === '#parts') return openParts();
   if (location.hash === '#rooms') network.directory.show();
   else if (location.hash === '#meet') network.meeting.open();
   else if (location.hash === '#convoy') start('pair', LOT_ID, 0, 0, { lead: true, daylight: 2, lapLimit: 0 });
@@ -672,6 +687,14 @@ function focusDent(zone) {
     world.dragged = true;
   }
 }
+function openParts() {
+  if (fitting || popup || !['garage','home'].includes(screen)) return;
+  const from = screen;
+  changeScreen('garage');
+  world.repairSpot = preview = null;
+  fitting = new FittingRoom(p,ui,world,from,()=>cloud.schedule(),toast);
+  drawSetup();
+}
 function openRepairs() {
   switchMenu('garage');
   style = 'repair';
@@ -686,6 +709,7 @@ function refreshGarage(reset = false) {
 }
 function changeCar(n) {
   p.model = mod(p.model + n, CARS.length);
+  if (fitting) fitting.select(fitting.tab);
   focusDent();
   preview = null;
   save();
@@ -720,6 +744,20 @@ function dispatch(id, value) {
   if (id === 'mic' && (!network.active || !network.ready)) return;
   const n = Number(value);
   if (screen === 'inspect') return leaveShowroom(world.inspection.act(id, n));
+  if (fitting && !popup) {
+    if (id === 'fit-back' || id === 'escape') {
+      const back = fitting.back;
+      switchMenu(back);
+      if (back === 'garage') { style = true; refreshGarage(true); }
+      return;
+    }
+    if (id.startsWith('fit-')) {
+      fitting.action(id,value);
+      worldDirty = true;
+      return;
+    }
+  }
+  if (id === 'parts' || (id === 'shop' && screen === 'home')) return openParts();
   if (id.startsWith('qual-') || (popup === 'qual' && id === 'escape')) return qual.handle(id, n);
   if (id === 'cup-speed' && run?.demo && screen === 'drive') {
     run.slow = !run.slow;
@@ -1153,7 +1191,8 @@ canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
     return;
   }
-  if (popup || !['home', 'garage'].includes(screen)) return;
+  if (popup || !['home', 'garage'].includes(screen) ||
+    (fitting && ['steering','knob','gloves'].includes(world.storeView))) return;
   drag = { x: e.clientX, id: e.pointerId, a: world.orbitTarget };
   canvas.setPointerCapture(e.pointerId);
 });

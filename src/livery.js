@@ -1,3 +1,4 @@
+import { plateText, regionText } from './plates.js';
 import { canvasMap } from './geometry.js';
 import { random } from './math.js';
 
@@ -130,17 +131,19 @@ export function decalAtlas(config, reduced = false) {
       g.restore();
     }
     // Plate and windscreen banners share the same atlas as the side graphics.
-    g.fillStyle = '#12151b';
+    const plate = plateText(config), night = config.plate > 1;
+    const type = config.plate === 3 ? '#ffcf68' : night ? '#eaf5ff' : ink;
+    g.fillStyle = night ? type : '#12151b';
     g.fillRect(0, 768, 560, 122);
-    g.fillStyle = '#f6f6ee';
+    g.fillStyle = night ? '#111520' : '#f6f6ee';
     g.fillRect(5, 773, 550, 112);
-    g.fillStyle = ink;
+    g.fillStyle = type;
     g.fillRect(420, 773, 5, 112);
-    lettering(g, 'Т', 49, 839, 74, ink);
-    lettering(g, '0' + num, 177, 835, 108, ink, 194);
-    lettering(g, 'ВТ', 345, 839, 74, ink, 125);
-    lettering(g, '196', 485, 814, 64, ink, 108);
-    lettering(g, 'RUS', 461, 863, 23, ink, 55);
+    lettering(g, plate[0], 49, 839, 74, type);
+    lettering(g, plate.slice(1,4), 177, 835, 108, type, 194);
+    lettering(g, plate.slice(4), 345, 839, 74, type, 125);
+    lettering(g, regionText(config), 485, 814, 64, type, 108);
+    lettering(g, 'RUS', 461, 863, 23, type, 55);
     for (const [i, c] of ['white', '#214f9b', '#d12d2d'].entries()) {
       g.fillStyle = c;
       g.fillRect(497, 850 + i * 8, 42, 8);

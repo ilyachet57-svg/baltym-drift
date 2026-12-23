@@ -427,5 +427,5 @@ export function cabin(b) {
   trim.box(0, 0.831, 1.259, 1.457, 0.076, 0.698, black);
   driver.box(0, 1.238, -0.192, 0.22, 0.064, 0.026, rubber);
   driver.pipe([0, 1.24, -0.192], [0, 1.343, -0.162], 0.014, black);
-  racer(driver, low);
+  racer(driver, low, cfg);
 }

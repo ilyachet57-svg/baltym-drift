@@ -53,6 +53,11 @@ function vehicle(g, state, cfg, shadow, dark, mini) {
     g.restore();
     stripe(g, side * 0.84, -0.45, 0.15, 0.23, color);
   }
+  if (cfg.shell || cfg.kit) for (const s of [-1,1]) {
+    const tint = cfg.shell === 1 ? '#152031' : color;
+    for (const axle of [-1.14,1.29]) stripe(g,s*0.804,axle,cfg.shell === 3 ? 0.19 : 0.12,0.84,tint);
+    if (cfg.kit) stripe(g,s*0.791,0.07,0.126,1.66,'#232a36');
+  }
   stripe(g, 0, 0, 1.53, 3.98, color);
   stripe(g, 0, -1.51, 1.26, 0.86, '#ffffff20');
   stripe(g, 0, -1.91, 1.42, 0.04, '#ffffff80');
@@ -79,6 +84,8 @@ function vehicle(g, state, cfg, shadow, dark, mini) {
     if (state.brake > 0.1 || state.hand > 0.2) disc(g, 0.51 * side, 2.15, 0.35, '#fe562f60');
     stripe(g, side * 0.615, 0.18, 0.044, 1.28, '#ffffff66');
   }
+  if (cfg.wing && cfg.wing !== 1) stripe(g,0,1.97,1.7,0.13,cfg.wing===3 ? color : '#181b24');
+  if (cfg.kit === 3) for (const x of [-0.3,-0.1,0.1,0.3]) disc(g,x,-2.015,0.09,'#ffde84');
   if (state.dents && !mini) {
     for (let i = 0; i < 10; i++) {
       const level = dent(state.dents, i);

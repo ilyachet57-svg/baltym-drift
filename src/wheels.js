@@ -4,9 +4,9 @@ import { AXLES, BASE, TRACK } from './dimensions.js';
 import { skin, frame, inset } from './panels.js';
 import { smooth, TAU } from './math.js';
 
-const rims = [0xf5f5ec, 0x44484b, 0xda9247, 0xced4dc];
-const spokes = [10, 6, 8, 18];
-const widths = [0.032, 0.045, 0.037, 0.023];
+const rims = [0xf5f5ec, 0x44484b, 0xda9247, 0xced4dc, 0x999ba0, 0xed507f, 0xa2e9ff];
+const spokes = [10, 6, 8, 18, 0, 5, 12];
+const widths = [0.032, 0.045, 0.037, 0.023, 0, 0.073, 0.032];
 const slotsFor = (model) => (model === 1 ? 16 : model === 2 ? 12 : 8);
 // The steel wheel has a rolled outer flange and recessed pressed centre.
 // The 1600 gets a dished stainless hub cap. The other two use exposed bolts.
@@ -204,7 +204,7 @@ export function wheelGeo(style, mat, low, model = 0, workshop = false) {
   for (let i = 0; i < cnt; i++) {
     const a = (i * TAU) / cnt;
     const p = (x, r, d) => [x, r * Math.cos(a) - d * Math.sin(a), r * Math.sin(a) + d * Math.cos(a)];
-    const twist = style === 3 ? 0.028 : 0;
+    const twist = style === 3 ? 0.028 : style === 6 ? -0.02 : 0;
     if (!low) {
       // A forged spoke widens at the barrel and blends into the hub.
       // Five cross sections share vertices through the shoulder highlights.

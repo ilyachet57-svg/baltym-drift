@@ -158,7 +158,8 @@ export function upgrade(p, key, step = 1) {
 }
 export function stylePrice(p, key, value) {
   const style = STYLES.find((s) => s.key === key);
-  return p.owned.includes(key + ':' + value) ? 0 : style?.costs[value];
+  if (!style || !Number.isInteger(value) || value < 0 || value >= style.costs.length) return undefined;
+  return p.owned.includes(key + ':' + value) ? 0 : style.costs[value];
 }
 export function buyStyle(p, key, value) {
   const cost = stylePrice(p, key, value);

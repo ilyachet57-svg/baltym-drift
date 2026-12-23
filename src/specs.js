@@ -109,11 +109,17 @@ export const STYLES = [
   {
     key: 'wheels',
     title: 'Диски',
-    levels: ['Белый ралли', 'Графит', 'Бронза', 'Турбина', 'Штампы R13'],
-    costs: [0, 0, 300, 600, 0],
+    levels: ['Белый ралли', 'Графит', 'Бронза', 'Турбина', 'Штампы R13', 'Сакура • 5', 'Арктика • 12'],
+    costs: [0, 0, 300, 600, 0, 850, 1100],
   },
-  { key: 'wing', title: 'Спойлер', levels: ['Лип', 'Без спойлера', 'Крыло'], costs: [0, 0, 450] },
+  { key: 'wing', title: 'Спойлер', levels: ['Лип', 'Без спойлера', 'Крыло', 'Утиный хвост', 'Двухъярусный'], costs: [0, 0, 450, 700, 1250] },
   { key: 'lights', title: 'Свет', levels: ['Тёплый', 'Ксенон', 'Ралли'], costs: [0, 0, 400] },
+  { key: 'kit', title: 'Обвесы', levels: ['Заводской', 'Стрит', 'Тайм-аттак', 'Снежное ралли'], costs: [0, 650, 1550, 1150] },
+  { key: 'shell', title: 'Кузов', levels: ['Заводской', 'Чёрные арки', 'В цвет кузова', 'Широкий кузов'], costs: [0, 550, 850, 1450] },
+  { key: 'steering', title: 'Рули', levels: ['Базовый', 'Ретро • орех', 'Спорт • алый', 'Айс • белый'], costs: [0, 500, 700, 900] },
+  { key: 'knob', title: 'Ручки КПП', levels: ['Заводская', 'Янтарь', 'Алюминий', 'Самурай'], costs: [0, 200, 320, 480] },
+  { key: 'gloves', title: 'Перчатки', levels: ['Графит', 'Огонь', 'Лёд', 'Лайм', 'Сакура'], costs: [0, 250, 300, 350, 400] },
+  { key: 'plate', title: 'Номера', levels: ['По стартовому №', 'Свой номер', 'Чёрная серия', 'Золото'], costs: [0, 300, 550, 900] },
 ];
 export const DEFAULT_CONFIG = {
   tires: 0,
@@ -124,6 +130,14 @@ export const DEFAULT_CONFIG = {
   wheels: 0,
   wing: 0,
   lights: 0,
+  kit: 0,
+  shell: 0,
+  steering: 0,
+  knob: 0,
+  gloves: 0,
+  plate: 0,
+  reg: 0,
+  area: 196,
   paint: 0,
   model: 0,
   number: 66,
@@ -133,6 +147,8 @@ export function cleanConfig(raw = {}) {
   const index = (n, max) => (Number.isInteger(n) ? clamp(n, 0, max) : 0);
   cfg.model = index(raw?.model, CARS.length - 1);
   cfg.number = clamp(index(raw?.number ?? 66, 99), 1, 99);
+  cfg.reg = index(raw?.reg, 12 ** 3 * 999);
+  cfg.area = index(raw?.area, 999) || 196;
   cfg.paint = index(raw?.paint, PAINT.length - 1);
   for (const p of [...PARTS, ...STYLES]) cfg[p.key] = index(raw?.[p.key], p.levels.length - 1);
   return cfg;

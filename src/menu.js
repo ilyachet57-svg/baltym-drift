@@ -58,7 +58,7 @@ export function home(p) {
     <div class="homeCar">${vehicleSelector(p)}</div>
     <div class="how">
       <button data-action="how" aria-label="Как играть">${icon('help')}<span>Как играть</span></button>
-      <button data-action="shop" aria-label="Магазин · своя Жига">${icon('shop')}<span>Магазин</span></button>
+      <button data-action="shop" aria-label="Магазин деталей">${icon('shop')}<span>Магазин</span></button>
       <button data-action="clips" aria-label="Записи заездов">${icon('film')}<span>Записи</span></button>
     </div>
   </section>`;
@@ -150,13 +150,13 @@ function mechanical(p) {
 }
 function visuals(p, preview) {
   const cfg = current(p);
-  return `<div class="paints">
+  return `<button class="goParts" data-action="parts">${icon('shop')}<span>Магазин деталей</span><b>Примерить</b>${icon('next')}</button><div class="paints">
     <div class="paintLabel"><b>Кузов</b><span>${PAINT[cfg.paint][0]}</span>
       <label>№ <input id="number" type="text" inputmode="numeric" maxlength="2" value="${cfg.number}" aria-label="Номер машины"></label>
     </div>
     <div class="swatches">${PAINT.map(([label, color], i) => `<button data-action="paint" data-value="${i}" aria-label="${label}" aria-pressed="${cfg.paint === i}" style="--paint:#${color.toString(16).padStart(6, '0')}">${cfg.paint === i ? icon('tick') : ''}</button>`).join('')}</div>
   </div>
-  ${STYLES.map((part) => {
+  ${STYLES.slice(0,4).map((part) => {
     const key = part.key,
       v = preview?.key === key ? preview.value : cfg[key],
       price = stylePrice(p, key, v);
