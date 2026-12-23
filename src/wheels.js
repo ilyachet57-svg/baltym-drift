@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Batch } from './geometry.js';
-import { AXLES, BASE, TRACK } from './dimensions.js';
+import { AXLES, BASE } from './dimensions.js';
+import { wheelOffset, wheelTrack } from './fitment.js';
 import { skin, frame, inset } from './panels.js';
 import { smooth, TAU } from './math.js';
 
@@ -125,7 +126,7 @@ function caliper(w) {
   for (let i = start; i < w.uv.length; i += 2) w.uv[i] = -2;
 }
 
-export function wheelGeo(style, mat, low, model = 0, workshop = false) {
+export function wheelGeo(style, mat, low, model = 0, workshop = false, offset = 0) {
   const w = new Batch(mat);
   const sections = [];
   let first = 0;
@@ -180,7 +181,9 @@ export function wheelGeo(style, mat, low, model = 0, workshop = false) {
     }
     disk(0.018, 0.046, 0.085, 0x282d34);
     if (workshop) {
-      disk(-0.056, 0.012, 0.066, 0x414850, 0.084, 24);
+      // Extend the inner boss back to the original upright when the
+      // suspension is exposed with the rim removed.
+      disk(-0.056 - offset, 0.012, 0.066, 0x414850, 0.084, 24);
       disk(0.044, 0.063, 0.032, alloy, 0.028, 24);
       for (let i = 0; i < 4; i++) {
         const a = (TAU * i) / 4 + 0.76;
@@ -350,9 +353,10 @@ function rollingFinish(mat, style, brakes) {
 }
 
 export function wheels(parent, cfg, mat, low, metal, workshop = false) {
+  const track = [wheelTrack(cfg, 0), wheelTrack(cfg, 1)];
   const steel = cfg.wheels === 4;
   const repeats = steel ? slotsFor(cfg.model) : spokes[cfg.wheels];
-  const geo = wheelGeo(cfg.wheels, mat, low, cfg.model, workshop);
+  const geo = wheelGeo(cfg.wheels, mat, low, cfg.model, workshop, wheelOffset(cfg));
   const exposure = new T.InstancedBufferAttribute(new Float32Array(4), 1).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('exposure', exposure);
   const brakes = !steel
@@ -422,8 +426,8 @@ export function wheels(parent, cfg, mat, low, metal, workshop = false) {
       }
       if (side < 0) pose.multiply(left);
       if (steel) pose.scale(narrow);
-      if (fixed) fixed.setMatrixAt(n, pose.setPosition(side * TRACK[i], 0.299, AXLES[i]));
-      pose.setPosition(side * (TRACK[i] + (offset?.[0] || 0)), 0.299, AXLES[i] + (offset?.[i + 1] || 0));
+      if (fixed) fixed.setMatrixAt(n, pose.setPosition(side * track[i], 0.299, AXLES[i]));
+      pose.setPosition(side * (track[i] + (offset?.[0] || 0)), 0.299, AXLES[i] + (offset?.[i + 1] || 0));
       tyres.setMatrixAt(n, pose);
       caps?.setMatrixAt(n, pose);
       exposure.setX(n, i ? rear : front);

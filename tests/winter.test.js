@@ -61,6 +61,22 @@ test('A close leader masks the following headlights only within the forward cone
   beamShadows(u);
   assert.ok(u.blocker.value[0].y > 30);
 });
+test('Tyre tracks follow each car’s individual cosmetic wheel offset', () => {
+  const tracks = new Tracks(new Scene(), lampUniforms());
+  const c = new Car();
+  c.x = c.z = c.yaw = 0;
+  for (const shell of [0,1,2,3]) tracks.push(c,shell,0,{shell});
+  const stock = tracks.previous.get(0).wheels;
+  for (const shell of [1,2,3]) {
+    const changed = tracks.previous.get(shell).wheels;
+    for (let i=0;i<4;i++) {
+      const shift = (i%2 ? 1 : -1)*(shell===3 ? 0.048 : 0.02);
+      assert.ok(Math.abs(changed[i].x-stock[i].x-shift)<1e-6);
+      assert.equal(changed[i].z,stock[i].z);
+    }
+  }
+});
+
 test('Four tyre ribbons use a bounded buffer and never bridge a recovery jump', () => {
   const tracks = new Tracks(new Scene(), lampUniforms()),
     c = new Car();

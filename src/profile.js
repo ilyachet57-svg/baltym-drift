@@ -202,7 +202,7 @@ export function reward(p, run) {
 
 // The showroom only swaps the four visible parts. Keep each car's paint,
 // race number, upgrades and previous custom build independent.
-const classicParts = { vinyl: 2, wheels: 4, wing: 1, lights: 0 };
+const classicParts = { vinyl: 2, wheels: 4, wing: 1, lights: 0, kit: 0, shell: 0 };
 export function isClassic(cfg) {
   return Object.keys(classicParts).every((key) => cfg[key] === classicParts[key]);
 }

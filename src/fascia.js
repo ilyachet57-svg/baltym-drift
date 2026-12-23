@@ -130,7 +130,7 @@ function plate(b, front) {
     tilt = !front && wagon ? 0.318 : 0,
     loc = panel(0, y, z, dir, tilt);
   trim.box(0, y, z - dir * 0.016, 0.548, 0.132, 0.031, black, [-Math.atan(tilt), 0, 0], low ? 0 : 0.005);
-  if (front && classic) trim.box(0, y, z + 0.045, 0.483, 0.088, 0.053, rubber);
+  if (front && classic && !b.cfg.kit) trim.box(0, y, z + 0.045, 0.483, 0.088, 0.053, rubber);
   stamp(decals, loc, 0.522, 0.112, portion(0, 768, 560, 122), 0.004);
   if (!low)
     for (const side of [-1, 1]) {
@@ -138,17 +138,17 @@ function plate(b, front) {
       metal.pipe(loc(a, 0, 0.004), loc(a, 0, 0.008), 0.0045, satin, 6);
     }
 }
-function fog(b, x) {
+function fog(b, x, covered) {
   const { metal, trim, emissive, size: d, low } = b;
-  const radius = 0.094,
-    z = d.nose - 0.04,
-    y = 0.485,
-    n = low ? 16 : 30;
-  trim.pipe([x, y, d.front], [x, y, z], radius + 0.012, black, n);
-  trim.pipe([x, 0.398, d.nose + 0.028], [x, 0.47, z], 0.024, black);
-  metal.ring([x, y, z], [0, 0, 1], radius + 0.001, 0.009, chrome, n, 4);
+  const radius = 0.085, z = d.nose - 0.052, y = 0.546, n = low ? 12 : 20;
+  trim.pipe([x,y,z+0.096],[x,y,z],0.062,black,n,0.094);
+  trim.pipe([x,0.398,d.nose+0.028],[x,0.483,z+0.031],0.017,black,7);
+  metal.ring([x,y,z],[0,0,1],radius,0.008,chrome,n,low ? 3 : 4);
   const spot = panel(x, y, z, -1);
-  inset(emissive, spot, 0.174, 0.174, 0.086, 0xffce62, 0.009, low ? 4 : 8);
+  inset(covered ? trim : emissive,spot,0.158,0.158,0.078,covered ? rubber : 0xffce62,0.009,low ? 3 : 6);
+  if (covered) for (const s of [-1,1]) {
+    trim.box(x,y,z-0.011,0.145,0.014,0.004,0xffbb39,[0,0,s*0.785]);
+  }
 }
 
 function nose(b) {
@@ -231,7 +231,6 @@ function nose(b) {
       }
     }
   }
-  if (cfg.lights === 2) for (const s of [-1, 1]) fog(b, 0.269 * s);
 }
 
 function tail(b) {
@@ -358,16 +357,23 @@ export function lamps(b) {
       portion(482, 903, 78, 116),
       0.041
     );
-    if (b.cfg.lights === 2) for (const s of [-1, 1]) fog(piece(b, 0, 'Rally lights'), 0.269 * s);
-    if (b.cfg.vinyl !== 2) {
+    if (!b.cfg.kit && b.cfg.vinyl !== 2) {
       const tip = b.size.nose;
       b.trim.pipe([0.442, 0.29, -1.577], [0.442, 0.281, tip + 0.014], 0.012, red);
       b.metal.ring([0.442, 0.248, tip + 0.018], [0, 0, 1], 0.036, 0.008, 0xde321c, 14, 5);
     }
   } else nose(b);
+  const snow = b.cfg.kit === 3;
+  if (snow || b.cfg.lights === 2) {
+    const bracket = piece(b,0,'Rally lights');
+    for (const s of [-1,1]) {
+      fog(bracket,(snow ? 0.099 : 0.269)*s,false);
+      if (snow) fog(bracket,0.297*s,b.cfg.lights !== 2);
+    }
+  }
   tail(piece(b, 6, 'Rear trim'));
   for (const front of [true, false]) {
-    if (!b.coachbuilt) bumper(b, front);
+    if (!b.coachbuilt && !b.cfg.kit) bumper(b, front);
     plate(piece(b, !front && b.wagon ? 6 : 0, front ? 'Front plate' : 'Rear plate'), front);
   }
 }

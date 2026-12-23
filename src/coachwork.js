@@ -73,6 +73,9 @@ export function fitPanels(b, parts, closeTandem = false) {
   const bulb = new Color(b.cfg.lights === 1 ? 0xd2eeff : 0xffdfa0);
   for (const { v, kind, section, joint, flags, count, length, start, indices } of parts) {
     if ((flags & 1 && b.low && !closeTandem) || (flags & 2 && b.cfg.vinyl === 2)) continue;
+    // Both rails, their caps, guards, fixings and the pendant fog lamp
+    // come off as a set. Section 32 belongs to the steel apron underneath.
+    if (b.cfg.kit && (section === 30 || section === 31 || section === 33)) continue;
     const isLamp = kind === 'beam';
     const group = b.piece?.(joint, section) ?? b;
     const dst = isLamp ? group.emissive : group[kind];

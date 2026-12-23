@@ -9,6 +9,7 @@ import { FilmCamera } from './film.js';
 import { WiperMotor } from './wiper.js';
 import { BAYS, RINGS, ISLANDS, GATE_Z, GATE_X } from './plaza.js';
 import { clamp, wrap } from './math.js';
+import { wheelTrack } from './fitment.js';
 
 function disc(g, x, z, r, color) {
   g.beginPath();
@@ -47,7 +48,7 @@ function vehicle(g, state, cfg, shadow, dark, mini) {
   stripe(g, 0, 0, 1.59, 4.15, '#101b27');
   for (const side of [-1, 1]) {
     g.save();
-    g.translate(side * 0.72, -1.14);
+    g.translate(side * wheelTrack(cfg,0), -1.14);
     g.rotate(state.steer || 0);
     stripe(g, 0, 0, 0.23, 0.65, '#172331');
     g.restore();
@@ -55,8 +56,14 @@ function vehicle(g, state, cfg, shadow, dark, mini) {
   }
   if (cfg.shell || cfg.kit) for (const s of [-1,1]) {
     const tint = cfg.shell === 1 ? '#152031' : color;
-    for (const axle of [-1.14,1.29]) stripe(g,s*0.804,axle,cfg.shell === 3 ? 0.19 : 0.12,0.84,tint);
-    if (cfg.kit) stripe(g,s*0.791,0.07,0.126,1.66,'#232a36');
+    if (cfg.shell) for (const axle of [-1.14,1.29]) stripe(g,s*0.804,axle,cfg.shell === 3 ? 0.19 : 0.12,0.84,tint);
+    if (cfg.kit===1 || cfg.kit===2) stripe(g,s*0.791,0.07,0.126,1.66,cfg.kit===2 ? '#232a36' : color);
+    if (cfg.kit===3) for (const axle of [-1.14,1.29]) stripe(g,s*0.746,axle+0.38,0.228,0.07,'#e3251e');
+  }
+  for (const end of [-1,1]) {
+    const tint = !cfg.kit ? '#8a97a4' : cfg.kit === 3 ? '#1b232b' : color;
+    stripe(g,0,end*2.045,cfg.kit===2 ? 1.71 : 1.63,0.134,tint);
+    if (cfg.kit === 2) stripe(g,0,end*2.116,1.705,0.04,'#111a21');
   }
   stripe(g, 0, 0, 1.53, 3.98, color);
   stripe(g, 0, -1.51, 1.26, 0.86, '#ffffff20');
@@ -84,8 +91,16 @@ function vehicle(g, state, cfg, shadow, dark, mini) {
     if (state.brake > 0.1 || state.hand > 0.2) disc(g, 0.51 * side, 2.15, 0.35, '#fe562f60');
     stripe(g, side * 0.615, 0.18, 0.044, 1.28, '#ffffff66');
   }
-  if (cfg.wing && cfg.wing !== 1) stripe(g,0,1.97,1.7,0.13,cfg.wing===3 ? color : '#181b24');
-  if (cfg.kit === 3) for (const x of [-0.3,-0.1,0.1,0.3]) disc(g,x,-2.015,0.09,'#ffde84');
+  if (cfg.wing !== 1) {
+    const pos = estate ? 1.67 : 1.94;
+    const tall = cfg.wing === 2 || cfg.wing === 4;
+    stripe(g,0,pos,tall ? 1.52 : 1.31,tall ? 0.2 : 0.1,cfg.wing===3 ? color : '#181b24');
+    if (cfg.wing === 4) stripe(g,0,pos+0.06,1.52,0.084,color);
+  }
+  if (cfg.kit === 3 || cfg.lights === 2) for(const s of [-1,1]){
+    if(cfg.kit===3) disc(g,s*0.1,-2.09,0.09,'#ffde84');
+    disc(g,s*0.3,-2.09,0.09,cfg.lights===2 ? '#ffde84' : '#202633');
+  }
   if (state.dents && !mini) {
     for (let i = 0; i < 10; i++) {
       const level = dent(state.dents, i);

@@ -9,6 +9,15 @@ const order = ['wheels','wing','kit','shell','plate','steering','knob','gloves',
 const catalog = order.map(k => STYLES.find(it => it.key === k));
 const angles = [-1.22, -2.47, -0.75, -1.08, -Math.PI, 0, 0, 0, -1.57, -0.35];
 const names = ['Диски','Спойлеры','Обвесы','Кузов','Номера','Рули','Ручки КПП','Перчатки','Ливреи','Свет'];
+const fitNotes = {
+  kit: ['Штатные бамперы', 'Два бампера и пороги', 'Бамперы, пороги и диффузор', 'Бамперы, защита и свет'],
+  shell: ['Заводские арки', 'Фендеры · по 20 мм на сторону',
+    'Арки в цвет · по 20 мм на сторону', 'Широкие арки · по 48 мм на сторону'],
+};
+function displayName(cfg,key,i,title) {
+  if (cfg.model === 2 && key === 'wing') return ['Козырёк','Без спойлера','Крыло','Длинный козырёк','Двухъярусный'][i];
+  return title;
+}
 const palette = {
   wheels: ['#f5f5ec','#555f6d','#dc914a','#d7dde4','#9fa7ad','#ed507f','#a2e9ff'],
   wing: ['#ff6439','#8392a1','#c4d2de','#ff6439','#f4ac52'],
@@ -52,6 +61,14 @@ function sample(key,i) {
     case 'wing':
       shape = '<path d="M4 23L14 29H42V38H13"/>' + (i===1?'':i===0||i===3?'<path d="M30 28L42 '+(i===0?23:16)+'V28Z" fill="currentColor"/>':'<path d="M27 29V17H14V14H44V17H35V29"/>'+(i===4?'<path d="M11 7H44V14"/>':''));
       break;
+    case 'kit':
+      shape = [
+        '<rect x="3" y="18" width="42" height="12" rx="4"/><path d="M4 24H44M9 19V29M39 19V29"/>',
+        '<path d="M3 19Q3 16 7 16H41Q45 16 45 19V33H3ZM3 22H45M7 28H11M17 28H31M37 28H41"/>',
+        '<path d="M4 17L9 14H39L44 17V33H4ZM13 20H35L32 29H16ZM7 23V27M41 23V27M2 36H46"/>',
+        '<path d="M3 24H45V31H3ZM10 31L14 37H34L38 31M18 34H30"/>'+[9,19,29,39].map(x=>'<circle cx="'+x+'" cy="18" r="4"/>').join(''),
+      ][i];
+      break;
     default:
       shape = '<path d="M3 32V23L11 21 18 13H33L40 22 45 24V32H40M28 32H20M8 32H3M12 21H39"/><circle cx="14" cy="32" r="5"/><circle cx="34" cy="32" r="5"/>'+(i===0?'':key==='shell'?'<path d="M6 31A8 8 0 0 1 22 31M26 31A8 8 0 0 1 42 31" stroke-width="3"/>':'<path d="M2 36H7M21 36H27M41 36H46" stroke-width="4"/>');
   }
@@ -85,11 +102,14 @@ export class FittingRoom {
     this.tab = tab;
     this.item = catalog[tab];
     this.choose(current(this.p)[this.item.key]);
-    this.world.orbitTarget = angles[tab];
-    // Choose the shortest arc even after several full turns during inspection.
-    const delta = this.world.angle - angles[tab];
-    if (Number.isFinite(delta)) this.world.angle = angles[tab] + Math.atan2(Math.sin(delta),Math.cos(delta));
+    this.view(angles[tab]);
     this.world.storeView = this.item.key;
+  }
+  view(angle) {
+    this.world.orbitTarget = angle;
+    // Choose the shortest arc even after several full turns during inspection.
+    const delta = this.world.angle - angle;
+    if (Number.isFinite(delta)) this.world.angle = angle + Math.atan2(Math.sin(delta),Math.cos(delta));
     this.world.dragged = false;
   }
   choose(i) {
@@ -98,12 +118,12 @@ export class FittingRoom {
     if (this.item.key==='plate' && i && !this.draft.reg)
       this.draft.reg = encodePlate(plateText(cfg));
   }
-  preview(key,value) {
+  preview(key,value,draw=true) {
     const tab=catalog.findIndex(part=>part.key===key);
     if(tab<0)return;
     this.select(tab);
     this.choose(value);
-    this.draw();
+    if(draw)this.draw();
   }
   install(bought=false) {
     const {key}=this.item;
@@ -175,6 +195,9 @@ export class FittingRoom {
     if (['fit-wallet','fit-order','fit-refresh','fit-confirm'].includes(id)) return this.payment(id,value);
     if(this.page)return;
     if (id === 'fit-tab' && catalog[value]) this.select(+value);
+    else if (id === 'fit-view' && this.item.key === 'kit') {
+      this.view(value === 'back' ? -2.46 : -0.68);
+    }
     else if (id === 'fit-try') {
       const i = Number(value);
       if (!Number.isInteger(i) || !this.item.levels[i]) return;
@@ -219,14 +242,15 @@ export class FittingRoom {
     const cells = item.levels.map((title,j) => {
       const cost = stylePrice(p,key,j), fitted = cfg[key]===j;
       return `<button data-action="fit-try" data-value="${j}" aria-pressed="${i===j}">
-        ${sample(key,j)}<span>${title}<small>${fitted ? 'Установлено' : cost ? costLabel(cost) : spikePrices[key][j] ? 'В коллекции' : 'Бесплатно'}</small></span></button>`;
+        ${sample(key,j)}<span>${displayName(draft,key,j,title)}<small>${fitted ? 'Установлено' : cost ? costLabel(cost) : spikePrices[key][j] ? 'В коллекции' : 'Бесплатно'}</small></span></button>`;
     }).join('');
     root.innerHTML = `<section class="fitting">
       <div class="fitStage">
         <div class="fitBar"><button data-action="fit-back">${icon('back')}${this.back==='home'?'Меню':'Гараж'}</button>
         <div class="fitCar"><button data-action="prev-car" aria-label="Предыдущая">${icon('prev')}</button>ВАЗ-${CARS[p.model].id}<button data-action="next-car" aria-label="Следующая">${icon('next')}</button></div></div>
-        <div class="fitCaption"><small>${active ? 'На машине' : 'Примерка'}</small><strong>${item.levels[i]}</strong>
-        ${world.lite ? '<span>Вид сверху · Все детали видны в 3D</span>' : cabin ? '<span>Вид из салона</span>' : '<span>Поверни машину пальцем</span>'}</div>
+        <div class="fitCaption"><small>${active ? 'На машине' : 'Примерка'}</small><strong>${displayName(draft,key,i,item.levels[i])}</strong>
+        ${fitNotes[key] ? '<span class="fitDetail">'+fitNotes[key][i]+'</span>' : world.lite ? '<span>Вид сверху · Все детали видны в 3D</span>' : cabin ? '<span>Вид из салона</span>' : '<span>Поверни машину пальцем</span>'}</div>
+        ${key==='kit' && !world.lite ? '<div class="fitViews"><button data-action="fit-view" data-value="front">Спереди</button><button data-action="fit-view" data-value="back">Сзади</button></div>' : ''}
       </div>
       <section class="fitPanel">
         <header><h2>Магазин</h2><button class="fitWallet" data-action="fit-wallet" aria-label="Пополнить Шипы">Шипы ${spikes(balance)}<b>＋</b></button></header>

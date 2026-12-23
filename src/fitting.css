@@ -15,6 +15,20 @@
 .fitCaption small {text-transform:uppercase;display:block;font-weight:800;letter-spacing:1.9px;color:#ffca76;font-size:11px}
 .fitCaption strong {display:block;font:clamp(20px,3.8vw,40px) var(--display);margin:3px 0}
 .fitCaption span {font-size:13px;font-weight:550}
+.fitCaption .fitDetail {display:block;font-size:clamp(11px,1.3vw,14px);color:#e0ebf4}
+.fitViews {position:absolute;bottom:max(15px,env(safe-area-inset-bottom));right:4%;display:flex;gap:4px;
+  padding:3px;border:1px solid #cfe5ff40;border-radius:12px;background:#0b1c2fe6;pointer-events:auto}
+.fitViews button {font-size:13px;min-height:38px;padding:0 12px;border-radius:8px;font-weight:700}
+.fitViews button:active,.fitViews button:focus-visible {background:#334f69}
+.fitViews button+button {box-shadow:-1px 0 #cfe5ff40}
+@media (max-width:780px),(max-height:610px) {
+  .fitViews {bottom:max(6px,env(safe-area-inset-bottom));right:8px;gap:0}
+  .fitViews button {padding:0 8px;min-height:35px;font-size:11px}
+}
+@media (max-width:355px),(max-width:660px) and (orientation:landscape) {
+  .fitViews button {padding:0 5px}
+  .fitStage:has(.fitViews) .fitDetail {max-width:160px}
+}
 .fitPanel {
   min-width:0;min-height:0;
   background:linear-gradient(156deg,#1d3044 0%,#101d2d 47%,#0a1422 100%);

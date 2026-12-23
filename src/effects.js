@@ -2,6 +2,7 @@ import * as T from 'three';
 import { clamp, mix, random } from './math.js';
 import { canvasMap } from './geometry.js';
 import { AXLES, TRACK, dimensions } from './dimensions.js';
+import { wheelOffset } from './fitment.js';
 import { headlamps } from './lights.js';
 
 const layer = { depthWrite: false, transparent: true };
@@ -315,6 +316,7 @@ export class Spray {
     const sign = Math.sign(driven ? wheel : car.u) || 1;
     const rolling = clamp(Math.abs(wheel) / Math.max(1, Math.abs(car.u)));
     const flow = 218 * strength * dt * weight;
+    const spacer = source?.cfg ? wheelOffset(source.cfg) : 0;
     const count = Math.floor(stream.tail + flow);
     stream.tail += flow - count;
     for (let i = 0; i < count; i++) {
@@ -324,7 +326,7 @@ export class Spray {
       // The driven axle throws a fan. On a bank the front tyres cut a
       // second, shorter one. A sliding rear tyre also sheds ice sideways.
       const rear = rnd() >= 0.063 * slide + 0.32 * loose;
-      const x = side * (TRACK[+rear] + 0.052 + 0.041 * rnd());
+      const x = side * (TRACK[+rear] + spacer + 0.052 + 0.041 * rnd());
       const z = AXLES[+rear] + sign * 0.074 + offset;
       const chip = sequence % 3 !== 0;
       const demand = 0.41 + 0.59 * drift;
@@ -510,7 +512,7 @@ export class Tracks {
     this.fade.clearUpdateRanges();
     this.mesh.geometry.setDrawRange(0, 0);
   }
-  push(car, key, offset = 0) {
+  push(car, key, offset = 0, cfg = null) {
     let pose = this.previous.get(key);
     const gap = pose ? Math.hypot(car.x - pose.x, car.z - pose.z) : 0;
     if (pose && gap < 0.16) return;
@@ -521,13 +523,15 @@ export class Tracks {
     const c = Math.cos(car.yaw),
       s = Math.sin(car.yaw);
     const emit = gap > 0.1 && gap < 2.85 && this.now - pose.time < 17;
+    const spacer = cfg ? wheelOffset(cfg) : 0;
     const from = this.top;
     for (let i = 0; i < 4; i++) {
       const side = i % 2 === 0 ? -1 : 1,
         rear = i > 1;
       const axle = AXLES[+rear] + offset;
-      const x = car.x + side * TRACK[+rear] * c - s * axle,
-        z = car.z + side * TRACK[+rear] * s + c * axle;
+      const track = side * (TRACK[+rear] + spacer);
+      const x = car.x + track * c - s * axle,
+        z = car.z + track * s + c * axle;
       const angle = car.yaw + (rear ? 0 : side < 0 ? car.steerL : car.steerR);
       let dx = 0.17 * Math.cos(angle),
         dz = 0.17 * Math.sin(angle),

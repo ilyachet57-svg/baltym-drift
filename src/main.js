@@ -339,6 +339,7 @@ function switchMenu(dest = 'home') {
       '#stats',
       '#shop',
       '#parts',
+      '#kit',
       '#daily',
       '#wall',
       '#cupstats',
@@ -517,6 +518,7 @@ function startLinkedSession() {
   if (['#tilt', '#controls'].includes(location.hash)) return dialog('settings');
   if (location.hash === '#repair') return openRepairs();
   if (location.hash === '#parts') return openParts();
+  if (location.hash === '#kit') return openParts(true);
   if (location.hash === '#daily') return daily.show();
   if (location.hash === '#wall') return openDialog('wall',honorWall(p,stats,cloud.active()));
   if (location.hash === '#rooms') network.directory.show();
@@ -702,13 +704,14 @@ function focusDent(zone) {
     world.dragged = true;
   }
 }
-function openParts() {
+function openParts(showKit = false) {
   if (fitting || popup || !['garage','home'].includes(screen)) return;
   const from = screen;
   changeScreen('garage');
   world.repairSpot = preview = null;
   const room = new FittingRoom(p,ui,world,from,()=>cloud.schedule(),toast,cloud,()=>dialog('profile'),()=>fitting===room);
   fitting = room;
+  if (showKit) room.preview('kit',2,false);
   drawSetup();
 }
 function openRepairs() {

@@ -13,7 +13,8 @@ import { cabin } from './windows.js';
 import { poseRacer } from './racer.js';
 import { lamps } from './fascia.js';
 import { fitPanels } from './coachwork.js';
-import { AXLES, TRACK, dimensions, sprungPose } from './dimensions.js';
+import { AXLES, dimensions, sprungPose } from './dimensions.js';
+import { wheelTrack } from './fitment.js';
 import { decalAtlas } from './livery.js';
 import { receiveLamps, shafts } from './lights.js';
 import { WB } from './physics.js';
@@ -66,7 +67,7 @@ export function contactTexture() {
 // One continuous ambient contact patch for the floor pan, four tyres and
 // the displaced soft shadow. All distances are in chassis metres, so the
 // front contact patches turn with the wheels even in a slow-motion replay.
-function underbody(chassis, size, workshop) {
+function underbody(chassis, size, workshop, cfg) {
   const material = new T.ShaderMaterial({
     uniforms: {
       sunShift: { value: new T.Vector3() },
@@ -116,7 +117,7 @@ function underbody(chassis, size, workshop) {
         }
         front-=shift.y;rear-=shift.z;
         bool turn=abs(front)<abs(rear);
-        vec2 w=vec2(q.x-sign(q.x)*(shift.x+ (turn?${TRACK[0]}:${TRACK[1]})),turn?front:rear);
+        vec2 w=vec2(q.x-sign(q.x)*(shift.x+ (turn?${wheelTrack(cfg,0)}:${wheelTrack(cfg,1)})),turn?front:rear);
         if(turn){
           vec2 sc=q.x<0.?steering.xy:steering.zw;
           w=vec2(dot(sc,w),dot(vec2(-sc.y,sc.x),w));
@@ -251,7 +252,7 @@ export function createVehicle(scene, config, maps, low = false, crowd = false, w
   let cockpit = null;
   if (b.workshop)
     workshop.light?.(chassis, [b.paint.mat, b.trim.mat, b.metal.mat, b.decals.mat], maps.sunShadow.uniforms);
-  const shadow = underbody(chassis, size, b.workshop);
+  const shadow = underbody(chassis, size, b.workshop, cfg);
   group.name = 'ВАЗ-' + spec.id;
   const between = new T.Vector3();
   const car = {

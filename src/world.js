@@ -669,10 +669,10 @@ export class World {
         [0.32, 0.64, 0.86][plan.snow] *
         (arena ? (i < limit ? 1 : 0.28) * (1 - 0.85 * smooth(21, 87, Math.sqrt(geo.range))) : 1);
       this.spray.emit(obj, dt, weight, snow?.press(obj), geo.center, geo.cfg.model, geo);
-      this.traces.push(obj, obj.id, geo.center);
+      this.traces.push(obj, obj.id, geo.center, geo.cfg);
     }
     beamShadows(this.ice.uniforms);
-    if (!this.show) this.traces.push(state, 'self', this.driver.center);
+    if (!this.show) this.traces.push(state, 'self', this.driver.center, this.driver.cfg);
     this.traces.tick(dt);
     this.driftSnow.update(plan.snow, this.theme, this.show);
     this.flakes.update(

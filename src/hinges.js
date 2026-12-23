@@ -57,6 +57,7 @@ export function travel(name) {
     return null;
   }
   const side = name.endsWith(' · R') ? 1 : -1;
+  if (name.startsWith('Sill · ')) return [side * 0.49, -0.07, 0, 0];
   if (name === 'Roof' || name.startsWith('Rain channel')) return [0, 0.902, 0.013, 0.02];
   if (name === 'Windscreen' || name === 'Wipers') return travel(3);
   if (name === 'Rear screen') return [0, 0.404, 0.164, 0.17];
