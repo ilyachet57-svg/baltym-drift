@@ -1,6 +1,7 @@
 import { avatar } from './avatars.js';
 import { nickname } from './profile.js';
 import { cleanCode } from './invites.js';
+import { inviteDestination } from './invite-destination.js';
 import './friends.css';
 
 const tagRx=/^[0-9A-HJKMNP-TV-Z]{10}$/;
@@ -38,11 +39,7 @@ export class Friends {
     this.crew.add(nickname(name));
   }
   room(){
-    const n=this.net;
-    if(n.ready&&cleanCode(n.code)&&(n.meet||!n.live))return (n.meet?'m':'r')+n.code;
-    const q=this.qual.room;
-    if(q&&cleanCode(q.code)&&!this.qual.driving)return 'q'+q.code;
-    return '';
+    return inviteDestination(this.net,this.qual);
   }
   decorate(parent,popup){
     if(!['directory','online','lobby','exit','meetPeople','meetChat','qual','meetJoin','profile','meet'].includes(popup)){
@@ -165,7 +162,10 @@ export class Friends {
     }
     if(op==='invite'){
       const room=this.room();
-      if(!room)return this.note('Открой комнату и позови друга из неё');
+      if(!room){
+        this.render(this.data);
+        return this.note('Приём закрыт. Проверь свободные места и позови друга до старта.');
+      }
       if(await this.sync(op,id,room)){
         this.team(room.slice(1),row.name);
         this.sent??=new Map();this.sent.set(id,room);

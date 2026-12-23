@@ -36,12 +36,27 @@ export function qualLink(loc, code) {
   const clean = cleanCode(code);
   return loc.origin + loc.pathname + (clean ? '?qual=' + clean : '');
 }
+// A Telegram invitation pasted into the browser has no SDK launch data.
+// Translate only our bot's public link into a local destination, never open it.
+function pastedLocation(text) {
+  const url = new URL(text);
+  if (url.hostname !== 't.me') return url;
+  const empty = { search: '', hash: '' };
+  if (url.origin !== 'https://t.me' || url.username || url.password ||
+    !/^\/BaltymDriftLoginBot\/?$/i.test(url.pathname) ||
+    url.searchParams.getAll('startapp').length !== 1) return empty;
+  const parts = /^(race|meet|qual)_([a-zA-Z2-9]{6})$/.exec(url.searchParams.get('startapp'));
+  if (!parts || !cleanCode(parts[2])) return empty;
+  const [,kind,code] = parts;
+  return { search: kind === 'qual' ? '?qual=' + code :
+    '?room=' + code + (kind === 'meet' ? '&meet=1' : ''), hash: '' };
+}
 export function pastedQual(value) {
   const text = String(value || '').trim();
   const link = text.match(/https?:\/\/[^\s<>"']+/i);
   if (!link) return cleanCode(text);
   try {
-    return qualCode(new URL(link[0]));
+    return qualCode(pastedLocation(link[0]));
   } catch {
     return '';
   }
@@ -58,7 +73,7 @@ export function pastedInvite(value) {
   const link = text.match(/https?:\/\/[^\s<>"']+/i);
   if (link) {
     try {
-      return readInvite(new URL(link[0]));
+      return readInvite(pastedLocation(link[0]));
     } catch {}
   }
   return { code: cleanCode(text), meet: false };
@@ -76,7 +91,7 @@ export function backupLink(loc) {
   const { code, meet } = readInvite(loc);
   if (code) return inviteLink(new URL(base), code, meet);
   const known =
-    /^#(meet|rooms|graphics|controls|setup|pedals|layout|tilt|fps(?:=[a-f0-9]{32})?|repair|convoy|night|ice|66|practice|salon|stats|cars|clips|(?:assembly-)?210[456])$/;
+    /^#(meet|rooms|graphics|controls|setup|pedals|layout|tilt|fps(?:=[a-f0-9]{32})?|repair|convoy|night|ice|66|practice|salon|stats|cars|clips|(?:assembly-)?210[1456])$/;
   return base + (known.test(loc.hash) ? loc.hash : '');
 }
 export function cleanAddress(loc) {
