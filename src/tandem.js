@@ -19,6 +19,44 @@ const tuning = {
   slow: 0.19,
 };
 
+// Low-amplitude pursuit oscillates around the middle of a bend, repeatedly
+// unsettling the rear axle. Commit to one side until the velocity vector has
+// nearly caught the exit. A genuine change of direction can flip it immediately.
+// Only driver inputs are produced here. The chassis still has to rotate.
+function arcInput(bot, error, threshold, release, trim) {
+  if (bot.arcSide * error < release) {
+    bot.arcSide = Math.abs(error) > threshold ? Math.sign(error) : 0;
+  }
+  return bot.arcSide || error * trim;
+}
+
+function carryArc(bot, pace) {
+  const c = bot.car,
+    v = c.speed,
+    wide = smooth(43, 55, c.spec.lock);
+  const look = clamp(v * 1.54, 10, 30);
+  const aim = bot.track.at(bot.near.s + look, bot.offset);
+  const error = wrap(Math.atan2(aim.x - c.x, c.z - aim.z) - c.yaw + c.beta);
+  // A small speed buffer keeps torque at the rear through the apex.
+  const speed = bot.desiredSpeed + 0.6 + 0.24 * wide;
+  bot.gas = clamp(1 - 0.18 * Math.max(v - speed, 0));
+  bot.brake = clamp((v - speed) * 0.28);
+  return arcInput(bot, error, 0.107, 0.012, 0.9) * clamp(pace / 0.98, 0.7, 1);
+}
+
+function overlapRisk(car, follower, gap, closing) {
+  // A crossed-up transition sweeps a wider area than two parallel doors.
+  const room = Math.min(
+    clearance(car, follower),
+    clearance(car, follower, 0.3),
+    clearance(car, follower, 0.65)
+  );
+  const guard = clamp((5.27 - gap) * 0.51 + closing * 0.69);
+  const cross = smooth(0.3, 0.7, Math.abs(wrap(car.yaw - follower.yaw)));
+  const panic = Math.max(clamp((0.52 - room) * 1.02), clamp(1.3 - room) * cross);
+  return Math.max(panic, guard * (1 - smooth(0.65, 3.15, room)));
+}
+
 // Leaders plan their own line and brake for turns and traffic, including
 // a car caught a lap later. Only the pro eases off for a trailing player.
 export function leadLap(bot, run, dt) {
@@ -58,7 +96,8 @@ export function leadLap(bot, run, dt) {
   const lead = bot.dist - run.distance;
   const gap = lead > t.length / 2 ? Math.abs(ahead) : lead;
   const lift = style.lift ? style.lift * smooth(7, 23, gap) : 0;
-  bot.plan(style.leadPace * (1 - lift), cap);
+  const pace = style.leadPace * (1 - lift);
+  bot.plan(pace, cap);
   if (bot.passSide) {
     // At low speed the normal drift line cuts across the turn. Correct
     // both cross-track error and sideways velocity until clear of traffic.
@@ -66,14 +105,16 @@ export function leadLap(bot, run, dt) {
     const lateral = c.vx * n.rx + c.vz * n.rz;
     bot.steer += (bot.offset - n.offset) * 0.12 - lateral * 0.18;
   }
-  bot.steer = damp(last, clamp(bot.steer * 1.13, -1, 1), 10, dt);
+  const traffic = Number.isFinite(cap);
+  if (traffic) bot.arcSide = 0;
+  const intent = traffic ? clamp(bot.steer * 1.13, -1, 1) : carryArc(bot, pace);
+  bot.steer = damp(last, intent, 12, dt);
 
   // The collision cue only informs the player's existing assisted pedals.
   // Never feed the follower's throttle, brake or steering back into the leader.
   c.guard = 0;
   if (ahead < 0 && ahead > -10 && c.speed > 2.5) {
-    const room = Math.min(clearance(c, p), clearance(c, p, 0.41));
-    c.guard = clamp((4.6 + ahead) * 0.51 - closing * 0.55) * (1 - smooth(0.5, 2.5, room));
+    c.guard = overlapRisk(c, p, -ahead, -closing);
   }
 }
 
@@ -85,6 +126,7 @@ export function pacePartner(bot, run, dt) {
     n = bot.near,
     v = c.speed;
   const style = bot.tactics;
+  const tandem = !!style && run.mode === 'pair';
   const chasing = run.lead || bot.passed,
     role = chasing ? -1 : 1;
   const gap = bot.dist - run.distance;
@@ -101,7 +143,7 @@ export function pacePartner(bot, run, dt) {
     c.beta * p.beta > 0 ? smooth(0.2, 0.54, Math.min(Math.abs(c.beta), Math.abs(p.beta))) * parallel : 0;
   const target =
     mix(tuning.nose, tuning.tail, clamp(sliding * (style?.turn ?? tuning.turn))) +
-    (chasing ? (style?.trail ?? 0) - 0.36 : (style?.room ?? 0));
+    (chasing ? (style?.trail ?? 0) - 0.36 : (style?.room ?? 0) + (tandem ? 0.38 : 0));
   const delta = role * target - mix(gap, course, close);
   const lateral = clamp(off, -5, 5) * mid.k * (v + p.speed) * 0.5;
   const dv = (p.vx - c.vx) * sin - (p.vz - c.vz) * cos - lateral * close * 0.88;
@@ -147,18 +189,26 @@ export function pacePartner(bot, run, dt) {
   const adjust = -off * 0.075 - travelError * 1.9;
   // At wide lock slip peaks well after the driver has begun to unwind.
   // Follow the steering cue earlier to line up the next transition.
-  const lag = 0.55 * (1 - smooth(43, 55, p.spec.lock));
-  const match = chasing ? mix(p.turn, p.beta / 0.66, lag) * 0.82 + adjust : mix(p.turn, p.beta / 0.66, 0.22);
+  const wide = smooth(43, 55, p.spec.lock);
+  const lag = tandem ? 0.7 - 0.5 * wide : 0.55 * (1 - wide);
+  const match = chasing
+    ? mix(p.turn, p.beta / 0.66, lag) * (tandem ? 0.91 - 0.09 * grip : 0.82) +
+      adjust * (tandem ? 1.3 - 0.2 * grip : 1)
+    : mix(p.turn, p.beta / 0.66, 0.22);
   const tracing =
     close *
     (1 - smooth(1.5, 5, Math.abs(off))) *
     (1 - smooth(0.23, 0.61, Math.abs(err))) *
     (1 - smooth(2, 6, Math.abs(n.offset)));
-  const desire = mix(
+  let desire = mix(
     aimSteer,
     clamp(match, -1, 1),
     tracing * (chasing ? (style?.mirror ?? tuning.mirror) : (style?.match ?? tuning.match))
   );
+  if (tandem && !chasing) {
+    const yaw = wrap(Math.atan2(aim.x - c.x, c.z - aim.z) - c.yaw + c.beta);
+    desire = mix(desire, arcInput(bot, yaw, 0.105, 0.015, 1), 0.44);
+  }
   bot.steer = damp(
     previousSteer,
     desire,
@@ -168,7 +218,12 @@ export function pacePartner(bot, run, dt) {
 
   // Keep torque at the rear wheels while trimming pace with the brakes.
   const drift = smooth(0.08, 0.63, Math.abs(bot.steer));
-  const demand = Math.min(acceleration, (bot.desiredSpeed + 1.62 - v) * 2);
+  // Use spare power to close a gap. Fade the correction out at the door.
+  const push = tandem && run.lead ? smooth(2.5, 6, -gap) * smooth(6, 12, p.speed) : 0;
+  const demand = Math.min(
+    acceleration + (0.42 + 0.38 * grip) * push,
+    (bot.desiredSpeed + 1.62 + push * 1.15 - v) * 2
+  );
   const baseline = Math.max(0.135 + drift * 0.82, chasing ? 0.68 * p.throttle : 0);
   bot.gas = clamp(baseline + Math.max(demand, 0) * 0.36) * (1 - smooth(2, 5.1, -demand));
   bot.brake = clamp((baseline * 3.25 - drift * 1.84 - demand) * 0.17);
@@ -202,6 +257,10 @@ export function pacePartner(bot, run, dt) {
   const excess = Math.abs(c.beta) / DEG - c.spec.lock;
   if (v > 4.5 && excess > -1) {
     bot.gas *= 1 - 0.93 * smooth(-1, 6, excess);
+  }
+  if (tandem && !chasing && v > 3) {
+    c.guard = course > 0 && close ? overlapRisk(c, p, course, dv) : 0;
+    return;
   }
   // Ignore a leader who has already slid off our line. Closing on a car
   // several metres to the side should never apply the player's brakes.

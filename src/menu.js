@@ -241,7 +241,7 @@ export function help(assist = 2) {
     'help'
   );
 }
-export function profile(p, policy, first = false, code = '') {
+export function profile(p, policy, first = false, code = '', analysis = false) {
   const field = first && p.name === 'Пилот' ? '' : p.name;
   const join = code ? 'Войти в комнату' : 'Играть без входа';
   const options = [
@@ -259,6 +259,9 @@ export function profile(p, policy, first = false, code = '') {
     <div id="avatarGrid" class="avatarGrid" role="group" aria-label="Аватары" hidden></div>
     <label class="pilotShare">Общий зачёт<select id="pilotPublish" aria-label="Общий зачёт">${options.map(([v, label]) => '<option value="' + v + '"' + (policy === v ? ' selected' : '') + '>' + label + '</option>').join('')}</select></label>
     <p id="pilotHint" class="helpText">${profileHint(policy)}</p>
+    <label class="driveConsent"><input id="driveShare" type="checkbox" ${analysis&&policy!=='off'?'checked':''} ${policy==='off'?'disabled':''}>
+      <span>Помочь настроить физику <small>Разрешаю автору видеть по заездам сводку управления, скорость, угол и ошибки. Без записи маршрута и нажатий.</small></span>
+      ${analysis ? '<span class="driveRemove">Отключить анализ <small>Нажми «Сохранить». Игра удалит прежние сводки, как только появится связь. Результаты останутся.</small></span>' : ''}</label>
     ${first ? '' : `<button type="button" class="profileWall" data-action="wall">${icon('trophy')} Стена почёта <small>Кругов · ${number(p.laps)}</small></button>`}
     <button class="primary skew" type="submit"><span>${first ? join : 'Сохранить'}</span>${icon(first ? 'go' : 'tick')}</button>
   </form>`;
@@ -270,7 +273,7 @@ export function profile(p, policy, first = false, code = '') {
 }
 export function profileHint(policy) {
   if (policy === 'off')
-    return 'Ник виден в комнате, аватар тоже виден на квале. Результаты не попадут в общий зачёт.';
+    return 'В комнате виден ник, на квале ещё и аватар. Результаты и анализ вождения не отправляются.';
   return (
     'В комнате виден ник, на квале ещё и аватар. В зачёт отправим ' +
     (policy === 'name' ? 'ник, аватар' : 'позывной') +

@@ -7,6 +7,7 @@ import { clamp, wrap, DEG } from '../src/math.js';
 import { clearance } from '../src/tandem.js';
 import { newProfile, readProfile, saveProfile } from '../src/profile.js';
 import { TRACKS } from '../src/tracks.js';
+import { winterBuilds } from '../src/winter-build.js';
 
 test('Profiles remember a valid partner, keep previous mechanics as the default and avoid identical paints', () => {
   let value;
@@ -48,6 +49,8 @@ test('All four partners brake for a stopped car and get going again on light and
 });
 test('Drive both roles on every config with four steering decisions per second, measure actual separation', () => {
   const results = PARTNERS.map(() => ({ gap: 0, samples: 0, near: 0, plan: 0 }));
+  const counts = () => ({ bends: 0, slides: 0, drifting: 0, matched: 0, touches: 0 });
+  const drift = PARTNERS.map(() => ({ lead: counts(), chase: counts() }));
   for (const [i, level] of PARTNERS.entries())
     for (const meFirst of [true, false])
       for (const t of TRACKS) {
@@ -56,6 +59,7 @@ test('Drive both roles on every config with four steering decisions per second, 
         const row = results[i],
           c = r.car,
           input = { gas: 1, steer: 0 };
+        const role = meFirst ? drift[i].chase : drift[i].lead;
         if (meFirst) b.reset(-17);
         for (let j = 0; j < 137 / STEP && !r.done; j++) {
           if (j % 30 === 0) {
@@ -68,16 +72,35 @@ test('Drive both roles on every config with four steering decisions per second, 
           r.step(input, 2, [b.car]);
           assert.ok(Math.abs(b.dist - prev) < 1);
           assert.ok(Math.abs(b.car.beta) < 75 * DEG);
+          if (j < 400) continue;
+          // Count real signed slip through the bend. Steering into it or
+          // sliding the wrong way through a transition is not enough.
+          if (Math.abs(b.near.k) > 0.008) {
+            role.bends++;
+            if (Math.sign(b.near.k) * b.car.beta > 18 * DEG) role.slides++;
+          }
+          if (r.drifting) {
+            role.drifting++;
+            if (r.pair > 0) role.matched++;
+          }
           if (!meFirst) continue;
           const space = clearance(c, b.car);
-          if (j < 400) continue;
           row.samples++;
           row.plan += b.desiredSpeed;
           row.gap += Math.max(0, space);
           if (space < 1.6) row.near++;
         }
+        role.touches += r.touches;
         assert.ok(r.done && r.pairTime > 5, level.name + ' / ' + t.name);
       }
+  for (const [i, { lead, chase }] of drift.entries()) {
+    const name = PARTNERS[i].name;
+    assert.ok(lead.slides > lead.bends * (PARTNERS[i].leadPace ? 0.55 : 0.4), name + ' lead angle');
+    assert.ok(chase.slides > chase.bends * 0.37, name + ' chase angle');
+    assert.ok(lead.matched > lead.drifting * 0.48, name + ' lead sync');
+    assert.ok(chase.matched > chase.drifting * 0.55, name + ' chase sync');
+    assert.ok(lead.touches <= 3 * TRACKS.length && chase.touches <= 3 * TRACKS.length, name + ' contacts');
+  }
   const mean = (key) => results.map((x) => x[key] / x.samples);
   const dist = mean('gap'),
     near = mean('near'),
@@ -202,4 +225,32 @@ test('A master a long way behind continues driving instead of relocating to the 
   assert.equal(bot.passed, false);
   assert.equal(bot.setsPace(new Run(track, {}, 0, 'pair', true)), false);
   for (const level of [0, 1]) assert.equal(new Coach(track, 1.15, {}, false, level).setsPace(run), false);
+});
+
+test('Leaders survive crossed transitions on upgraded cars without spinning or locking bumpers', () => {
+  const max = { model: 2, tires: 3, rack: 3, engine: 3, springs: 3 };
+  for (const [track, setup, level, buttons, lift] of [
+    [TRACKS[0], max, 0, true, false],
+    [TRACKS[1], winterBuilds[1], MASTER_PARTNER, false, false],
+    [TRACKS[1], winterBuilds[1], MASTER_PARTNER, false, true],
+  ]) {
+    const r = new Run(track, setup, 0, 'pair', false, 1);
+    const b = new Coach(track, 1.15, setup, false, level);
+    const c = r.car,
+      input = { gas: 1, steer: 0 };
+    for (let j = 0; j < 125 / STEP && !r.done; j++) {
+      if (j % (buttons ? 30 : 11) === 0) {
+        const aim = track.at(r.distance + clamp(c.speed * (buttons ? 1.5 : 1.45), 10, 29));
+        const e = wrap(Math.atan2(aim.x - c.x, c.z - aim.z) - c.yaw + c.beta);
+        input.steer = buttons ? (Math.abs(e) > 0.105 ? Math.sign(e) : 0) : clamp(e * 5, -1, 1);
+        input.gas = lift ? (r.time % 9 > 7.5 ? 0.24 : 0.93) : 1;
+      }
+      const prev = b.dist;
+      b.tandem(r);
+      r.step(input, 2, [b.car]);
+      assert.ok(Math.abs(b.dist - prev) < 1);
+      assert.ok(Math.abs(b.car.beta) < 65 * DEG);
+    }
+    assert.ok(r.done && r.touches < 4);
+  }
 });

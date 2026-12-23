@@ -85,6 +85,19 @@
   line-height: 1.4;
   font-size: 13px;
 }
+.pilotForm label.driveConsent {display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;line-height:1.2;color:#b9eff7;text-align:left;cursor:pointer}
+.pilotForm label.driveConsent input {width:20px;height:20px;flex-shrink:0;accent-color:#ff6531;appearance:auto;padding:0;margin:0}
+.driveConsent small {color:#bacfdf;font-size:11.5px;font-weight:450;display:block;margin-top:3px}
+.driveConsent:has(:disabled) {opacity:.55}
+.driveConsent:has(.driveRemove) {opacity:1}
+.driveConsent input:checked ~ .driveRemove, .driveConsent input:not(:checked) + span:has(+ .driveRemove) {display:none}
+.driveConsent .driveRemove {color:#ffd38b}
+.pilotForm .driveConsent:has(:disabled) {cursor:default}
+.choosingAvatar .driveConsent {display:none!important}
+@media (max-height:490px) {
+  .pilotForm label.driveConsent {font-size:11.5px;line-height:1.18}
+  .driveConsent small {font-size:10.5px;margin:0}
+}
 @media (orientation: portrait) {
   .firstVisit {
     align-items: flex-end;
@@ -294,4 +307,46 @@
   .firstVisit .pilotBrand {
     display: none;
   }
+}
+
+/* Preserve the primary action alongside the voluntary choice on small phones. */
+@media (max-height:490px) and (orientation:landscape) {
+  .window.pilotEdit .pilotForm:not(.cloudVisible) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    column-gap:10px;
+  }
+  .pilotEdit .pilotForm > :not(.profileWall,.primary) {grid-column:1/-1}
+  .pilotEdit .pilotForm .profileWall {min-height:40px;font-size:13px}
+  .pilotEdit .profileWall small {display:none}
+  .window.pilotEdit .pilotForm .primary {font-size:15px}
+  .window.pilotEdit .pilotForm label {gap:4px}
+  .window.pilotEdit .pilotForm label.driveConsent {gap:9px}
+  .pilotEdit #pilotHint {line-height:1.24}
+}
+@media (max-height:360px) and (orientation:landscape) {
+  .window.pilotEdit, .firstVisit .window.welcome {width:min(540px,100%);padding-block:5px;gap:3px}
+  .window.pilotEdit .pilotForm, .window.welcome .pilotForm {row-gap:4px}
+  .pilotEdit header .iconBtn {min-height:28px;min-width:32px}
+  .window.pilotEdit .pilotForm label, .window.welcome .pilotForm label {gap:2px}
+  .pilotForm label.pilotShare, .window.welcome .pilotForm label.driveConsent {gap:9px}
+  .window .pilotForm #cloudOpen {min-height:36px}
+  .window .pilotForm #pilotHint {font-size:11.5px;line-height:1.18}
+  .window.pilotEdit .pilotForm .profileWall {min-height:38px}
+  .window.pilotEdit header h2 {font-size:19px}
+  .shade:has(.pilotEdit),.shade.firstVisit {padding-block:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
+}
+@media (max-height:680px) and (orientation:portrait) {
+  .window.welcome, .window.pilotEdit {padding:13px 15px;gap:8px}
+  .window.pilotEdit header h2 {font-size:clamp(17px,5.6vw,23px)}
+  .window.pilotEdit .pilotForm, .window.welcome .pilotForm {gap:8px}
+  .pilotForm .pilotFields label {gap:4px}
+  .pilotForm #pilotHint {font-size:12px;line-height:1.26}
+  .window .pilotForm #cloudOpen {min-height:48px;padding:6px 9px}
+  .window .pilotForm #cloudOpen b {font-size:14px}
+  .window .pilotForm #cloudOpen small {font-size:12px}
+  .window .pilotForm input[type='text'], .window .pilotForm select {height:39px}
+  .window .pilotForm .avatarOpen {height:39px;width:39px}
+  .window .pilotForm .profileWall {min-height:37px;font-size:13px}
+  .window .pilotForm .primary {min-height:42px}
+  .window .driveConsent small {font-size:11px}
 }

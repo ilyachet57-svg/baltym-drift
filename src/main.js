@@ -383,7 +383,7 @@ function switchMenu(dest = 'home') {
 function dialog(kind) {
   if (kind === 'partners') openDialog(kind, menu.partners(p));
   else if (kind === 'tracks') openDialog(kind, menu.routes(p, network.configuring));
-  else if (kind === 'profile') openDialog(kind, menu.profile(p, stats.state.policy));
+  else if (kind === 'profile') openDialog(kind, menu.profile(p, stats.state.policy,false,'',stats.state.analysis));
   else if (kind === 'settings')
     openDialog(kind, menu.settings(p, (screen === 'home' || screen === 'garage') && !network.active));
   else if (kind === 'graphics') openDialog(kind, menu.graphics(p, world, cadence.fps));
@@ -1173,7 +1173,7 @@ document.addEventListener('submit', (e) => {
     p.country = countryCode(field.value);
     p.enrolled = true;
     // Connection and solo play are independent of the results server.
-    stats.policy($('pilotPublish').value);
+    stats.policy($('pilotPublish').value,$('driveShare').checked);
     input.blur();
     if (first) {
       openDialog('', '');
@@ -1218,7 +1218,11 @@ document.addEventListener('change', (e) => {
   if (popup === 'shop' && (e.target.id === 'shopCar' || e.target.name === 'shopAccess')) {
     orderDraft();
   }
-  if (e.target.id === 'pilotPublish') $('pilotHint').textContent = menu.profileHint(e.target.value);
+  if (e.target.id === 'pilotPublish') {
+    $('pilotHint').textContent = menu.profileHint(e.target.value);
+    $('driveShare').disabled=e.target.value==='off';
+    if ($('driveShare').disabled) $('driveShare').checked=false;
+  }
   if (ranking.select(e.target)) return;
   if (e.target.id === 'number') {
     const cfg = current(p);
@@ -1403,6 +1407,7 @@ function tick(dt, now) {
       : controls.value;
     run.convoy?.step(run.car, inputs);
     run.step(inputs, p.settings.assist, others);
+    if (stats.state.analysis) stats.sample(run,inputs,controls,STEP);
     if (run.track.arena && run.view === 7 && (!run.car.parked || inputs.gas || inputs.brake)) {
       run.view = undefined;
       world.parking.touches.clear();

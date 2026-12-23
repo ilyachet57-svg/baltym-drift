@@ -1,4 +1,4 @@
-import { DEG, clamp, smooth, wrap } from './math.js';
+import { DEG, clamp, mix, smooth, wrap } from './math.js';
 import { pacePartner, leadLap, bodyGap, moderate } from './tandem.js';
 import { PARTNERS, partnerId } from './partners.js';
 import { collide, recoverySpot } from './contact.js';
@@ -313,12 +313,15 @@ export class Coach {
     if (level !== undefined) this.tactics = PARTNERS[partnerId(level)];
     this.track = track;
     this.offset = offset;
+    // Match the player's power and grip on pace runs. A stock car should
+    // be able to follow a leader without either car needing a speed override.
+    const setsTempo = this.tactics?.leadPace && !pursuing;
     this.car = new Car({
       model: 1,
-      tires: setup.tires >= 2 ? 3 : 2,
+      tires: setsTempo ? setup.tires : setup.tires >= 2 ? 3 : 2,
       // A shorter lock keeps pursuit corrections from turning into a deep slide.
       rack: Math.round((setup.rack || 0) * (pursuing ? 0.33 : 0.55)),
-      engine: Math.max(1, setup.engine || 0),
+      engine: setsTempo ? setup.engine : Math.max(1, setup.engine || 0),
       springs: setup.springs,
     });
     this.reset(-11);
@@ -335,6 +338,7 @@ export class Coach {
     this.stalled = 0;
     this.passed = false;
     this.passSide = 0;
+    this.arcSide = 0;
   }
   plan(pace, cap = Infinity) {
     const c = this.car,
@@ -383,7 +387,10 @@ export class Coach {
     // The leader keeps driving its own line. Being passed or lapped
     // must not switch a pace setter into pursuit or warp it behind the player.
     if (this.setsPace(run)) {
-      if (this.counter++ % interval === 0) leadLap(this, run, dt * interval);
+      if (this.counter++ % interval === 0) {
+        leadLap(this, run, dt * interval);
+        this.catchSlide();
+      }
       this.advance(dt);
       return;
     }
@@ -396,11 +403,29 @@ export class Coach {
     // If a player overtakes, take the following line rather than trying
     // to drive back through their rear bumper. Allow a clean re-pass.
     if (this.tactics && !run.lead) {
-      if (gap < -3.2) this.passed = true;
-      else if (gap > 2.8) this.passed = false;
+      if (gap < -3.2) {
+        this.passed = true;
+        this.arcSide = 0;
+      } else if (gap > 2.8) this.passed = false;
     }
-    if (this.counter++ % interval === 0) pacePartner(this, run, dt * interval);
+    if (this.counter++ % interval === 0) {
+      pacePartner(this, run, dt * interval);
+      if (this.tactics && run.mode === 'pair') this.catchSlide();
+    }
     this.advance(dt, run.lead || this.passed ? moderate(this.car, this, [run.car], dt) : this);
+  }
+  // A side hit can rotate the chassis beyond the steering lock before
+  // the path follower sees an error. Ease off both pedals and countersteer.
+  catchSlide() {
+    const c = this.car;
+    const sign = Math.sign(c.beta);
+    const slip = Math.abs(c.beta) / DEG;
+    if (slip < 43 || c.speed < 3) return;
+    const risk = smooth(46, 56, slip + Math.max(0, sign * c.r - 0.4) * 9);
+    this.steer = mix(this.steer, -sign, risk);
+    this.brake *= 1 - risk;
+    this.gas *= 1 - risk;
+    if (risk > 0.4) this.arcSide = 0;
   }
   step(pace = 1, dt = STEP, cap = Infinity) {
     if (this.counter++ % 6 === 0) this.plan(pace, cap);

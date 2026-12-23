@@ -121,8 +121,12 @@ function privacy(s) {
  <p class="helpText">Выбери, как показывать результаты в общем зачёте. Для каждой установки игры создаётся свой код пилота. На другом устройстве начнётся отдельный зачёт.</p>
  ${tabs('stats-policy', ['Позывной', 'Мой ник', 'Не отправлять'], choices.indexOf(t.policy))}
  <div class="line"><span>В таблице</span><b>${s.erasing ? 'Удаление…' : t.policy === 'name' ? s.profile.name : t.policy === 'off' ? 'Новые заезды скрыты' : call}</b></div>
+ <div class="line"><span>Анализ вождения</span><button class="textButton" data-action="stats-analysis" aria-pressed="${!!t.analysis}" ${t.policy==='off'||s.erasing?'disabled':''}>${t.analysis?'Отключить и удалить':'Разрешить'}</button></div>
+ <p class="helpText">${t.policy==='off'?'Для анализа нужно участвовать в зачёте. ':''}С твоего согласия автор видит сводку по каждому заезду с этого устройства. В ней тип управления и помощи, средняя скорость и угол, время на полном газу и ручнике, в контррулении и близком дрифте, развороты и возвраты. Маршрут и нажатия не записываются.</p>
+ <p class="helpText ${s.offline?'pending':''}" role="status">${s.offline
+   ? t.analysisChoice===0 || t.withdrawal ? 'Анализ отключён на устройстве. Игра удалит сводки с сервера, когда появится связь.' : 'Нет связи. Выбор сохранён на устройстве. Игра отправит изменения при подключении.'
+   : t.analysis?'Разрешение действует со следующего заезда. При отключении игра удалит прежние сводки.':'Анализ выключен. Если разрешишь, он начнётся со следующего заезда.'}</p>
  <p class="helpText">В общую таблицу поступают очки, круги, время и пробег, номер трассы, модель машины и режим. Голос, переписка и видео остаются вне таблицы. Кубок публикует отдельную таблицу с оценками, местами и наградами по судейским листам. Ник и аватар видны в таблицах только при выборе «Мой ник». Страна из профиля попадает в сводку без ника.</p>
- ${s.offline ? '<p class="helpText pending">Нет связи. Изменения сохранятся при следующем подключении.</p>' : ''}
  ${t.key ? (s.confirm ? `<p class="helpText">Удалить все отправленные с этого устройства результаты и выключить отправку? Гараж, очки и личная статистика сохранятся.</p><div class="actions"><button class="textButton" data-action="stats-cancel">Отмена</button><button class="textButton danger" data-action="stats-erase">Удалить результаты</button></div>` : `<button class="textButton danger" data-action="stats-confirm">Удалить мои результаты из общего зачёта</button>`) : ''}
  </div>`;
 }
@@ -226,8 +230,9 @@ export class BoardPanel {
     if (id === 'stats-refresh') s.flush(true);
     if (id === 'stats-confirm') s.confirm = true;
     if (id === 'stats-cancel') s.confirm = false;
-    if (id === 'stats-policy' || id === 'stats-erase') {
-      const work = id === 'stats-erase' ? s.erase() : s.policy(choices[n]);
+    if (id === 'stats-policy' || id === 'stats-erase' || id === 'stats-analysis') {
+      const work = id === 'stats-analysis' ? s.setAnalysis(!s.state.analysis) :
+        id === 'stats-erase' ? s.erase() : s.policy(choices[n]);
       this.show();
       const stamp = s.serial;
       work.then((ok) => {
