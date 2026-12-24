@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q8xDCi7hLxe9AjjRAUJUB4c2uSohLTRjBkkdzIcC1gU='; style-src 'sha256-5osQCa/LuzpjtKxa8IgRRi1AMo2cHdRVUfXHZr4/E+c='; connect-src https://baltym-drift-results.ilyachet57.chatgpt.site/api/cloud https://baltym-drift-results.ilyachet57.chatgpt.site/api/radio; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FUAfwrHIRDctVmpQIQNklnHBQ0AWP68apworzqDlpSE='; style-src 'sha256-5osQCa/LuzpjtKxa8IgRRi1AMo2cHdRVUfXHZr4/E+c='; connect-src https://baltym-drift-results.ilyachet57.chatgpt.site/api/cloud https://baltym-drift-results.ilyachet57.chatgpt.site/api/radio; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#091522">
   <meta name="referrer" content="no-referrer">
@@ -65,6 +65,7 @@
     </div>
     <p id="notice" role="status"></p>
     <textarea id="manual" hidden readonly rows="6" aria-label="Результат для копирования"></textarea>
+    <div id="pair" hidden><a rel="noreferrer" href="https://ilyachet57-svg.github.io/baltym-drift/?pairtest=1#rooms">Проверить заезд вдвоём через MQTT</a></div>
     <a id="other" rel="noreferrer" href="https://baltym-drift-results.ilyachet57.chatgpt.site/play/connect.html">Сравнить на домене игры</a>
     <aside>Проверяем доступность двух сервисов и временную запись на устройстве. Игра не открывает профиль или комнату. Результат никуда не отправляется автоматически. Не очищай данные браузера.</aside>
   </main>
@@ -155,6 +156,7 @@
       return show(key, ok ? 'Доступна' : 'Недоступна', ok);
     }
     async function run() {
+      by('pair').hidden = true;
       by('again').disabled = by('copy').disabled = true;
       by('manual').hidden = true;
       by('manual').value = by('notice').textContent = '';
@@ -171,9 +173,10 @@
         probe('cloud'), probe('radio'), checkDatabase().then(ok => storageResult('db',ok))
       ]);
       let title, text;
+      by('pair').hidden = !online || radio;
       if (!cloud && !radio) {
         title = 'Оба сервиса недоступны';
-        text = online ? 'Браузер видит сеть, но оба запроса не прошли. Причина может быть в сети, ограничениях браузера или на сервере. Сравни результат по ссылке ниже и попробуй другую сеть.' :
+        text = online ? 'Облако и комнаты используют один домен. Если включён VPN, выключи его и нажми «Повторить». Если видишь «You have been blocked», доступ отклонила защита сайта. Не очищай данные игры. Резервный заезд для двоих работает отдельно от облака.' :
           'Браузер сообщает, что нет интернета. Подключись к Wi-Fi или мобильной сети и повтори проверку.';
       } else if (!cloud || !radio) {
         title = cloud ? 'Проблема со связью с комнатами' : 'Проблема со связью с облаком';
