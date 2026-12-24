@@ -14,7 +14,8 @@ export async function cloudRequest(action, data = {}, keepalive = false) {
   const url = cloudUrl();
   if (!url) throw new Error('offline');
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const preparing = action === 'options' || action === 'challenge';
+  const timer = setTimeout(() => controller.abort(), preparing ? 6000 : 12000);
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -29,7 +30,12 @@ export async function cloudRequest(action, data = {}, keepalive = false) {
     });
     if (!response.ok && !(action === 'save' && response.status === 409))
       throw Object.assign(new Error('cloud'), { status: response.status });
-    return await response.json();
+    try {
+      return await response.json();
+    } catch (e) {
+      if (e?.name === 'SyntaxError') throw new Error('format');
+      throw e;
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -77,6 +83,12 @@ function unpack(data, token) {
     id: data.id, token, base, rev: data.rev, updated: data.updated,
     telegram: data.telegram === true, purchases: Array.isArray(data.purchases) ? data.purchases : [],
   };
+}
+
+export function checkIssuedCode(data) {
+  if (typeof data?.code !== 'string' || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(data.code))
+    throw new Error('format');
+  unpack(data, data.token);
 }
 
 export class Cloud {

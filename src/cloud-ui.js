@@ -1,4 +1,5 @@
-import { cloudRequest, cloudUrl } from './cloud.js';
+import { checkIssuedCode, cloudRequest, cloudUrl } from './cloud.js';
+import { accessProblem, prepareAccess, transient } from './cloud-access.js';
 import { cloudBadge } from './cloud-badge.js';
 import { icon } from './icons.js';
 import { chooseAvatar } from './avatars.js';
@@ -10,14 +11,14 @@ export const cloudField = () => `<button type="button" id="cloudOpen" aria-contr
   ${cloudIcon}<span aria-live="polite" aria-atomic="true"><b id="cloudTitle">Гость</b>
   <small id="cloudDetail">Прогресс только на устройстве</small></span><strong id="cloudAction">Войти</strong></button>
   <section id="cloudPanel" aria-label="Облачное сохранение" hidden></section>`;
-const message = (e) => {
+const message = (e, restoring) => {
   if (e?.message === 'storage') return 'Разреши хранение данных на этом устройстве и попробуй снова.';
-  if (e?.status === 429) return 'Много попыток. Попробуй через пять минут.';
+  if (e?.message === 'timeout') return 'Telegram не подтвердил вход вовремя. Повтори вход.';
   if (e?.status === 409) return 'Этот Telegram уже привязан к другому профилю.';
   if (e?.status === 401) return 'Подтверждение устарело. Попробуй войти ещё раз.';
-  if (e?.status === 404 || e?.status === 400) return 'Сохранение не найдено. Проверь код и повтори ввод.';
+  if (restoring && (e?.status === 404 || e?.status === 400)) return 'Сохранение не найдено. Проверь код и повтори ввод.';
   if (e?.message === 'invalid') return 'Не удалось прочитать сохранение. Прогресс на устройстве остался без изменений.';
-  return 'Нет связи с облаком. Можно продолжить на этом устройстве.';
+  return accessProblem(e);
 };
 const action = (id, label, cls = '') => `<button type="button" id="cloud${id}" class="${cls}">${label}</button>`;
 
@@ -30,13 +31,18 @@ function telegramSDK() {
     script.src = 'https://oauth.telegram.org/js/telegram-login.js?6';
     script.referrerPolicy = 'no-referrer';
     script.async = true;
-    const timer = setTimeout(() => reject(new Error('timeout')), 9000);
+    const fail = () => {
+      clearTimeout(timer);
+      script.remove();
+      reject(new Error('sdk'));
+    };
+    const timer = setTimeout(fail, 9000);
     script.onload = () => {
       clearTimeout(timer);
       if (window.Telegram?.Login?.auth) resolve();
-      else reject(new Error('sdk'));
+      else fail();
     };
-    script.onerror = () => { clearTimeout(timer); reject(new Error('offline')); };
+    script.onerror = fail;
     document.head.append(script);
   }).catch((e) => { loading = null; throw e; });
   return loading;
@@ -46,6 +52,10 @@ export class CloudPanel {
   constructor(cloud) {
     this.cloud = cloud;
     cloud.listener = () => this.update();
+    window.addEventListener('online', () => {
+      if (this.turn?.retry) this.turn.retry();
+      else if (this.prefetchFailed) this.options = null;
+    });
     window.addEventListener('storage', (event) => {
       if (event.key === 'baltym-cloud-v1' || event.key === null) this.update();
     });
@@ -59,12 +69,18 @@ export class CloudPanel {
     if (c.active() && !c.joining && !c.busy && !c.deferred &&
         (c.retry || Date.now() - c.verifiedAt > 30000)) c.sync(true);
     // Public capabilities only. No account or SDK is created for guests.
-    if (cloudUrl() && !this.options) {
-      this.options = cloudRequest('options').then(({ clientId }) => {
-        this.telegram = !!clientId;
-        this.update();
-      }).catch(() => { this.options = null; });
+    if (cloudUrl()) this.getOptions();
+  }
+  getOptions() {
+    // Keep a failed prefetch visible to a panel opened while it was pending.
+    if (!this.options) {
+      this.prefetchFailed = false;
+      this.options = prepareAccess(cloudRequest, 'options').catch(failure => {
+        this.prefetchFailed = true;
+        return { failure };
+      });
     }
+    return this.options;
   }
   update() {
     const cloud = this.cloud, linked = cloud.active();
@@ -137,12 +153,19 @@ export class CloudPanel {
     turn.busy = true;
     button.disabled = true;
     $('cloudError').hidden = true;
-    const label = button.textContent;
+    let label = button.textContent;
     button.textContent = 'Подождите…';
     try {
       await work(turn);
     } catch (e) {
-      if (this.current(turn)) this.error(message(e));
+      if (this.current(turn)) {
+        const creating = button.id === 'cloudCreate';
+        if (creating) label = 'Повторить запрос кода';
+        const detail = message(e, button.id === 'cloudRestore');
+        const duplicate = $('cloudTelegramSlot')?.firstElementChild?.textContent === detail;
+        this.error(creating && duplicate ? 'Код не получен. Прогресс остался на устройстве.'
+          : (creating ? 'Код не получен. ' : '') + detail);
+      }
     } finally {
       turn.busy = false;
       if (button.isConnected) {
@@ -160,11 +183,11 @@ export class CloudPanel {
         <div id="cloudPurchases" hidden></div>
         <div id="cloudTelegramSlot"></div>
         ${action('Done', 'Готово', 'primary') }${action('Leave', 'Отключить на устройстве')}`
-      : `<p>Перенеси на другой телефон гараж, покупки, школу и достижения Кубка. Сохраним также ник, аватар и страну, если выберешь её.</p>
+      : `<p class="cloudIntro">Сохрани гараж, покупки и достижения через Telegram или по личному коду.</p>
         <div id="cloudTelegramSlot"></div>
         ${action('Enter', 'У меня есть код')}
         ${action('Create', 'Получить личный код', 'primary')}
-        <small>Без входа прогресс останется в этом браузере.</small>`);
+        <small>Новый код создаёт отдельный профиль. Если уже играл с облаком, войди прежним способом.</small>`);
     if (a) {
       this.update();
       const list = $('cloudPurchases');
@@ -187,15 +210,26 @@ export class CloudPanel {
     this.prepareTelegram(turn, a);
   }
   async prepareTelegram(turn, account) {
+    if (!this.current(turn)) return;
+    const slot = $('cloudTelegramSlot');
+    turn.retry = null;
+    slot.textContent = 'Проверяем связь с облаком…';
     try {
-      if (this.options) await this.options;
-      else this.telegram = !!(await cloudRequest('options')).clientId;
-      if (!this.telegram || !this.current(turn)) return;
-      const slot = $('cloudTelegramSlot');
+      const options = await this.getOptions();
+      if (options.failure) {
+        this.options = null;
+        throw options.failure;
+      }
+      if (!this.current(turn)) return;
+      if (!options.clientId) {
+        slot.textContent = 'Вход через Telegram отключён. Доступен личный код.';
+        this.options = null;
+        return;
+      }
       slot.innerHTML = action('Telegram', 'Подключаем Telegram…');
       const button = $('cloudTelegram');
       button.disabled = true;
-      const challenge = await cloudRequest('challenge');
+      const challenge = await prepareAccess(cloudRequest, 'challenge', () => this.current(turn));
       if (!this.current(turn)) return;
       await telegramSDK();
       if (!this.current(turn)) return;
@@ -203,9 +237,23 @@ export class CloudPanel {
       button.disabled = false;
       button.textContent = account ? 'Привязать Telegram' : 'Войти через Telegram';
       button.onclick = () => this.telegramLogin(turn, button, challenge, account);
-    } catch {
-      const slot = $('cloudTelegramSlot');
-      if (this.current(turn) && slot) slot.textContent = 'Telegram недоступен. Попробуй в Safari или Chrome.';
+    } catch (e) {
+      if (!this.current(turn)) return;
+      const sdk = e?.message === 'sdk';
+      $('cloudCreate')?.classList.add('primary');
+      slot.innerHTML = '<p role="status"></p>';
+      slot.firstChild.textContent = sdk
+        ? 'Облако ответило. Вход через Telegram не загрузился. Можно использовать личный код.'
+        : accessProblem(e);
+      if (e?.status === 429) return;
+      slot.insertAdjacentHTML('beforeend', action('Retry', sdk ? 'Загрузить Telegram ещё раз' : 'Проверить связь'));
+      const retry = () => {
+        if (!this.current(turn) || turn.busy || !$('cloudRetry')) return;
+        if (!sdk) this.options = null;
+        this.prepareTelegram(turn, account);
+      };
+      $('cloudRetry').onclick = retry;
+      if (sdk || transient(e)) turn.retry = retry;
     }
   }
   telegramLogin(turn, button, challenge, account) {
@@ -233,10 +281,11 @@ export class CloudPanel {
     });
   }
   created(result) {
+    checkIssuedCode(result);
     this.draw('Сохрани код', `<p>Он понадобится для входа с другого устройства. Держи его в секрете. Код показывается один раз.</p>
       <input id="cloudKey" aria-label="Личный код" readonly autocomplete="off" spellcheck="false">
       ${action('Copy', 'Скопировать код') }${action('Done', 'Я сохранил код', 'primary')}
-      <small>Сохранение начнётся после заполнения профиля.</small>`);
+      <small>${this.cloud.profile.enrolled ? 'Нажми «Я сохранил код» и дождись отметки «Сохранено в облаке».' : 'Сохранение начнётся после заполнения профиля.'}</small>`);
     const field = $('cloudKey');
     field.value = result.code.match(/.{1,4}/g).join('-');
     field.onclick = () => field.select();
