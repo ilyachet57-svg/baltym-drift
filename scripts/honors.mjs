@@ -145,6 +145,7 @@ try {
   await palette.waitFor();
   await tap('home');
   await p.locator('.home .profile').waitFor();
+  if (await p.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
   await tap('shop');
   await p.locator('.shopWindow').waitFor();
   await tap('close');
@@ -209,6 +210,7 @@ try {
   await p.locator('.home .profile').waitFor();
   assert.equal((await state()).avatar, 4);
   assert.equal((await state()).garage[0].paint, 22);
+  if (await p.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
   await tap('stats');
   await tap('stats-scope', 3);
   await p.locator('.cupTally').waitFor();

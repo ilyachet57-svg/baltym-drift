@@ -1,3 +1,4 @@
+import './rally/arrival.js';
 // Built into the opening HTML. No chunk, font, web storage or canvas is
 // required to see an invitation, copy it or switch to the system browser.
 import {

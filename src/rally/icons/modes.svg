@@ -1,0 +1,12 @@
+<svg class="art art-modes" xmlns="http://www.w3.org/2000/svg" width="128" height="128" role="img" viewBox="0 0 64 64"><title>Заезды</title><defs>
+ <linearGradient id="rr4-metal"><stop stop-color="#f89c19"/><stop offset=".18" stop-color="#ffd230"/><stop offset=".31" stop-color="#fffaca"/><stop offset=".46" stop-color="#ffdc3d"/><stop offset=".76" stop-color="#f18300"/><stop offset=".9" stop-color="#ffcf30"/><stop offset="1" stop-color="#fff8b6"/></linearGradient>
+ <linearGradient id="rr4-tint" x2=".28" y2="1"><stop stop-color="#ffffff"/><stop offset=".23" stop-color="#a5dbff"/><stop offset=".68" stop-color="#458fff"/><stop offset="1" stop-color="#a5dbff"/></linearGradient>
+ <linearGradient id="rr4-white" x2=".25" y2="1"><stop stop-color="white"/><stop offset=".48" stop-color="#d9efff"/><stop offset=".65" stop-color="#91adca"/><stop offset="1" stop-color="#e0f6ff"/></linearGradient>
+ </defs>
+    <path d="M9 29 43 7l12 28L24 48Z" fill="#123590"/><path d="M9 22 45 8l15 19-35 16Z" fill="url(#rr4-tint)"/>
+    <path d="m9 60 9-50 13 2q6 2 14-1l16-1-8 31-12-1q-9 3-16 1l-9-2-4 21Z" fill="#07193e" stroke="#13264a" stroke-width="3"/>
+    <path d="m17 10 12 2q7 2 15-1l16-1-7 29-11 1q-10 3-17 1l-13-3z" fill="url(#rr4-white)"/>
+    <path d="m17 10 11 2-2 10-11-2zm9 12 10 .8-2 10-10-1zm12-9 11-2-2 10-11 2zm9 8 11-1-3 10H45zM13 29l11 3-2 9-10-3zm21 4 11-3-2 10-11 2Z" fill="#143889"/>
+    <path d="M9 59 19 6" stroke="url(#rr4-tint)" stroke-width="5" stroke-linecap="round"/><path d="M8 58 18 6" stroke="#e7fbff" stroke-width="1.5"/>
+    <path d="m20 9 11 2q7 1 14-1l15-1" stroke="#fffeff" stroke-width="2" fill="none"/>
+    <path d="M22 49h17l-3 5H19zm19 0h6l-3 5h-6z" fill="#8bd6ff"/></svg>

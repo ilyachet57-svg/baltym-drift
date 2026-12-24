@@ -1,0 +1,107 @@
+#loading.rallyArrival {
+  --grid: clamp(26px, 4.7vw, 52px);
+  background:
+    linear-gradient(#92d9fb0b 1px, transparent 1px) center / var(--grid) var(--grid),
+    linear-gradient(90deg, #92d9fb0b 1px, transparent 1px) center / var(--grid) var(--grid),
+    radial-gradient(ellipse at 63% 50%, #1d4058, #0b2233 54%, #071622 96%);
+  padding:
+    max(12px, env(safe-area-inset-top, 0px), var(--mini-top, 0px))
+    max(16px, env(safe-area-inset-right, 0px), var(--mini-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px), var(--mini-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px), var(--mini-left, 0px));
+}
+#loading.rallyArrival article {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+}
+#loading.rallyArrival article > * { flex-shrink: 0 }
+#loading.rallyArrival .arrival-brand { order: -2 }
+#loading.rallyArrival .arrival-brand svg {
+  display: block;
+  width: min(72%, 270px, 26vh);
+  height: auto;
+  margin: auto;
+}
+#loading.rallyArrival .rallyCourse {
+  order: -1;
+  width: min(100%, 42vh);
+  height: auto;
+  margin: min(3vh, 24px) auto 0;
+  pointer-events: none;
+}
+#loading.rallyArrival .rallyCaption {
+  margin-top: 6px;
+  font-size: clamp(13px, 1.65vw, 18px);
+  color: #b8cedc;
+}
+#loading.rallyArrival #arrival-status {
+  color: #f3faff;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+#loading.rallyArrival:not(.blocked):not(.handoff) #arrival-status::before {
+  width: .3em;
+  height: .76em;
+  margin-right: 1.55em;
+  vertical-align: -.01em;
+  transform: skewX(-12deg);
+  border: none;
+  border-radius: 0;
+  background: #ff602b;
+  box-shadow: .52em 0 #ff602bb3, 1.04em 0 #ff602b66;
+  animation: none;
+}
+/* Prioritise the real code and actions whenever an invitation, handoff,
+   download error or slow connection needs attention. */
+#loading.rallyArrival #arrival-ticket:not([hidden]) ~ .rallyCourse,
+#loading.rallyArrival #arrival-ticket:not([hidden]) ~ .rallyCaption,
+#loading.rallyArrival #arrival-tools:not([hidden]) ~ .rallyCourse,
+#loading.rallyArrival #arrival-tools:not([hidden]) ~ .rallyCaption,
+#loading.rallyArrival.blocked .rallyCourse,
+#loading.rallyArrival.blocked .rallyCaption,
+#loading.rallyArrival.handoff .rallyCourse,
+#loading.rallyArrival.handoff .rallyCaption { display: none }
+
+/* Wide composition is optional. Older webviews keep the vertical version. */
+@media (min-width: 500px) and (min-aspect-ratio: 11/10) {
+  #loading.rallyArrival:not(.blocked):not(.handoff) article:has(#arrival-ticket[hidden]):has(#arrival-tools[hidden]) {
+    display: grid;
+    grid-template-columns: 41% 52%;
+    grid-template-areas: 'mark track' 'status track' 'caption track';
+    grid-template-rows: 1.55fr auto 1fr;
+    column-gap: 7%;
+    width: min(100%, 88vw, 205vh, 1080px);
+    text-align: left;
+  }
+  #loading.rallyArrival .arrival-brand { grid-area: mark; align-self: end; width: 100% }
+  #loading.rallyArrival article:has(#arrival-ticket[hidden]):has(#arrival-tools[hidden]) .arrival-brand svg {
+    width: 95%;
+    margin: 0;
+  }
+  #loading.rallyArrival .rallyCourse {
+    grid-area: track;
+    margin: auto;
+    width: min(90%, 84vh);
+  }
+  #loading.rallyArrival .rallyCaption { grid-area: caption }
+  #loading.rallyArrival article:has(#arrival-ticket[hidden]):has(#arrival-tools[hidden]) #arrival-status {
+    grid-area: status;
+    margin: clamp(10px, 2vw, 24px) 0 0 !important;
+    font-size: clamp(14px, 2.25vw, 24px);
+    line-height: 1.25;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #loading.rallyArrival .rallyTrace {
+    stroke-dasharray: 100;
+    animation: bdArrivalDraw 1.25s ease-out both;
+  }
+  #loading.rallyArrival .rallyBeacon {
+    visibility: visible;
+    animation: bdArrivalLap 1.25s ease-out, bdArrivalCruise 3s 1.25s linear infinite;
+  }
+}
+@keyframes bdArrivalDraw { from { stroke-dashoffset: 100 } to { stroke-dashoffset: 0 } }
+@keyframes bdArrivalLap { from { stroke-dashoffset: 0 } to { stroke-dashoffset: -100 } }
+@keyframes bdArrivalCruise { from { stroke-dashoffset: 0 } to { stroke-dashoffset: -100 } }

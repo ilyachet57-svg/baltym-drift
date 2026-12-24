@@ -1,0 +1,12 @@
+<svg class="art art-daily" xmlns="http://www.w3.org/2000/svg" width="128" height="128" role="img" viewBox="0 0 64 64"><title>Задания дня</title><defs>
+ <linearGradient id="rr6-metal"><stop stop-color="#f89c19"/><stop offset=".18" stop-color="#ffd230"/><stop offset=".31" stop-color="#fffaca"/><stop offset=".46" stop-color="#ffdc3d"/><stop offset=".76" stop-color="#f18300"/><stop offset=".9" stop-color="#ffcf30"/><stop offset="1" stop-color="#fff8b6"/></linearGradient>
+ <linearGradient id="rr6-tint" x2=".28" y2="1"><stop stop-color="#ffffff"/><stop offset=".23" stop-color="#ffb1d6"/><stop offset=".68" stop-color="#ff4699"/><stop offset="1" stop-color="#ffb1d6"/></linearGradient>
+ <linearGradient id="rr6-white" x2=".25" y2="1"><stop stop-color="white"/><stop offset=".48" stop-color="#d9efff"/><stop offset=".65" stop-color="#91adca"/><stop offset="1" stop-color="#e0f6ff"/></linearGradient>
+ </defs>
+    <path d="M11 10h44v49H11z" fill="#822142" stroke="#50112f" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M10 8h44v48H10z" fill="url(#rr6-tint)" stroke="#ffbfda" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M15 14h34v37H15z" fill="#4d0c3f"/><path d="M17 16h30v31H17z" fill="#891954"/>
+    <path d="M20 6h6q6-10 12 0h6v11H20z" fill="url(#rr6-white)" stroke="#601345" stroke-width="2"/>
+    <path d="M22 21h20m-20 5h12" stroke="#ffdbef" stroke-width="2"/> 
+    <path d="m23 35 8 7 19-20 5 5-24 24-13-12z" fill="#ff459d" stroke="#b71252" stroke-width="4" stroke-linejoin="round"/>
+    <path d="m23 32 8 8 19-20 5 5-24 24-13-12z" fill="white"/></svg>

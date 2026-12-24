@@ -119,6 +119,7 @@ try {
   await p.waitForTimeout(320);
   await p.reload();
   await p.locator('.home').waitFor();
+  if (await p.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
   await tap('clips');
   assert.match(await p.locator('.savedReplay small').innerText(), /8 камер$/);
   await tap('replay');

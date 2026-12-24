@@ -51,6 +51,7 @@ async function mobile(engine) {
     assert.ok(await page.locator('[data-action=fit-mount]').isDisabled());
     await tap('fit-back');
     await tap('home');
+    if (await page.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
     await tap('settings');
     await page.locator('[data-action=steering][data-value="1"]').tap();
     await tap('close');
@@ -161,10 +162,12 @@ async function mobile(engine) {
     console.log('Night session, open laps and early finish OK');
     // The following exercise checks the automatic second arc. In «Сам»
     // the same button opens a different exercise about modulating throttle.
+    if (await page.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
     await tap('settings');
     await page.locator('[data-action=assist][data-value="2"]').tap();
     await tap('close');
     const saved = await page.evaluate(() => localStorage.getItem('baltym-drift-v1'));
+    if (await page.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
     await tap('how');
     await tap('practice');
     await page.locator('[data-cue="ready"]').waitFor();

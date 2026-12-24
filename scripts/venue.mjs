@@ -247,6 +247,7 @@ try {
   await shot('replay');
   await tap('replay-close');
   await tap('home');
+  if (await page.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
   await tap('stats');
   await tap('stats-scope', 1);
   await page.locator('[data-stats=track]').selectOption('t4');
@@ -257,6 +258,7 @@ try {
     .waitFor();
   await shot('career');
   await tap('close');
+  if (await page.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
   await tap('clips');
   await wait('.savedReplay');
   assert.ok((await page.locator('.savedReplay').textContent()).includes(course));
@@ -267,6 +269,7 @@ try {
   }
   await page.reload({ waitUntil: 'domcontentloaded' });
   await wait('.home');
+  if (await page.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
   await tap('clips');
   await wait('.savedReplay');
   await tap('replay');

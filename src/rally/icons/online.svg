@@ -1,0 +1,15 @@
+<svg class="art art-online" xmlns="http://www.w3.org/2000/svg" width="128" height="128" role="img" viewBox="0 0 64 64"><title>Онлайн</title><defs>
+ <linearGradient id="rr3-metal"><stop stop-color="#f89c19"/><stop offset=".18" stop-color="#ffd230"/><stop offset=".31" stop-color="#fffaca"/><stop offset=".46" stop-color="#ffdc3d"/><stop offset=".76" stop-color="#f18300"/><stop offset=".9" stop-color="#ffcf30"/><stop offset="1" stop-color="#fff8b6"/></linearGradient>
+ <linearGradient id="rr3-tint" x2=".28" y2="1"><stop stop-color="#ffffff"/><stop offset=".23" stop-color="#85ffdd"/><stop offset=".68" stop-color="#00e4a6"/><stop offset="1" stop-color="#85ffdd"/></linearGradient>
+ <linearGradient id="rr3-white" x2=".25" y2="1"><stop stop-color="white"/><stop offset=".48" stop-color="#d9efff"/><stop offset=".65" stop-color="#91adca"/><stop offset="1" stop-color="#e0f6ff"/></linearGradient>
+ </defs>
+    <circle cx="32" cy="33" r="24" fill="#013c37" stroke="#0a695c" stroke-width="3"/>
+    <circle cx="32" cy="31" r="24" fill="url(#rr3-tint)"/>
+    <g transform="rotate(-20 32 31)" fill="none" stroke="#003d39" stroke-width="3.3">
+      <ellipse cx="32" cy="31" rx="11" ry="24"/><path d="M13 17q19 11 38 0M13 45q19-11 38 0M8 31h48"/>
+    </g>
+    <circle cx="32" cy="31" r="24" stroke="url(#rr3-tint)" stroke-width="3" fill="none"/>
+    <path d="M14 15A24 24 0 0 1 47 12" stroke="#e0fff8" stroke-width="2" fill="none"/>
+    <path d="M53 18c16-2 8 11-13 22C15 53-6 55 10 38" stroke="#013934" stroke-width="6" fill="none"/>
+    <path d="M53 17c16-2 8 11-13 22C15 52-6 54 10 37" stroke="#ccfff0" stroke-width="3" fill="none"/>
+    <g class="pin-light"><circle cx="53" cy="30" r="6" fill="#fbfff6" stroke="#079670" stroke-width="2"/><circle cx="15" cy="47" r="4" fill="white"/></g></svg>

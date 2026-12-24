@@ -97,6 +97,9 @@ import { Multiplayer, inviteCode } from './multiplayer.js';
 import { countryCode } from './countries.js';
 import { pastedInvite, qualCode, cupView } from './invites.js';
 
+import { rallyHome, rallyAction } from './rally/home.js';
+import { rank as rallyRank } from './career.js';
+
 const $ = (id) => document.getElementById(id);
 const ui = $('ui'),
   overlay = $('overlay'),
@@ -349,6 +352,7 @@ function drawSetup() {
     world.storeStage = ui.querySelector('.insideStage');
   }
   if (screen === 'home' && p.enrolled && mileage.ready) mileage.refresh();
+  if (screen === 'home') rallyHome(ui, p, rallyRank);
   world.setCar({ ...current(p), ...(preview ? { [preview.key]: preview.value } : {}) });
   worldDirty = true;
 }
@@ -849,6 +853,10 @@ function dispatch(id, value) {
   if ((id === 'avatars' || id === 'avatar') && (popup === 'welcome' || popup === 'profile'))
     return chooseAvatar(id, Number(value));
   if (screen === 'boot' || popup === 'welcome') return;
+  if (screen === 'home' && rallyAction(id, popup, ui, openDialog, p)) {
+    tourStep = -1;
+    return;
+  }
   if (id === 'push-news') return pushNews.open(popup === 'settings');
   if(id==='tour'||id==='tour-next'||id==='tour-skip'){
     if(screen!=='home')switchMenu();

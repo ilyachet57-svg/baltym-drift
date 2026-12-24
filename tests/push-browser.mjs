@@ -89,7 +89,11 @@ async function run(engine) {
     page.on('pageerror', err => errors.push(err.name));
     await page.addInitScript(installFixture);
     const tap = selector => page.locator(selector).first().tap();
-    const settings = () => tap('.mainTop [data-action=settings]');
+    const showTools = () => tap('.mainTop [data-action=rally-tools]');
+    const settings = async () => {
+      if (!await page.locator('.bd-more').isVisible()) await showTools();
+      await tap('.bd-more [data-action=settings]');
+    };
     const open = () => tap('.mainSettings .pushEntry');
     const close = () => tap('.window [data-action=close]');
     const widths = [[320,568], [360,640], [390,844], [568,320], [844,390], [1024,768]];
@@ -107,7 +111,9 @@ async function run(engine) {
       }
     }
     await page.goto(base + '/?lite=1');
-    await page.locator('.mainTop .pushEntry').waitFor();
+    await showTools();
+    await page.locator('.bd-more [data-action=push-news]').waitFor();
+    await close();
     await page.evaluate(() => document.fonts.ready);
     for (const [width, height] of widths) {
       await page.setViewportSize({ width, height });
@@ -119,7 +125,8 @@ async function run(engine) {
       await close();
     }
     assert.deepEqual(sent, []);
-    await tap('.mainTop .pushEntry');
+    await showTools();
+    await tap('.bd-more [data-action=push-news]');
     await page.locator('[data-push=enable]').waitFor();
     assert.deepEqual(sent, ['key']);
     assert.equal(await page.evaluate(() => window.subscribeCalls), 0);
@@ -135,7 +142,8 @@ async function run(engine) {
     assert.equal(await page.evaluate(() => window.subscribeCalls), 1);
     await page.reload();
     await page.locator('.mainTop').waitFor();
-    assert.equal(await page.locator('.mainTop .pushEntry').count(), 0);
+    await showTools();
+    assert.equal(await page.locator('.bd-more [data-action=push-news]').count(), 0);
     await settings();
     await page.locator('.mainSettings .pushEntry.subscribed').waitFor();
     assert.equal(sent.at(-1), 'status');

@@ -1,0 +1,10 @@
+<svg class="art art-pilot" xmlns="http://www.w3.org/2000/svg" width="128" height="128" role="img" viewBox="0 0 64 64"><title>Профиль пилота</title><defs>
+ <linearGradient id="rr1-metal"><stop stop-color="#f89c19"/><stop offset=".18" stop-color="#ffd230"/><stop offset=".31" stop-color="#fffaca"/><stop offset=".46" stop-color="#ffdc3d"/><stop offset=".76" stop-color="#f18300"/><stop offset=".9" stop-color="#ffcf30"/><stop offset="1" stop-color="#fff8b6"/></linearGradient>
+ <linearGradient id="rr1-tint" x2=".28" y2="1"><stop stop-color="#ffffff"/><stop offset=".23" stop-color="#87efff"/><stop offset=".68" stop-color="#0099ee"/><stop offset="1" stop-color="#87efff"/></linearGradient>
+ <linearGradient id="rr1-white" x2=".25" y2="1"><stop stop-color="white"/><stop offset=".48" stop-color="#d9efff"/><stop offset=".65" stop-color="#91adca"/><stop offset="1" stop-color="#e0f6ff"/></linearGradient>
+ </defs><path d="M5 38C4 18 14 5 33 5s28 14 26 40l-9 8-29 5L6 51z" fill="url(#rr1-white)" stroke="#b1efff" stroke-width="2"/>
+    <path d="M10 24q21-5 39-2l-2 17-28 6-13-4Z" fill="#041e34"/><path d="M8 25h33L17 39 6 36Z" fill="#006da2"/>
+    <path d="M8 26h23L7 31z" fill="#94f9ff"/><path d="m19 43 27-8-7 5z" fill="#04bcef"/>
+    <path d="m42 7 8 8-13 6-20-1 11-5 7 1zM8 47l10 4 14-4-14 8-10-4" fill="#009ddc"/>
+    <circle cx="47" cy="31" r="6" fill="#829eac" stroke="white" stroke-width="2"/><circle cx="47" cy="31" r="3" fill="#06182a"/>
+    <path d="m35 50 17-6-5 6zm-27-6 8 3v2l-8-3z" fill="#011d30"/></svg>

@@ -163,6 +163,8 @@ try {
   await turn(39, 0);
   await p.goto(url.split('#')[0]);
   await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.locator('.home').waitFor();
+  if (await p.locator('.home [data-action=rally-tools]').isVisible()) await tap('[data-action=rally-tools]');
   await p.locator('[data-action=settings]').first().waitFor();
   await tap('[data-action=settings]');
   await p.evaluate(() => (window.reply = 'denied'));

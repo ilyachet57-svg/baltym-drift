@@ -65,6 +65,7 @@ try {
   await tap('category',1);
   await tap('category',0);
   await tap('home');
+  if (await page.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
   await tap('settings');
   assert.equal(await page.locator('.mainSettings [data-action=setup],.mainSettings [data-action=handbrake]').count(),0);
   await check('input');

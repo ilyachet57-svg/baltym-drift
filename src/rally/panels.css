@@ -1,0 +1,117 @@
+/* v35. Цвет раздела остаётся внутри его штатного окна. */
+.window.cupSheet {
+  --bd-rim: #ffd16b;
+  --bd-title: #ffe28c;
+  --bd-light: #ee982c50;
+}
+.window:is(.schoolWindow, .schoolResult) {
+  --bd-rim: #b666ff;
+  --bd-title: #dabaff;
+  --bd-light: #9c45ff43;
+}
+.window.dailyPanel {
+  --bd-rim: #ff4699;
+  --bd-title: #ff98c7;
+  --bd-light: #d7327f32;
+}
+.window:is(.online, .directory) {
+  --bd-rim: #00e4a6;
+  --bd-title: #6dffcc;
+  --bd-light: #00bf9d34;
+}
+.garage > .garagePanel, .window.result {
+  --bd-rim: #00bafa;
+  --bd-title: #89e7ff;
+  --bd-light: #00bafa30;
+}
+.window:is(.cupSheet, .schoolWindow, .schoolResult, .dailyPanel, .online, .directory, .result),
+.garage > .garagePanel {
+  border-color: #9cceeb44;
+  border-top-color: var(--bd-rim);
+  background:
+    radial-gradient(ellipse at 2% -10%, var(--bd-light), transparent 49%),
+    linear-gradient(145deg, #10273d, #061423 90%);
+  --bd-enamel: linear-gradient(170deg, #ffbe6445 44%, transparent 45%),
+    linear-gradient(#ff743e, #ff602b);
+}
+.window:is(.cupSheet, .schoolWindow, .schoolResult, .dailyPanel, .online, .directory, .result) > header > h2,
+.garage > .garagePanel > .garageHeader > h2 {
+  color: var(--bd-title);
+}
+.window:is(.cupSheet, .schoolWindow, .schoolResult, .dailyPanel, .online, .directory, .result) > header > h2::before,
+.garage > .garagePanel > .garageHeader > h2::before {
+  background-color: var(--bd-rim);
+  box-shadow: 0 0 6px var(--bd-light);
+}
+
+/* Не меняем кнопки с собственным эффектом нажатия. */
+.window:is(.cupSheet, .schoolWindow, .schoolResult, .online, .directory, .result) .primary.skew:not(.bd-press),
+.garage > .garagePanel > .primary.skew:not(.bd-press) {
+  color: #071622;
+}
+.window:is(.cupSheet, .schoolWindow, .schoolResult, .online, .directory, .result) .primary.skew:not(.bd-press)::before,
+.garage > .garagePanel > .primary.skew:not(.bd-press)::before,
+.window.dailyPanel .dayClaim,
+.window.dailyPanel .dayActions .dayGo:only-child {
+  background: var(--bd-enamel);
+  box-shadow: inset 0 1px #ffdaaa, inset 0 -2px #a22b1c88;
+  color: #071622;
+}
+.window.dailyPanel .dayClaim .spikes { color: inherit; }
+
+/* У зон Кубка, наград, закрытых заданий и предупреждений свои цвета. */
+.window.cupSheet .cupTracks button[aria-pressed="true"] {
+  color: #321d03;
+  background: linear-gradient(112deg, #ffe99e, #ffb638);
+  box-shadow: inset 0 1px #fff3bb, inset 0 -2px #bf7209;
+}
+.window.cupSheet .cupTracks button[aria-pressed="true"] small { color: #654516; }
+.window.cupSheet .cupRecord .cupMinor .icon { color: var(--bd-title); }
+.window.schoolWindow .schoolTile[aria-pressed="true"] {
+  background: linear-gradient(112deg, #552e87, #24183e);
+  border-color: var(--bd-rim);
+  box-shadow: inset 3px 0 var(--bd-rim);
+}
+.window.schoolWindow .schoolTile[aria-pressed="true"] > span:first-child,
+.window.schoolWindow .schoolCard .schoolRow :is(b, i),
+.window.dailyPanel .dayCard:not(.complete) .dayNumber,
+.window.online .codeLinks .meetLink > .icon,
+.window.online .roomRoute > .icon:first-child,
+.window.directory .openRow > em > .icon,
+.garage > .garagePanel .benchTools button:not(.benchTune) > .icon {
+  color: var(--bd-title);
+}
+.window.schoolWindow .schoolTile[aria-pressed="true"] > span:first-child > .icon,
+.window.online .codeLinks .meetLink > .icon,
+.garage > .garagePanel .benchTools button:not(.benchTune) > .icon {
+  filter: drop-shadow(0 0 3px var(--bd-light));
+}
+.garage > .garagePanel .garageTabs button.active {
+  color: #eefdff;
+  background: linear-gradient(115deg, #134568, #0d304c);
+  box-shadow: inset 0 -2px var(--bd-rim), inset 0 0 0 1px #9bddff44;
+}
+
+/* Один проход только по очкам. Единица измерения остаётся неподвижной. */
+.window.result .finishScore > h3 { color: #edfbff; }
+.window.result .finishScore > h3 > small {
+  color: #b8cedc;
+  -webkit-text-fill-color: currentColor;
+}
+@keyframes bd-rally-score-glint {
+  from { background-position: 100% 50%; }
+  to { background-position: 0% 50%; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    .window.result .finishScore > h3:not(.bd-quiet *):not(.lightMode *) {
+      background-image: linear-gradient(102deg, #edfbff 39%, #ffdc88 47%, #fffdf1 50%, #ffe6aa 53%, #edfbff 61%);
+      background-size: 300% 100%;
+      background-position: 0% 50%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: bd-rally-score-glint 780ms 120ms ease-in-out both;
+    }
+  }
+}

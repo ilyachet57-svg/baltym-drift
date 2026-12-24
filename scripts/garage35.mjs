@@ -38,6 +38,7 @@ try{
     await tap('wb-read');await tap('wb-apply');
     await tap('close');await tap('home');await tap('profile');await tap('career');
     await view('career');await tap('season');await view('season');await tap('close');
+    if (await p.locator('#ui:not([inert]) .home [data-action=rally-tools]').isVisible()) await tap('rally-tools');
     await tap('settings');await view('assist');
     await p.locator('#assistLevel').evaluate(x=>{x.value=37;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}))});
     assert.equal((await load()).settings.assistPercent,37);
