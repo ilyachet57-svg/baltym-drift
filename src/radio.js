@@ -59,6 +59,33 @@ const utf8 = new TextEncoder();
 // repeated for 19 recipients can exceed that before a single pose is sent.
 // Leave space for admission, listing, the outer request and per-peer keys.
 const hostBudget = 152 * 1024;
+// In a plaza, MeetRelay shares the *same* state array across many
+// recipients. Only intern identical states with the same slot and clock.
+// Each recipient keeps its own visibility, control queue and ACK.
+export function compactFleet(frames) {
+  const entries = Object.entries(frames);
+  if (entries.length < 3) return;
+  const byState = new Map(), poses = [], mail = {};
+  let repeated = 0;
+  for (const [peer, [ack, first, controls, rows]] of entries) {
+    const refs = [];
+    for (const row of rows) {
+      const state = row[3];
+      let index = byState.get(state);
+      const prev = poses[index];
+      if (prev && prev[0] === row[0] && prev[1] === row[1] && prev[2] === row[2]) {
+        repeated++;
+      } else {
+        if (poses.length >= 100) return;
+        index = poses.push(row) - 1;
+        byState.set(state, index);
+      }
+      refs.push(index);
+    }
+    mail[peer] = [ack, first, controls, refs];
+  }
+  if (repeated >= 4 && repeated * 10 >= poses.length) return { frames: mail, poses };
+}
 const controls = new Set([
   'hi',
   'body',
@@ -187,7 +214,7 @@ export class RadioLink {
       return this.takePositions(rows, true);
     }
     const prior = this.sent - this.pending.length;
-    if (ack > prior && ack <= this.sent) {
+    if (ack > prior && ack <= this.offered) {
       this.pending.splice(0, ack - prior);
       this.sizes.splice(0, ack - prior);
     }
@@ -311,6 +338,8 @@ export class RadioRoom {
         nearby: op === 'guest' && this.needsPositions?.() ? true : undefined,
         frames,
       };
+      const compact = op === 'host' && this.compact && compactFleet(frames);
+      if (compact) Object.assign(request, compact);
       const sendTime = performance.now();
       const response = await fetch(this.url, {
         method: 'POST',
@@ -324,11 +353,19 @@ export class RadioRoom {
       });
       if (!response.ok) {
         const status = response.status;
-        if (status !== 429 || (op !== 'join' && op !== 'open')) return { status };
+        // A server rollback must not invalidate an existing room.
+        if (status === 400 && compact) {
+          this.compact = false;
+          const left = budget - (performance.now() - sendTime);
+          if (left < 400) return { status: 0 };
+          return this.post(op, frames, keep, left);
+        }
+        if (status !== 429) return { status };
         // The relay sends an arena flag for a full room. A gateway 429
         // without this flag is a rate limit, not a refusal by the owner.
         const data = await response.json().catch(() => null);
-        const retry = Number(response.headers.get('Retry-After'));
+        const header = response.headers.get('Retry-After');
+        const retry = Number.isFinite(Number(header)) ? Number(header) : (Date.parse(header) - Date.now()) / 1000;
         return { status, data, retry: retry > 0 ? retry * 1000 : 0 };
       }
       const received = performance.now();
@@ -382,6 +419,7 @@ export class RadioRoom {
       }
       if (valid && (this.host || viaRadio(data.guest))) {
         this.session = data.session;
+        this.compact = this.host && this.arena && data.compact === 1;
         if (!this.host) {
           this.arena = data.arena === true;
           this.id = data.guest;
@@ -497,7 +535,7 @@ export class RadioRoom {
     // Keep clocks and lobby heartbeats independent from the motion window.
     this.schedule(start < this.until ? this.motionInterval() : 1750);
     const frames = this.host ? this.hostFrames(start) : this.link.frame(start);
-    const { status, data, advertised } = await this.post(this.host ? 'host' : 'guest', frames);
+    const { status, data, advertised, retry = 0 } = await this.post(this.host ? 'host' : 'guest', frames);
     this.inflight--;
     if (this.closed) return;
     if (sequence <= this.applied) {
@@ -512,7 +550,8 @@ export class RadioRoom {
       return;
     }
     this.lastStatus = status;
-    if (status !== 200 || !data || (this.host && !Array.isArray(data.peers))) {
+    if (status !== 200 || !data || (this.host ? !Array.isArray(data.peers) :
+      data.frame !== null && !Array.isArray(data.frame))) {
       if (status === 410 || status === 400 || performance.now() - this.last > 17500) {
         this.running = false;
         clearTimeout(this.timer);
@@ -521,7 +560,10 @@ export class RadioRoom {
       }
       // A failed route must not grow the window or retry at driving pace.
       this.roundTrip = 0;
-      this.cooldown = performance.now() + (status === 429 ? 1500 : 650);
+      // Respect the strongest pending rate limit even if an older
+      // in-flight poll subsequently times out. Desynchronise the room.
+      const wait = status === 429 ? Math.max(1500, retry) : 650;
+      this.cooldown = Math.max(this.cooldown, performance.now() + Math.min(wait, 18000) + Math.random() * 200);
       clearTimeout(this.timer);
       this.due = 0;
       this.schedule(650);

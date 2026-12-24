@@ -1,5 +1,6 @@
 import { cleanDents } from './damage.js';
 import { clamp, wrap, mix } from './math.js';
+import { STEP } from './physics.js';
 import { nickname } from './profile.js';
 import { cleanConfig, vehicleSpec } from './specs.js';
 
@@ -114,13 +115,18 @@ function motion(previous, a, time) {
   const ax = (a[4] - p[4]) / (100 * d),
     az = (a[5] - p[5]) / (100 * d);
   const ar = (a[6] - p[6]) / (1000 * d);
-  if (
-    ax * ax + az * az > 120 ||
-    Math.abs(ar) > 8 ||
-    Math.hypot(a[1] - p[1] - (p[4] + a[4]) * d * 0.5, a[2] - p[2] - (p[5] + a[5]) * d * 0.5) > 35
-  )
-    return;
-  return { ax, az, ar, span: d };
+  if (ax * ax + az * az > 120 || Math.abs(ar) > 8) return;
+  const dx = (p[1] - a[1] + (p[4] + a[4]) * d * 0.5) / 100,
+    dz = (p[2] - a[2] + (p[5] + a[5]) * d * 0.5) / 100;
+  if (Math.hypot(dx, dz) > 0.35) return;
+  // Both the centimetre position and the millisecond tick round independently.
+  // Carry forward the sub-centimetre residual only while the two velocities
+  // agree with that displacement. Physics moves with the end-of-step velocity,
+  // so its displacement exceeds the trapezoid by half a step times delta-v.
+  const ox = (previous.change?.ox || 0) + dx + ax * d * STEP * 0.5,
+    oz = (previous.change?.oz || 0) + dz + az * d * STEP * 0.5;
+  const weight = d <= 0.09 && Math.hypot(ox, oz) < 0.015 ? 0.65 : 0;
+  return { ax, az, ar, span: d, ox: ox * weight, oz: oz * weight };
 }
 
 // Integrate acceleration only for the reliable part of the prediction,
@@ -284,14 +290,17 @@ export class RemoteDriver {
       const yawRate = this.done ? 0 : value(6, 1000);
       const arc = roll ? 0.41 : 0.19;
       const drift = travel(f, arc);
-      let x = value(1) + vx * f + ax * drift;
-      let z = value(2) + vz * f + az * drift;
+      const moving = this.done || s.parked ? 0 : ratio;
+      let x = value(1) + (change?.ox || 0) * moving + vx * f + ax * drift;
+      let z = value(2) + (change?.oz || 0) * moving + vz * f + az * drift;
       // In a transition the body can cross zero yaw rate while the car
       // keeps moving on the same arc. Continue the arc, not a spin.
       const course = roll ? clamp((vx * az - vz * ax) / Math.max(25, vx * vx + vz * vz), -0.75, 0.75) : 0;
       const fade = roll && f > 0.24 ? Math.exp((0.24 - f) / 0.14) : 1;
       const turnTime = fade === 1 ? f : 0.24 + 0.14 * (1 - fade);
-      const turnLimit = roll ? 0.24 : 0.074;
+      // At 80–150 ms one-way, cutting angular acceleration after 74 ms
+      // leaves the bumpers behind the actual rotation throughout transitions.
+      const turnLimit = roll ? 0.24 : 0.13;
       const angle = wrap(
         a[3] / 1000 +
           wrap((b[3] - a[3]) / 1000) * ratio +

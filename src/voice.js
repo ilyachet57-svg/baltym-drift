@@ -3,6 +3,10 @@ import { viaRadio } from './radio.js';
 import { VoiceBridge, bridgeAvailable } from './voice-bridge.js';
 import { icon, iconButton as btn } from './icons.js';
 
+// Do not send 19 offers and their ICE candidates to the same relay in one tick.
+const CALL_SPACING = 65;
+const RETRY_MS = [650, 1300, 2600, 30000];
+
 // Each open mic has one outgoing audio-only connection per seated listener.
 // Receiving a call never asks for permission and never sends a return stream.
 export class RoomVoice {
@@ -12,6 +16,7 @@ export class RoomVoice {
     this.outgoing = new Map();
     this.incoming = new Map();
     this.backoff = new Map();
+    this.dialQueue = new Map();
     this.sequence = 0;
     this.listen = true;
     this.pending = false;
@@ -139,43 +144,85 @@ export class RoomVoice {
         });
     }
   }
+  get canSend() {
+    const n = this.net;
+    return (
+      this.stream &&
+      !document.hidden &&
+      n.ready &&
+      !n.resuming &&
+      !n.manual &&
+      (n.radioOnly || (this.peer && !this.peer.destroyed)) &&
+      n.roster.find((q) => q.slot === n.slot)?.talk
+    );
+  }
+  cancelDials() {
+    clearTimeout(this.dialTimer);
+    this.dialTimer = null;
+    this.dialQueue.clear();
+    for (const { timer } of this.backoff.values()) clearTimeout(timer);
+    this.backoff.clear();
+  }
   sync() {
     this.bridge.sync();
-    for (const id of this.outgoing.keys()) if (!this.member(id) || !this.stream) this.drop(this.outgoing, id);
+    const sending = this.canSend;
+    if (!sending) this.cancelDials();
+    for (const id of this.dialQueue.keys()) if (!this.member(id)) this.dialQueue.delete(id);
+    for (const [id, wait] of this.backoff) {
+      if (this.member(id) && !(wait.awaitingKey && this.bridge.ready(id))) continue;
+      clearTimeout(wait.timer);
+      this.backoff.delete(id);
+    }
+    for (const id of this.outgoing.keys()) if (!sending || !this.member(id)) this.drop(this.outgoing, id);
     for (const id of this.incoming.keys()) if (!this.member(id)?.talk) this.drop(this.incoming, id);
-    if (
-      this.stream &&
-      (this.net.radioOnly || (this.peer && !this.peer.destroyed)) &&
-      this.net.ready &&
-      this.net.roster.find((q) => q.slot === this.net.slot)?.talk
-    ) {
+    if (sending) {
       for (const p of this.net.roster) if (p.voicePeer && p.slot !== this.net.slot) this.dial(p.voicePeer);
     }
     this.render();
   }
   dial(id, attempt = 0) {
-    if (this.outgoing.has(id) || !this.stream || !this.member(id) || this.backoff.has(id)) return;
+    if (this.outgoing.has(id) || this.backoff.has(id) || this.dialQueue.has(id)) return;
+    if (!this.canSend || !this.member(id)) return;
+    if (this.dialTimer) {
+      this.dialQueue.set(id, attempt);
+      return;
+    }
+    if (this.net.meet && this.net.roster.length > 5) {
+      this.dialTimer = setTimeout(() => {
+        this.dialTimer = null;
+        for (const [next, tries] of this.dialQueue) {
+          this.dialQueue.delete(next);
+          this.dial(next, tries);
+          if (this.dialTimer) break;
+        }
+      }, CALL_SPACING);
+    }
+    const retry = (awaitingKey = false) => {
+      if (!this.canSend || !this.member(id) || this.backoff.has(id)) return;
+      const step = Math.min(attempt, RETRY_MS.length - 1);
+      if (step === RETRY_MS.length - 1 && !this.warned) {
+        this.warned = true;
+        this.net.h.toast('Не все игроки слышат голос. Восстанавливаем связь…');
+      }
+      // The bridge ignores duplicate hellos for 6.5 s. A lost hello or
+      // reply must not leave this listener waiting for a roster change.
+      const delay = awaitingKey ? Math.max(7000, RETRY_MS[step]) : RETRY_MS[step];
+      const timer = setTimeout(() => {
+        this.backoff.delete(id);
+        this.dial(id, step + 1);
+      }, delay);
+      this.backoff.set(id, { timer, awaitingKey });
+    };
     const overWire = this.net.radioOnly || viaRadio(id);
     if (overWire) {
       if (!this.member(id).voiceWire || !bridgeAvailable()) return;
-      if (!this.bridge.ready(id)) return this.bridge.request(id);
-    }
-    let call;
-    const retry = () => {
-      if (!this.stream || !this.net.ready || !this.member(id) || this.backoff.has(id)) return;
-      if (attempt >= 3) {
-        this.net.h.toast('Голосовая связь нестабильна. Переподключи микрофон.');
+      if (!this.bridge.ready(id)) {
+        retry(true);
+        this.bridge.request(id);
         return;
       }
-      const timer = setTimeout(
-        () => {
-          this.backoff.delete(id);
-          this.dial(id, attempt + 1);
-        },
-        650 * (attempt + 1)
-      );
-      this.backoff.set(id, timer);
-    };
+    }
+    let call;
     try {
       call =
         this.net.meet || overWire
@@ -198,11 +245,14 @@ export class RoomVoice {
     const pc = call.peerConnection;
     pc?.addEventListener('connectionstatechange', () => {
       if (pc.connectionState === 'failed') failed();
-      if (pc.connectionState === 'connected') clearTimeout(entry.timer);
+      if (pc.connectionState === 'connected') {
+        attempt = 0;
+        clearTimeout(entry.timer);
+      }
     });
     entry.timer = setTimeout(() => {
       if (!call.open || (pc && pc.connectionState === 'failed')) failed();
-    }, 10000);
+    }, overWire ? 16000 : 10000);
   }
   async toggle() {
     if (!this.net.ready) return;
@@ -272,8 +322,8 @@ export class RoomVoice {
     this.pending = false;
     const stream = this.stream;
     this.stream = null;
-    for (const timer of this.backoff.values()) clearTimeout(timer);
-    this.backoff.clear();
+    this.cancelDials();
+    this.warned = false;
     for (const t of stream?.getTracks() || []) t.stop();
     for (const id of this.outgoing.keys()) this.drop(this.outgoing, id);
     if (stream && notify && this.net.ready) this.net.announceMic(false);
