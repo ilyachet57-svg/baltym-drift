@@ -15,6 +15,7 @@ export class DriftScore {
     this.deep = 0;
     this.linked = 0;
     this.catchTime = 0;
+    this.lastAdvance = -1;
   }
   step(run, advance, dt) {
     const { car, track, angle, near } = run;
@@ -29,6 +30,17 @@ export class DriftScore {
     }
     const turn = track.arena ? 1 - smooth(4.5, 6.8, Math.abs(this.orbit)) : 1;
     this.handTime = car.hand > 0.25 ? this.handTime + dt : Math.max(0, this.handTime - dt * 2);
+    // Outside a bend, a segment projection can stay pinned to a vertex
+    // for a few physics ticks. Preserve existing slip through that gap.
+    // Award no distance, time, clip or points until progress actually resumes.
+    if (advance > 0) this.lastAdvance = run.time;
+    else if (this.held > 0 && run.time - this.lastAdvance < 0.1 &&
+      Math.abs(near.s - Math.round(near.s / track.ds) * track.ds) < 1e-6 &&
+      !track.arena && !track.cup && !track.school && !run.onEdge &&
+      run.distance >= run.bestProgress - 1e-6 && run.time - run.hardTouch > 0.45 &&
+      this.handTime < 0.5 && car.u > 0 && car.gear >= 0 && side === this.side &&
+      angle >= 12 && angle < 70 && car.speed * 3.6 >= 22 &&
+      car.vx * near.rz - car.vz * near.rx > 1.8) return;
     const valid =
       run.drifting &&
       angle >= 12 &&

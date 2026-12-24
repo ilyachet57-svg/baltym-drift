@@ -1,7 +1,7 @@
 import { clamp, mix, smooth, wrap } from './math.js';
 import { STEP, Car } from './physics.js';
 import { Coach, Run } from './session.js';
-import { pacePartner, moderate } from './tandem.js';
+import { moderate } from './tandem.js';
 import { cornerPressure } from './assist.js';
 import { LineJudge, ChaseJudge } from './judging.js';
 import { CUP_PILOTS, DEMOS, BUTTON_DEMOS, STOCK } from './cup-drivers.js';
@@ -10,14 +10,17 @@ const GAP = 6.9;
 // All bots run the same stock 2105, including after the role swap. They
 // differ in how tightly they close up and how early they read a transition.
 const pursuit = [
-  { kp: 0.033, kd: 2.4, pace: 0.67, aim: 10.3, share: 0.95, bias: 0.4, lag: 0.13, pull: 0.21, rel: 0.45 },
-  { kp: 0.062, kd: 2.77, pace: 0.38, aim: 8.2, share: 0.97, bias: 0.25, lag: 0.032, pull: 0.18, rel: 0.43 },
-  { kp: 0.05, kd: 2.7, pace: 0.31, aim: 6.8, share: 0.97, bias: 0.25, lag: 0.032, pull: 0.18, rel: 0.43 },
+  { aim: 6.95, preview: 0.74 },
+  { aim: 5.9, preview: 0.77 },
+  { aim: 5.05, preview: 0.81 },
 ];
 
 class Rival extends Coach {
   constructor(track, cup, setup) {
     super(track, 0, setup, cup.lead);
+    this.motion = cup.lead ? Array.from({ length: 60 }, () => ({})) : null;
+    this.samples = 0;
+    this.lastRate = 0;
     this.skill = cup.rival;
     this.profile = CUP_PILOTS[this.skill];
     this.config = { ...STOCK, paint: this.profile.paint, number: this.profile.number };
@@ -35,33 +38,73 @@ class Rival extends Coach {
     return this.dist;
   }
   chase(run, dt) {
-    pacePartner(this, run, dt);
-    const p = run.car,
-      c = this.car,
-      o = pursuit[this.skill];
+    const p = run.car, c = this.car, n = this.near;
+    const { aim, preview } = pursuit[this.skill];
     const gap = run.distance - this.dist;
-    const curve = run.near.k;
-    // Compare travel directions in the local tangent frame of each car.
-    // On an outside zone the normal coach's centreline target is too far
-    // inside. Follow the swinging tail, preserving room for both bumpers.
-    const delta = run.near.offset - this.near.offset;
-    const heading = wrap(c.yaw - c.beta - this.near.yaw - (p.yaw - p.beta - run.near.yaw));
-    const trail = gap * Math.sin(run.near.yaw - p.yaw + p.beta);
-    const limit = run.track.half - 2.7;
-    const line = clamp(run.near.offset + 0.6 * trail + clamp(p.beta * 1.35, -1, 1) * o.bias, -limit, limit);
-    const steer = mix(p.turn, p.beta / 0.61, o.lag);
-    const command = clamp(
-      clamp(steer, -1, 1) + clamp((line - this.near.offset) * o.kp - heading * o.kd, -0.76, 0.76),
-      -1,
-      1
-    );
-    const aligned = smooth(2, 7, c.speed) * (1 - smooth(8, 19, gap)) * (1 - smooth(6, 15, Math.abs(delta)));
-    this.steer = mix(this.steer, command, aligned * o.share);
-    // Relative pace on the arc, with an independent throttle and brake.
-    const rel = p.speed - c.speed - delta * curve * c.speed;
-    const correction = clamp((gap - o.aim) * o.pull + rel * o.rel, -1, 1);
-    this.gas = mix(this.gas, clamp(p.throttle + correction * 0.68), o.pace);
-    this.brake = mix(this.brake, clamp(p.brake - correction * 0.54), o.pace);
+    // At 30 Hz keep two seconds of motion, independent of the leader's
+    // controls, setup or assists. Sample the line at our own station, but
+    // read yaw farther ahead so we can start a transition before arriving.
+    const tape = this.motion, head = this.samples++;
+    const current = tape[head % tape.length];
+    current.s = run.distance;
+    current.offset = run.near.offset;
+    current.travel = p.yaw - p.beta;
+    current.beta = p.beta;
+    current.rate = p.r;
+    current.accel = clamp((p.r - this.lastRate) / dt, -12, 12);
+    this.lastRate = p.r;
+    const target = this.dist + preview * gap;
+    let arc = current, line = current;
+    for (let i = 1; i < tape.length && i <= head; i++) {
+      const sample = tape[(head - i) % tape.length];
+      if (Math.abs(sample.s - target) < Math.abs(arc.s - target)) arc = sample;
+      if (Math.abs(sample.s - this.dist) < Math.abs(line.s - this.dist)) line = sample;
+      if (sample.s <= this.dist) break;
+    }
+    // The rack takes time to settle. Predict the next slip from the
+    // observed rotation, then trim the line with the velocity vector.
+    const cue = clamp((arc.beta + 0.26 * arc.rate + 0.07 * arc.accel) / 0.72, -1, 1);
+    const travel = c.yaw - c.beta;
+    const bend = wrap(current.travel - run.near.yaw + n.yaw - line.travel);
+    const heading = wrap(travel - line.travel - 0.15 * bend);
+    const limit = this.track.half - 2.2;
+    const lateral = clamp(line.offset, -limit, limit) - n.offset;
+    const correction = clamp(0.095 * lateral - 7.3 * heading, -0.55, 0.55);
+    // Anticipate the snow bank before the swinging bumper reaches it.
+    const edge = n.offset + 0.9 * c.speed * Math.sin(travel - n.yaw);
+    const risk = smooth(this.track.half - 4.5, this.track.half - 2.8, Math.abs(edge));
+    this.analog = true;
+    this.steer = clamp(cue + correction - 0.36 * risk * Math.sign(edge), -1, 1);
+
+    // Regulate bumper clearance along the chord, not the centreline. A
+    // wide line can add metres to a bend. Keep the driven wheels spinning
+    // and trim speed with the left foot before cutting power.
+    const dir = line.travel + 0.5 * wrap(current.travel - line.travel);
+    const space = (p.x - c.x) * Math.sin(dir) - (p.z - c.z) * Math.cos(dir);
+    const pace = clamp(p.ax * Math.cos(p.beta) - p.ay * Math.sin(p.beta), -6, 4);
+    const demand = 0.82 * pace + 1.5 * (space - aim) + 2.7 * (p.speed - c.speed);
+    const drift = smooth(0.08, 0.63, Math.abs(this.steer));
+    const power = Math.max(0.135 + 0.82 * drift, smooth(-3.4, -1.7, pace));
+    this.gas = clamp(power + Math.max(demand, 0) * 0.36) * (1 - smooth(2, 5.1, -demand));
+    this.brake = clamp((power * 3.25 - drift * 1.84 - demand) * 0.17);
+    // When the lead grows, blend back to a surveyed line.
+    // Don't imitate a distant leader who is already on the next bend.
+    const recover = smooth(12, 21, gap);
+    if (recover) {
+      const { steer, gas, brake } = this;
+      this.plan(1.07);
+      this.steer = mix(steer, this.steer, recover);
+      this.gas = mix(gas, this.gas, recover);
+      this.brake = mix(brake, this.brake, recover);
+    }
+    // A straight-line emergency stop needs full grip before the gap
+    // disappears. Detect it from closing speed, never the leader's brake.
+    const stopping = pace < -1.2 && c.speed > p.speed + 0.2 &&
+      Math.abs(p.r) < 0.1 && Math.abs(c.beta) + Math.abs(p.beta) < 0.05;
+    if (stopping || (p.speed < 0.3 && pace <= 0.1)) {
+      this.gas = 0;
+      this.brake = c.speed > 0.5 ? 1 : 0;
+    }
   }
   drive(run, dt) {
     // No catch-up teleport or forced pose. The follower has to close
@@ -125,6 +168,9 @@ export class CupRun extends Run {
     if (this.demo) {
       input = (this.cup.buttons ? BUTTON_DEMOS : DEMOS)[this.track.id](this.distance - this.plan.spawn);
       this.demonstration = input;
+      // The app reapplies the pilot's slider before each tick. Both reference runs
+      // were driven with full assistance, including pedal and gearbox logic.
+      this.car.assistPercent = 100;
       assist = 2;
     }
     if (!this.started && !(input.gas > 0)) return;

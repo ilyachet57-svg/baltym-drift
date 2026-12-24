@@ -30,6 +30,12 @@ try {
   await returning(p);
   await p.addInitScript(() => {
     if (window !== top) return;
+    // The scripted test player uses the assisted DEMOS inputs. Match their
+    // calibration in this isolated browser profile, including the percentage.
+    const key = 'baltym-drift-v1';
+    const profile = JSON.parse(localStorage.getItem(key) || '{}');
+    profile.settings = { ...profile.settings, assist: 2, assistPercent: 100 };
+    localStorage.setItem(key, JSON.stringify(profile));
     localStorage.setItem(
       'baltym-results-v1',
       JSON.stringify({ policy: 'off', key: '', tag: '', pending: [], local: {} })

@@ -44,9 +44,11 @@ test('two qualifying attempts, not their sum; tiebreaker is the other attempt', 
   assert.ok(compareMarks([80, 4], [79, 79]) < 0);
   assert.ok(compareMarks([65, 80], [80, 60]) < 0);
   assert.equal(compareMarks([30, 80], [80, 30]), 0);
-  const a = seed(66, 60, [66, 59]);
+  // Tie the second seed's best and edge him by 0.1 on the backup pass.
+  const [best, backup] = [...QUALIFYING[0][1]].sort((a, b) => b - a);
+  const a = seed(best, backup + 0.1, [best, backup]);
   assert.equal(a.duel, 1);
-  assert.equal(a.best, 66);
+  assert.equal(a.best, best);
   assert.equal(a.seed, 1);
   assert.equal(a.next.rival, 1);
   assert.equal(a.next.lead, true);

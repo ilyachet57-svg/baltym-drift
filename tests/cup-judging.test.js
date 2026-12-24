@@ -237,6 +237,34 @@ test('the stock demonstration uses physical inputs and reaches all 23 marks in t
   assert.equal(JSON.stringify(profile), before);
 });
 
+test('both cup demonstrations keep their calibrated inputs across driver assistance changes', () => {
+  for (const track of CUP_TRACKS) {
+    for (const buttons of [false, true]) {
+      const play = (levels) => {
+        const demo = new CupRun(track, STOCK, { type: 'demo', buttons });
+        for (let tick = 0; !demo.done && tick < 60 / STEP; tick++) {
+          // The game applies the profile to the car before every simulation step.
+          const percent = levels[Math.floor(tick * STEP) % levels.length];
+          demo.car.assistPercent = percent;
+          demo.step({}, percent === 0 ? 0 : percent <= 50 ? 1 : 2);
+        }
+        assert.ok(demo.done && !demo.lineJudge.zero, track.cup.label + ' ' + levels);
+        return demo.result().self;
+      };
+      const reference = play([100]);
+      for (const levels of [[0], [50], [75], [0, 50, 100, 25, 95]]) {
+        assert.deepEqual(play(levels), reference);
+      }
+    }
+  }
+  const pilot = new CupRun(first, STOCK, { type: 'train' });
+  for (const percent of [0, 50, 75, 100, 30]) {
+    pilot.car.assistPercent = percent;
+    pilot.step({ gas: 1 }, percent === 0 ? 0 : percent <= 50 ? 1 : 2);
+    assert.equal(pilot.car.assistPercent, percent);
+  }
+});
+
 function follow(gap, off = 0, angle = 28, spin = 0) {
   const judge = new ChaseJudge(first);
   const lead = { car: car(), near: tangent() };

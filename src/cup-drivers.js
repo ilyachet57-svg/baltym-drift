@@ -11,9 +11,11 @@ for (const brake of [0.27, 0.52])
     for (const sign of lock ? [-1, 1] : [1]) pedals.push({ gas: 1, brake, steer: lock * sign });
 for (const lock of [0, 0.55, 1])
   for (const sign of lock ? [-1, 1] : [1]) pedals.push({ gas: 0.6, steer: lock * sign });
-function tape(metres, sequence, commands = pedals) {
+export function tape(metres, sequence, commands = pedals) {
   const inputs = Array.from(sequence, (key) => commands[Number.parseInt(key, 36)]);
-  return (distance) => inputs[Math.min(inputs.length - 1, Math.max(0, Math.floor(distance / metres)))];
+  const controls = (distance) => inputs[Math.min(inputs.length - 1, Math.max(0, Math.floor(distance / metres)))];
+  // The offline trainer can mutate the input stream, never the vehicle pose.
+  return Object.assign(controls, { metres, sequence });
 }
 
 export const STOCK = { model: 0, number: 66, paint: 0, lights: 2, wheels: 0, vinyl: 1 };
@@ -48,20 +50,20 @@ export const CUP_PILOTS = [
     paint: 2,
     runs: [
       [
-        tape(6, '0001022l66f2faaaa66680gi66p11ppdn6a866ai1ii6ap26'),
-        tape(6, '0001l6l41p48688n88k8danbbpp8821ii8888d8i684aa882'),
+        tape(6, '003414b2046a8aa884bia8aai32i868aak3888a88aa8a6aa'),
+        tape(6, '003416b02468aana88bi4686i32i6ppaak124aak88a6aa64'),
       ],
       [
-        tape(6, '002220228aapa68aapppa6lcehjggoo97oo9og3773l448app26aappaaa0'),
-        tape(6, '0212088aaaaag2iaaapap2n157o9o97555999777g1128a4a288apaa88a0'),
+        tape(5, '0002420226afii288faaak8p6npg30797ooh9c3599957979hocapfk8abgpapaaa68af80'),
+        tape(6, '002022822aa8aaa8paa8af2jheblm7oo77779595ggef6kp8bgnaaa8aaa0'),
       ],
       [
-        tape(6, '000413240128fgfaa8pp6468ddfkdii8d8ap81i6ap8a84937oo7eh0hh9o95o9997jb1oo99795'),
-        tape(6, '0021l0l2270pfaiaafpaa812486apaaa6a8aap0lpaapaa4h77o99955e7j7ecg179o9o999heg0'),
+        tape(6, '0000000425bfaffa64apa8daagfk86ia620i688a8aaaa447egj799979979999ehb1997979995'),
+        tape(6, '0000000225bfaffa648ad8faagkk86ia820i688aaaaaa427egj97999977999eehb1777999993'),
       ],
       [
-        tape(6, '002002002o53c359oj99oo720fa6868addaapa6648in0c9glo9j9o95l6a8882bi6faaaa820'),
-        tape(6, '002004106m5h5c99o9oj951bpfaaaa8kifafb46paa62239je7h73111584aaaf8fp81iiaa80'),
+        tape(6, '02102402ge79997ech931h5kaaga86akkff6ikb6aa866799eee979b1514aaaaaaaaaaaaai0'),
+        tape(6, '02102402gc99997eeh931h3f6agaa688kff6ikb8aaa66799eee779b15148a6aa88a8paaak0'),
       ],
     ],
   },
@@ -71,23 +73,20 @@ export const CUP_PILOTS = [
     paint: 4,
     runs: [
       [
-        tape(5, '0011p20020g26668ana6aaaallidaf68g0gi6d888bbiiaafaaap8dg1g0'),
-        tape(6, '00011ka4b264a2aapa6466ag0gp8fg0d8apaaaa12i8dfpp4'),
+        tape(6, '003416b0244a8aaa84bi6686i32i8p88ak1246ak86a8aa64'),
+        tape(6, '003416b02466aaaa84bi4686i32k8pdpaa124aap88apaa64'),
       ],
       [
-        tape(5, '0002222226afii288faaak8p6nng3m797ooh9c3399957999hocapfaaabgpapaaaa6af80'),
-        tape(6, '0212048a6d82aa6ddk8paai179995heh31e399oo9918apaa8kg24aapaa0'),
+        tape(6, '002022822aa8aaa8pa88af2jheblm9oo77779595gged6i88bgpaaaa88ao'),
+        tape(6, '00202082afaa86paddaa84gj90bh77ee99992h799e10aaa4aaa8a8a8a80'),
       ],
       [
-        tape(6, '00211n21ggl686dd4aaa6aap4d666a21ppfaaaaaig26a8lbj997l13h9ooj99o9ob1c9oo979b0'),
-        tape(
-          5,
-          '000021l221m08akkani68884i4nda8p488fk202448aaaaaaa88fp4leec5532117999oo9oo9e91g17jo993lm59c20'
-        ),
+        tape(6, '0000000665bfaffa64apa8daagfk86ia620i688a8aaaa447egj799979979999ehb1997979995'),
+        tape(6, '0000000425bfaffa64ana8faagfk86ia620i688a8aaaa449egj999979979999ehb1977779995'),
       ],
       [
-        tape(6, '0022120l0477o9oejjoooml44daaada8k468afkiaaa8b7ehglooj9o38a8a12d4aaaaaakif0'),
-        tape(6, '002212ggg2h199m99o9oo912aa8kki0ppaaaaa8apa14nl759h99c711l468kfab2iakaaa8i0'),
+        tape(6, '02102402gc99777eeh931h5f6agaa6a8k8f8kkb6aa8869999ee799b15148a8aiaaaaaaaai0'),
+        tape(6, '02102402gc99993ech931h5k8agaa6akkff6ikb6aa866799eee579b15148aaaaaa88aaaak0'),
       ],
     ],
   },
@@ -97,23 +96,20 @@ export const CUP_PILOTS = [
     paint: 1,
     runs: [
       [
-        tape(6, '003414b0246a8aaa84bi6a86i12i8a688i1466aka6d88862'),
-        tape(5, '00114bi01228aa82aaa288pflgn6a8pp21ii68bb888i488f8naaa8a840'),
+        tape(6, '003414b0246a8aaa84bia8aai32i868aak188aaa8apa88a4'),
+        tape(6, '00321440246apa8a82bi88a6i32i64aakk18pa8aa8a88a84'),
       ],
       [
-        tape(6, '002022228ka6n6pafifkaa0jjo0lm9779o99hb99o9la8pa8b2idfaaaaa0'),
-        tape(6, '0020228d24a8aaa8paa8af2jheblm9oo77779795gged6kp8bgnaaaaaaa0'),
+        tape(6, '002020826faa66aadfaai6gh90bh77ee99992h797e10aa64aapa8aa8a80'),
+        tape(6, '00202082afaa66aafda884gj90bh99e999992h999e10a6a4aaaaaa8aaa2'),
       ],
       [
-        tape(
-          5,
-          '000021ll1li4g24486488aaaan44684ppaal11ppfpaaapg8kakp88b2ooo97l2oo9eo9oo9999e9glh9999o779o7b0'
-        ),
-        tape(6, '0021b1n63mp62aan88pppp8pi46dd8pp2gi48fa88di8ggi1975211ojo9o9o9e972o799959c17'),
+        tape(6, '0000000225bfaffa84aaa8f8agik88ia820i688aaapaa627egj997979979997ehb1979799993'),
+        tape(6, '0000000425bf8ffa64an88faagfka6iaa20i688aa8aa8627egj999979797999ehb197999j995'),
       ],
       [
-        tape(6, '02102402gc99997eeh931h5d6agaa6a8k8f6ikb6aa8667999ee779b15148a4aaaaaaakkai0'),
-        tape(5, '00024201002go9o9oe9ojo97ooo4f88fg248aaapp68na8i8df4l64l39977om5597o568kappablna8aaaaadi0'),
+        tape(5, '00223b22nnmg99999e979o777732d6affdg2d6pppfaaag2iaa8844l799779j9e730118aapffgk8aaaaaaapaa'),
+        tape(6, '02102402gc97797eejj31h5d6agaa6a8k8f6kkb6aa8865g97ce779b5716886a8aaaaaaafi4'),
       ],
     ],
   },

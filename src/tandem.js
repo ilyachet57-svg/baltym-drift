@@ -30,18 +30,38 @@ function arcInput(bot, error, threshold, release, trim) {
   return bot.arcSide || error * trim;
 }
 
+// Approach the outside marker before the apex. The aim is a point down
+// the road, not the car's desired centre. The turn-in lets the tail sweep
+// across the hatch while the nose is already heading for the exit.
 function carryArc(bot, pace) {
-  const c = bot.car,
-    v = c.speed,
-    wide = smooth(43, 55, c.spec.lock);
-  const look = clamp(v * 1.54, 10, 30);
-  const aim = bot.track.at(bot.near.s + look, bot.offset);
+  const c = bot.car, t = bot.track, v = c.speed;
+  const wide = smooth(43, 55, c.spec.lock);
+  const margin = mix(1.42, 1.067, wide);
+  const look = clamp(v * 1.3, 9, 30);
+  const begin = mix(56, 43, wide);
+  const end = mix(29, 49, wide);
+  const advance = mix(10, 13, wide);
+  const entry = mix(16, 18, wide), finish = mix(3, 4, wide);
+  let line = bot.offset, side = 0, approach = 0;
+  for (const z of t.clips) {
+    const d = t.delta(z.s, bot.near.s), g = d - look - advance;
+    approach = Math.max(approach, d > 0 ? smooth(35, 19, d) : smooth(-21, -5, d));
+    const intensity = g > 0 ? smooth(begin, 5, g) : smooth(-end, -5, g);
+    line += intensity * (z.side * (t.half - margin) - line);
+    if (d < entry && d > -finish) side = -z.side;
+  }
+  const aim = t.at(bot.near.s + look, line);
   const error = wrap(Math.atan2(aim.x - c.x, c.z - aim.z) - c.yaw + c.beta);
-  // A small speed buffer keeps torque at the rear through the apex.
-  const speed = bot.desiredSpeed + 0.6 + 0.24 * wide;
+  const speed = bot.desiredSpeed * mix(0.988, 1.059, wide) + mix(0.59, 0.771, wide);
   bot.gas = clamp(1 - 0.18 * Math.max(v - speed, 0));
   bot.brake = clamp((v - speed) * 0.28);
-  return arcInput(bot, error, 0.107, 0.012, 0.9) * clamp(pace / 0.98, 0.7, 1);
+  if (side) return side * mix(1, 0.94, wide);
+  // Dampen the corrections using acceleration normal to the travel vector.
+  const accel = c.ay * Math.cos(c.beta) + c.ax * Math.sin(c.beta);
+  const steer = clamp(error * mix(5.709, 5.483, wide) * (v / 14) - mix(0.06, 0.094, wide) * accel, -1, 1);
+  // The slower pro carries more lock between outside zones.
+  const weight = bot.tactics.lift ? 2.5 * smooth(0.85, 0.87, pace) * (1 - approach) : 0;
+  return clamp(steer * (1 + weight * (1 - Math.abs(steer))), -1, 1);
 }
 
 function overlapRisk(car, follower, gap, closing) {
@@ -114,7 +134,12 @@ export function leadLap(bot, run, dt) {
   // Never feed the follower's throttle, brake or steering back into the leader.
   c.guard = 0;
   if (ahead < 0 && ahead > -10 && c.speed > 2.5) {
-    c.guard = overlapRisk(c, p, -ahead, -closing);
+    // In full assist the inside car travels a shorter arc. Leave a buffer
+    // to tuck back in as the leader rotates out of the outside zone.
+    const spread = Math.abs(bot.near.offset - run.near.offset);
+    const gap = -ahead - Math.max(-1.5, -closing) * 1.2 - 0.2 * spread;
+    const converge = 1 - smooth(9, 11.5, spread);
+    c.guard = Math.max(overlapRisk(c, p, -ahead, -closing), smooth(5, 2, gap) * 0.8 * converge);
   }
 }
 
@@ -141,7 +166,9 @@ export function pacePartner(bot, run, dt) {
   const parallel = 1 - smooth(0.1, 0.55, Math.abs(wrap(c.yaw - p.yaw)));
   const sliding =
     c.beta * p.beta > 0 ? smooth(0.2, 0.54, Math.min(Math.abs(c.beta), Math.abs(p.beta))) * parallel : 0;
-  const target =
+  // Let the bumper sweep past before closing on a leader on the outer arc.
+  const outer = tandem && chasing ? smooth(3.5, 5.5, Math.abs(run.near.offset)) : 0;
+  const target = 1.1 * outer +
     mix(tuning.nose, tuning.tail, clamp(sliding * (style?.turn ?? tuning.turn))) +
     (chasing ? (style?.trail ?? 0) - 0.36 : (style?.room ?? 0) + (tandem ? 0.38 : 0));
   const delta = role * target - mix(gap, course, close);
@@ -173,8 +200,13 @@ export function pacePartner(bot, run, dt) {
   // The least experienced drivers leave more space on quick reversals.
   const wobble = !style ? 0 : (1-style.mirror)*Math.sin(bot.dist*0.068+style.number)*
     smooth(0.003,0.022,Math.abs(mid.k))*smooth(6,11,v);
+  const room = bot.track.half - 3.2;
   const path = clamp(run.near.offset * (chasing ? (style?.line ?? 0.32) : 0.18) + bias + apex + wobble, -3.7, 3.7);
-  bot.offset = damp(bot.offset, path, 2.65, dt);
+  // Predict the leader's lateral motion 400 ms ahead to stay on the arc
+  // while the leader clips the edge.
+  const route = outer ? clamp(run.near.offset + bias +
+    0.4 * (p.vx * run.near.rx + p.vz * run.near.rz), -room, room) : path;
+  bot.offset = damp(bot.offset, mix(path, route, outer), 2.65, dt);
   const previousSteer = bot.steer;
   // Faster studs allow a higher corner speed. Without this margin a
   // fully upgraded leader pulls away from the coach on successive bends.
@@ -208,7 +240,8 @@ export function pacePartner(bot, run, dt) {
     close *
     (1 - smooth(1.5, 5, Math.abs(off))) *
     (1 - smooth(0.23, 0.61, Math.abs(err))) *
-    (1 - smooth(2, 6, Math.abs(n.offset)));
+    mix(1 - smooth(2, 6, Math.abs(n.offset)),
+      0.95 * (1 - smooth(room - 0.5, room + 1, Math.abs(n.offset))), outer);
   let desire = mix(
     aimSteer,
     clamp(match, -1, 1),
