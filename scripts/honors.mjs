@@ -132,10 +132,10 @@ try {
   const palette = p.locator('.swatches');
   assert.equal(await palette.locator('button').count(), 24);
   await tap('paint', 20);
-  await check('garage932', '.garagePanel');
+  await check('garage932', '.gb-desk');
   await p.setViewportSize({ width: 320, height: 568 });
   await tap('paint', 22);
-  await check('garage320', '.garagePanel');
+  await check('garage320', '.gb-desk');
   assert.equal((await state()).garage[0].paint, 22);
   assert.match(await p.locator('.shopBanner').textContent(), /от 5 000 ₽/);
   await tap('shop');

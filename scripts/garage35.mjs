@@ -18,7 +18,7 @@ try{
      for(const [width,height] of [[320,568],[390,844],[844,390]]){
       await p.setViewportSize({width,height});await p.waitForTimeout(140);
       const issues=await p.evaluate(()=>{
-        const list=[...document.querySelectorAll('.window,.garagePanel,.garageHeader,.buildGrid,.configCards,.adjustmentGrid,.roadbook,.bookActions')];
+        const list=[...document.querySelectorAll('.window,.gb-desk,.gb-head,.buildGrid,.configCards,.adjustmentGrid,.roadbook,.bookActions')];
         return list.filter(x=>x.offsetWidth>0&&x.scrollWidth>x.clientWidth+3).map(x=>[x.className,x.scrollWidth,x.clientWidth]);
       });
       if(issues.length)problems.push([name,width,issues]);

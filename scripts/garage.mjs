@@ -27,9 +27,9 @@ try {
       if (name!=='input') await checkFrame(page,name+width,'',{refresh:true});
       const issues=await page.evaluate(()=>{
         const issues=[];
-        const nodes=document.querySelectorAll('.garagePanel, .garageParts, .garageTabs, .benchTools button, .benchHardware .desc > span, .window, .driverLinks button, .cabSetup, .useStandard');
+        const nodes=document.querySelectorAll('.gb-desk, .garageParts, .gb-bottom, .benchTools button, .benchHardware .desc > span, .window, .driverLinks button, .cabSetup, .useStandard');
         for(const n of nodes) if(n.offsetWidth && n.scrollWidth > n.clientWidth+2) issues.push(n.className+':'+(n.scrollWidth-n.clientWidth));
-        const start=document.querySelector('.garagePanel > .primary');
+        const start=document.querySelector('.gb-bottom .gb-go');
         if(start && start.getBoundingClientRect().bottom > innerHeight + 1)issues.push('start');
         return issues;
       });
@@ -41,7 +41,7 @@ try {
   const startURL=new URL(address);
   startURL.hash='garage';
   await page.goto(startURL.href,{waitUntil:'domcontentloaded'});
-  await page.locator('.garagePanel').waitFor();
+  await page.locator('.gb-desk').waitFor();
   await check('bench');
   await tap('setup');
   await page.locator('[data-tune="1"]').evaluate(e=>{e.value=80;e.dispatchEvent(new Event('input',{bubbles:true}))});

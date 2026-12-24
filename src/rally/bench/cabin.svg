@@ -1,0 +1,34 @@
+<svg class="art art-cabin" xmlns="http://www.w3.org/2000/svg" width="128" height="128" role="img" viewBox="0 0 64 64">
+  <title>Салон</title>
+  <defs>
+    <linearGradient id="gb-c-bolster" x2=".28" y2="1">
+      <stop stop-color="#f8eeff"/><stop offset=".21" stop-color="#dd91ff"/><stop offset=".54" stop-color="#8631e6"/><stop offset=".75" stop-color="#bf61ff"/><stop offset="1" stop-color="#6223c3"/>
+    </linearGradient>
+    <linearGradient id="gb-c-shell" x1="0" x2="1" y2=".2">
+      <stop stop-color="#340d67"/><stop offset=".22" stop-color="#9027e3"/><stop offset=".56" stop-color="#4f1b94"/><stop offset="1" stop-color="#240f53"/>
+    </linearGradient>
+    <linearGradient id="gb-c-fabric" x1=".7" x2=".4" y2="1">
+      <stop stop-color="#522893"/><stop offset=".38" stop-color="#2a165e"/><stop offset="1" stop-color="#140c38"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-8 33 34)" stroke-linejoin="round">
+    <path d="M8 53V43l8-5 6-15-1-5 5-6 2-7q3-5 17-2l6 4v10l6 6-4 8-5 19q-4 7-11 9H14Z" fill="url(#gb-c-shell)" stroke="#c37eff" stroke-width="1.7"/>
+    <path d="M21 19 29 5q6-3 15 0l1 11 6 5-7 15-6 10-17-1-4-7Z" fill="url(#gb-c-fabric)"/>
+    <path d="M22 18q-4-1-4 4l3 11-2 6 5 5q-1-9 4-17L26 16l2-8Z" fill="url(#gb-c-bolster)"/>
+    <path d="m27 11 2-5q6-3 14 0l1 7-18 2Z" fill="url(#gb-c-shell)"/>
+    <path d="M31 8h4l-2 4h-4Zm6 0h4l-2 4h-4Z" fill="white"/>
+    <path d="m43 5 2 10 5 5q-6 4-6 11l-2 5-7 10 10-5 3-10q4-3 7-9l-6-5V8Z" fill="url(#gb-c-bolster)"/>
+    <path d="M25 18h7l-1 5h-7Zm12 0h7l-1 5h-7Z" fill="#16042d" stroke="#e1aeff" stroke-width="1.6"/>
+    <path d="m25 21 5 1 1 15-4 1Zm13 0 5 1-10 16-4-1Z" fill="#ebc1ff"/>
+    <path d="m26 23 3 12m10-12-7 12" stroke="white" stroke-width="1.4"/>
+    <path d="M14 37q4 5 17 2l10-4q4 1 6 6l-7 13-27-1-5-10Z" fill="url(#gb-c-bolster)" stroke="#2b0a5d" stroke-width="1.6"/>
+    <path d="m16 40 14 1 9-4-4 6-4 6-18-1Z" fill="url(#gb-c-fabric)"/>
+    <path d="m15 43 15 1m-17 2 16 1" stroke="#6b4c9f" stroke-width="1.4"/>
+    <path d="M8 45q1 7 18 5l7-1 9-10-4 13-5 5H13q-4-2-5-6Z" fill="url(#gb-c-shell)"/>
+    <path d="M10 45q2 5 18 4l6-1M45 6l1 9 7 7-4 5" stroke="#f8edff" stroke-width="2" fill="none"/>
+    <rect x="25" y="34" width="10" height="7" rx="2" stroke="#faf2ff" stroke-width="1.6" fill="#3c1469"/>
+    <path d="M28 37.5h4" stroke="#ff66cc" stroke-width="2"/>
+    <path d="M14 59h23l6-4" stroke="#c6a9ec" stroke-width="2.5" fill="none"/>
+    <path d="m47 11 1.5 5.4 6.5 1-6.5 1.3L47 24l-1.6-5.5L39 17l6-1Z" fill="white"/>
+  </g>
+</svg>

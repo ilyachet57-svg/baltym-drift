@@ -126,9 +126,9 @@ try {
   ]) {
     await p.setViewportSize({ width, height });
     await shot(p, width);
-    const over = await p.locator('.garagePanel').evaluate((el) => el.scrollWidth - el.clientWidth);
+    const over = await p.locator('.gb-desk').evaluate((el) => el.scrollWidth - el.clientWidth);
     assert(over < 3, width + ' px · overflow ' + over);
-    const startInsidePanel = await p.locator('.garagePanel').evaluate((el) => {
+    const startInsidePanel = await p.locator('.gb-bottom').evaluate((el) => {
       const start = el.querySelector('[data-action=start]').getBoundingClientRect();
       return start.bottom <= el.getBoundingClientRect().bottom + 1 && start.bottom <= innerHeight;
     });

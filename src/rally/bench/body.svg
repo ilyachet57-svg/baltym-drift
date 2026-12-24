@@ -1,0 +1,37 @@
+<svg class="art art-body" xmlns="http://www.w3.org/2000/svg" width="128" height="128" role="img" viewBox="0 0 64 64">
+  <title>Кузов</title>
+  <defs>
+    <linearGradient id="gb-b-lake" x2=".22" y2="1">
+      <stop stop-color="#ecffff"/><stop offset=".22" stop-color="#66fff5"/><stop offset=".48" stop-color="#00d9f7"/><stop offset=".74" stop-color="#0070ad"/><stop offset="1" stop-color="#2fffea"/>
+    </linearGradient>
+    <linearGradient id="gb-b-glass" x2=".4" y2="1">
+      <stop stop-color="#03192e"/><stop offset=".6" stop-color="#105879"/><stop offset="1" stop-color="#07324c"/>
+    </linearGradient>
+    <linearGradient id="gb-b-metal" x2=".6" y2="1">
+      <stop stop-color="white"/><stop offset=".49" stop-color="#eaffff"/><stop offset=".7" stop-color="#7892b6"/><stop offset="1" stop-color="#dfffff"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-8 32 34)" stroke-linejoin="round">
+    <path fill="#031e33" stroke="#7cf9ff" stroke-width="1.5" d="m2 47 2-17 11-6 8-11 20 .5 11 11 5 1 1 13-3 5-6 1-3 2-2 5h-8l-1-3H15l-1 3H6l-1-4Z"/>
+    <path d="M50 24h6v-4h-3v-4l9-1v6h-3v6Z" fill="#54f6ff" stroke="#013452" stroke-width="1.4"/>
+    <path d="M3 43 4 30l11-6 8-11 20 .5 11 11 5 1 1 12-10 5-11 4Z" fill="url(#gb-b-lake)"/>
+    <path d="m17 24 7-9 16 .3-1 9zm25-8 9 8h-9z" fill="url(#gb-b-glass)"/>
+    <path d="M19 23l6-7h11L22 20ZM12 24l-2-3-4-1v4Zm31 0 4-4 4 1-2 4Z" fill="#95ffff"/>
+    <path d="m5 30 12-5 23 1-6 6Z" fill="#c6fffe"/>
+    <path d="m13 29 6-2 13 .7-7 2Z" fill="#1482a2"/>
+    <path d="M4 31.5 36 33l-1 9-32-2Z" fill="#071c31"/>
+    <path d="m13 35 13 .7m-13 2 13 .7" stroke="#46798c" stroke-width="1.3"/>
+    <path d="m5 33 7 .3-.6 5-7-.4zm22 1 7 .4-.5 5-7-.5Z" fill="#fffde1"/>
+    <path d="m3 39.5 33 1.6 4-3.1-1 8-4 3L1 47Z" fill="url(#gb-b-lake)"/>
+    <path d="m7 42 21 1 2 3-25-1Z" fill="#03304d"/>
+    <path d="M1 47 36 49l2-4 2-1M42 25l12 .5" fill="none" stroke="#bfffff" stroke-width="1.5"/>
+    <path d="m40 29 4-2-1 8-4 3Z" fill="#d7ffff"/>
+    <path d="m46 38 7-7 1 7-8 4Z" fill="white"/>
+    <path d="m46 41 8-4m-7 7 8-4" stroke="#00acc8" stroke-width="2"/>
+    <g stroke="url(#gb-b-metal)" stroke-width="2" fill="#051c32">
+      <ellipse cx="43" cy="43" rx="4.6" ry="8.2"/><ellipse cx="57" cy="37" rx="3.1" ry="6.4"/>
+    </g>
+    <path d="M43 37v12m-3-9 6 6m-6 0 6-6m11-7v8" stroke="#71eafd" stroke-width="1.5"/>
+    <path d="m29 29 1.5 5 5.5 1-5.5 1.4L29 42l-1-5.5-6-1.5 6-1Z" fill="white"/>
+  </g>
+</svg>

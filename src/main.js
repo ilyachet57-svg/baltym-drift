@@ -98,6 +98,7 @@ import { countryCode } from './countries.js';
 import { pastedInvite, qualCode, cupView } from './invites.js';
 
 import { rallyHome, rallyAction } from './rally/home.js';
+import { garageLook, garageArea } from './rally/garage.js';
 import { rank as rallyRank } from './career.js';
 
 const $ = (id) => document.getElementById(id);
@@ -261,7 +262,10 @@ function changeScreen(next) {
   iceChat.close();
   clearCabinPreview();
   if (screen === 'replay' && next !== 'replay') replays.stop();
-  if (next !== 'garage' && world) world.repairSpot = null;
+  if (next !== 'garage' && world) {
+    world.repairSpot = null;
+    world.garageArea = null;
+  }
   if (fitting) {
     world.storeView = world.storeStage = world.fitPose = fitting = null;
     world.orbitTarget = -0.835;
@@ -332,7 +336,14 @@ function clearCabinPreview() {
   world.garageSeat = false;
   world.storeView = world.storeStage = world.fitPose = null;
 }
+// Telegram can report safe-area changes one frame after a viewport resize.
+const garageLayout = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+  if (screen !== 'garage' || fitting || !world) return;
+  world.garageArea = garageArea(ui);
+  worldDirty = true;
+});
 function drawSetup() {
+  garageLayout?.disconnect();
   clearCabinPreview();
   showLocation();
   world.parkedDents = p.dents[p.model];
@@ -342,6 +353,11 @@ function drawSetup() {
     return;
   }
   ui.innerHTML = screen === 'garage' ? menu.garage(p, style, preview, world.repairSpot?.index) : menu.home(p, mileage.view().data);
+  if (screen === 'garage') {
+    garageLook(ui, p);
+    world.garageArea = garageArea(ui);
+    garageLayout?.observe(ui.querySelector('.gb-desk'));
+  }
   friends.badge();
   cloudPanel.update();
   if (screen === 'home' && p.enrolled && tourStep < 0) pushNews.home(ui);
@@ -1346,6 +1362,8 @@ document.addEventListener('change', (e) => {
     const cfg = current(p);
     cfg.number = clamp(parseInt(e.target.value) || cfg.number, 1, 99);
     e.target.value = cfg.number;
+    const badge = ui.querySelector('.gb-badge em');
+    if (badge) badge.textContent = String(cfg.number).padStart(2, '0');
     save();
     world.setCar({ ...cfg, ...(preview ? { [preview.key]: preview.value } : {}) });
   }
@@ -1433,6 +1451,7 @@ window.addEventListener('focus', () => {
 });
 window.addEventListener('resize', () => {
   worldDirty = true;
+  if (screen === 'garage' && !fitting) world.garageArea = garageArea(ui);
   controls.reset();
 });
 document.addEventListener('fullscreenchange', () => {

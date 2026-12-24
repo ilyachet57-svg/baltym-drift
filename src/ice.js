@@ -135,6 +135,8 @@ const frag = `
   ${sunOcclusion}
   uniform vec3 poles, rink, fixtures[2];
   uniform float clock;
+  uniform float workshopFloor;
+  uniform vec2 bayAxis;
 
   ${glints}
 
@@ -298,6 +300,11 @@ const frag = `
     }
     vec3 litPool=lightSpill(vec3(q.x+.039*tiny.x, p.y,q.y+.039*tiny.y),iceN,1.);
     finalColor+=litPool*(.246+.57*grain.r+.52*powder+.47*highlights+.315*flake);
+    if(workshopFloor>.5) {
+      vec2 localPos = mat2(bayAxis.x,bayAxis.y,-bayAxis.y,bayAxis.x)*p.xz;
+      if(abs(localPos.x)<4.61 && localPos.y<5.4 && localPos.y>-6.2)
+        finalColor=finalColor*vec3(.11,.155,.19)+.19*reflection*mirrorPower;
+    }
     gl_FragColor=vec4(mix(exposeSnow(finalColor),fogColor,fog),1.);
     #include <colorspace_fragment>
   }`;
@@ -308,6 +315,8 @@ export function makeIce(maps, lighting, mirror, scene) {
   maps.scratches.userData.shared = true;
   maps.poles = { value: [new T.Vector3(0, 120, 0), new T.Vector3(0, 120, 0)] };
   const uniforms = {
+    workshopFloor: {value:0},
+    bayAxis: {value:new T.Vector2(1,0)},
     clock: { value: 0 },
     fixtures: maps.poles,
     scratches: { value: maps.scratches },

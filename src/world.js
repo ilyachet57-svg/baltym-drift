@@ -2,6 +2,7 @@ import { renderPlan, sceneRatio, CROWD_DETAIL } from './graphics.js';
 import { CabinLight } from './cabin-light.js';
 import { DriverView } from './eyes.js';
 import * as T from 'three';
+import { box66 } from './rally/box66.js';
 import { clamp, damp, DEG, smooth } from './math.js';
 import { Chase, lookSlip } from './chase.js';
 import { sprungPose } from './dimensions.js';
@@ -200,6 +201,8 @@ export class World {
     this.show = show;
     this.mirror.cam.layers.set(show ? 0 : OPTICS);
     if (!change) return;
+    // The environment map below must only contain the current outdoor location.
+    this.showBay(false);
     this.clearRivals();
     this.age = 0;
     this.budget.reset();
@@ -418,6 +421,18 @@ export class World {
     camera.setViewOffset(w,h,(w-width)/2-stage.left,(h-height)/2-stage.top+height*0.018,w,h);
     camera.updateMatrixWorld();
   }
+  showBay(visible) {
+    if (visible && !this.bay) {
+      this.bay = box66(this.scene);
+      this.bay.visible = false;
+    }
+    if (!this.bay || this.bay.visible === visible) return;
+    this.bay.visible = visible;
+    this.ice.uniforms.workshopFloor.value = +visible;
+    this.pad.visible = this.show && !visible;
+    this.flakes.snow.visible = this.driftSnow.mesh.visible = !visible;
+    this.mirror.dirty = true;
+  }
   // Off-axis projection keeps the car clear of the garage's controls.
   showcase(dt, garage = false) {
     if (this.inspection) return this.inspection.place(dt);
@@ -429,6 +444,7 @@ export class World {
     const orbit = this.orbitTarget + (!this.dragged ? 0.054 * Math.sin(this.age * 0.27) : 0);
     this.angle = damp(this.angle, orbit, 10, dt);
     const welcome = !garage && this.welcoming;
+    const bay = garage && this.garageArea;
     const ox = welcome
       ? tall
         ? 0
@@ -471,7 +487,7 @@ export class World {
     const close = this.zoomDent,
       frame = span * (1 - close) + close * (tall ? Math.max(3, aspect * 5) : Math.max(4.9, 3.04 * aspect));
     camera.fov = (2 * Math.atan(frame / (2 * distance * aspect))) / DEG;
-    const y = garage ? 0.196 - 0.055 * close : 0.124;
+    const y = garage ? (bay ? 0.148 - 0.025 * close : 0.196 - 0.055 * close) : 0.124;
     camera.position.set(
       Math.sin(this.angle) * distance,
       0.66 + distance * y,
@@ -479,7 +495,12 @@ export class World {
     );
     camera.up.set(0, 1, 0);
     camera.lookAt(0, 0.69 - 0.08 * close, 0.254 * (1 - close) + this.aimDent);
-    camera.setViewOffset(w, h, -ox * w, -oy * h, w, h);
+    if (bay) {
+      const span = Math.max(bay.tall ? 5.55 : 8.55, aspect * 2.185 / bay.height);
+      const view = span * (1 - close) + close * Math.max(bay.tall ? 3 : 4.9, aspect * 1.65 / bay.height);
+      camera.fov = (2 * Math.atan(view / (2 * distance * aspect))) / DEG;
+      camera.setViewOffset(w, h, (0.5 - bay.x) * w, (0.5 - bay.y) * h, w, h);
+    } else camera.setViewOffset(w, h, -ox * w, -oy * h, w, h);
     camera.updateMatrixWorld();
   }
   follow(car, mode, dt, others) {
@@ -628,6 +649,14 @@ export class World {
       const { width: w, height: h } = this.viewport;
       const side = w > h;
       cam.setViewOffset(w, h, side ? -Math.min(0.282 * w, 206) : 0, side ? 0.045 * h : 0.2 * h, w, h);
+    }
+    // Keep the inspection turntable and the parts fitting camera independent.
+    const inBay = !!(garage && this.show && this.garageArea && !this.inspection && (!this.storeStage || this.garageSeat));
+    this.showBay(inBay);
+    if (inBay) {
+      const angle = -0.83 - this.angle;
+      this.bay.rotation.y = angle;
+      this.ice.uniforms.bayAxis.value.set(Math.cos(angle), Math.sin(angle));
     }
     // Only the reflected image may be held. Cars retain motion correction
     // on the intermediate frame. The moving sun shadow has its own pass.

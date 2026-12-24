@@ -324,12 +324,35 @@ export class LightWorld {
     if (this.show || !car) {
       const s = Math.min(w, h),
         portrait = w < h;
-      g.translate(
-        w * (portrait ? 0.5 : garage ? 0.29 : 0.675),
-        h * (portrait ? (garage ? 0.275 : 0.415) : 0.485)
-      );
-      g.scale(s * 0.139, s * 0.139);
-      for (let i = -5; i <= 5; i++) stripe(g, 0, i * 3.1, 7, 0.06, ink);
+      const bay = garage && this.garageArea;
+      const scale = bay ? Math.min(s * 0.139, h * bay.height / 4.85) : s * 0.139;
+      g.translate(w * (bay ? bay.x : portrait ? 0.5 : garage ? 0.29 : 0.675),
+        h * (bay ? bay.y : portrait ? (garage ? 0.275 : 0.415) : 0.485));
+      g.scale(scale, scale);
+      if (bay) {
+        // A lightweight service bay uses only the existing 2D rendering context.
+        const lamp = g.createRadialGradient(0, 0, 0, 0, 0, 6);
+        lamp.addColorStop(0, '#6293a9');
+        lamp.addColorStop(.52, '#203e52');
+        lamp.addColorStop(1, '#061425');
+        g.fillStyle = lamp;
+        g.fillRect(-w / scale, -h / scale, 2 * w / scale, 2 * h / scale);
+        g.save();
+        g.rotate(-.25);
+        for (let i = -8; i <= 8; i++) {
+          stripe(g, 0, i * 1.65, 27, .018, '#081c2e77');
+          stripe(g, i * 1.65, 0, .018, 27, '#081c2e77');
+        }
+        for (const sign of [-1, 1]) {
+          stripe(g, 0, sign * 2.13, 5.86, .063, '#fa692e');
+          stripe(g, 0, sign * 2.24, 5.86, .02, '#ffbe82');
+          for (let j = -4; j <= 4; j++) stripe(g, sign * 2.86, j * .46, .22, .1, '#98c4da');
+          stripe(g, sign * 3.17, 0, .06, 3.89, '#6dd9ef');
+        }
+        g.restore();
+      } else {
+        for (let i = -5; i <= 5; i++) stripe(g, 0, i * 3.1, 7, 0.06, ink);
+      }
       vehicle(
         g,
         { x: 0, z: 0, yaw: this.orbitTarget, dents: this.parkedDents },
