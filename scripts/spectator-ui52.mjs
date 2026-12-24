@@ -69,13 +69,21 @@ try {
   // Keep only one software WebGL context rendering a full track at once.
   await host.goto(root+'?lite=1');
   }
-  await action(host,'tracks');
-  await host.locator('.routeItem[data-value="7"]').click();
-  await host.locator('.routeItem.chosen[data-value="7"]').waitFor();
+  await host.goto(root+'?lite=1#sprint');
+  await host.locator('.routeItem.chosen[data-value="8"]').waitFor();
+  await host.locator('.routeItem[data-value="1"]').click();
+  await host.locator('.tracks [data-action=laps]').first().waitFor();
+  await host.locator('.routeItem[data-value="8"]').click();
+  await host.locator('.routeItem.chosen[data-value="8"]').waitFor();
+  assert.equal(await host.locator('.tracks [data-action=laps]').count(),0);
+  await host.locator('.routeItem.chosen .map polyline').waitFor({state:'attached'});
+  await host.locator('.sprintLine').waitFor();
   await host.reload();
   await action(host,'online');
   await action(host,'rooms-create');
-  assert.equal(await host.locator('#openTrack').inputValue(),'7');
+  assert.equal(await host.locator('#openTrack').inputValue(),'8');
+  assert.equal(await host.locator('#openLaps').count(),0);
+  await host.locator('#openSprint').waitFor();
   assert.equal(await host.locator('#openSpectators').isChecked(),false);
   await host.locator('#openSpectators').check();
   await action(host,'host-open');
@@ -87,7 +95,8 @@ try {
   console.log('second pilot ready');
   await action(host,'launch');
   await Promise.all([host,pilot].map(p=>p.locator('body[data-screen=drive]').waitFor()));
-  console.log('race active');
+  await pilot.locator('#gate').filter({hasText:/м$/}).waitFor({state:'attached'});
+  console.log('sprint active');
   const spectator=await create('Трибуна',true);
   await spectator.locator('.openBroadcast').getByText(/Идёт заезд/).waitFor();
   assert.equal(await spectator.locator('[data-action=join-open]').count(),0);

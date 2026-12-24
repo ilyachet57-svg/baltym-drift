@@ -45,7 +45,7 @@ export const WAKE_RATE = rate / 2;
 export const WAKE_FRAMES = 24;
 const sampleStep = Math.round(1 / (rate * STEP));
 // The original tracks retain their exact ring size and wrap point for v1 saves.
-const slotsFor = track => (PLACE_BY_ID[track]?.replaySeconds ?? 180) * rate + 1;
+const slotsFor = track => (track === 7 ? 300 : PLACE_BY_ID[track]?.replaySeconds ?? 180) * rate + 1;
 const capacity = track => track === LOT_ID ? PLAZA_SIZE : ROOM_SIZE;
 function interpolated(key, a, b, k) {
   if (key === 'gear') return k >= 0.5 ? b : a;

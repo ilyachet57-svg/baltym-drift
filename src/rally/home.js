@@ -54,10 +54,10 @@ function ticket() {
    'Кубок Балтыма · квалификация и парные заезды');
 }
 function routeButton(route) {
- const map = route.querySelector('svg.map'), path = map.querySelector('polygon').cloneNode();
+ const map = route.querySelector('svg.map'), path = map.querySelector('polygon,polyline').cloneNode();
  path.setAttribute('pathLength','100');
  path.classList.add('bd-runner');
- map.append(path);
+ map.insertBefore(path, map.querySelector('circle'));
  const tag=route.querySelector('span');
  tag.classList.add('tag');
  return control('tracks','selectRoute book','<span class="mini-track">'+map.outerHTML+'</span>'+tag.outerHTML+icon('next'),'Выбрать трассу и режим');

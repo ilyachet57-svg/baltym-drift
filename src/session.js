@@ -23,7 +23,7 @@ export class Run {
     this.distance = track.arena ? 0 : s;
     this.bestProgress = 0;
     this.check = 0;
-    this.lapLimit = track.arena ? 0 : lapLimit(laps);
+    this.lapLimit = track.arena ? 0 : track.sprint ? 1 : lapLimit(laps);
     this.completed = 0;
     this.lastLap = null;
     this.lapStart = 0;
@@ -239,10 +239,24 @@ export class Run {
       if (!hit) break;
     }
     const n = t.nearest(c.x, c.z, this.near.index);
-    const hit = Math.max(c.bank(n, t.half, dt), t.arena ? pressPost(c) : 0),
+    let endHit = 0;
+    // An open grid has a real back wall. Project along the road normal's
+    // perpendicular, even if the nearest point is clamped to the first metre.
+    if (t.sprint && n.s < -t.runIn + 5) {
+      const start = t.at(0);
+      const rx = Math.sin(start.yaw), rz = -Math.cos(start.yaw);
+      const offset = (c.x - start.x) * rx + (c.z - start.z) * rz;
+      endHit = c.bank({ rx, rz, offset }, t.runIn, dt);
+    }
+    const hit = Math.max(c.bank(n, t.half, dt), t.arena ? pressPost(c) : endHit),
       delta = t.arena ? c.speed * dt : t.delta(n.s, this.near.s);
     this.near = n;
-    if (Math.abs(delta) < 1.3) this.distance += delta;
+    if (t.sprint) {
+      // Use the open distance directly. A projection jump onto a nearby
+      // hairpin cannot advance any checkpoint, even after the next tick.
+      const stepLimit = this.contact ? c.spec.bodyLength + 1 : 1.3;
+      if (Math.abs(n.s - this.distance) < stepLimit) this.distance = n.s;
+    } else if (Math.abs(delta) < 1.3) this.distance += delta;
     const previous = this.bestProgress;
     this.bestProgress = Math.max(previous, this.distance);
     const forward = t.arena ? c.u : c.vx * n.rz - c.vz * n.rx;
@@ -286,7 +300,9 @@ export class Run {
     this.flow.step(this, advance, dt);
     if (
       !t.arena &&
-      this.distance >= this.completed * t.length + (this.check + 1) * t.spacing - 0.03 &&
+      this.distance >= (t.sprint && this.check === t.gates - 1
+        ? t.length
+        : this.completed * t.length + (this.check + 1) * t.spacing - 0.03) &&
       this.check < t.gates &&
       forward > 0
     ) {
@@ -309,7 +325,7 @@ export class Run {
     this.lapBase = this.score;
     this.lapStart = this.time;
     this.earned += credits;
-    if (this.lapLimit && this.completed >= this.lapLimit) this.done = true;
+    if (this.track.sprint || (this.lapLimit && this.completed >= this.lapLimit)) this.done = true;
     else {
       this.check = 0;
       this.clips.clear();
@@ -449,6 +465,17 @@ export class Coach {
     this.advance(dt);
   }
   advance(dt, input = this) {
+    const remaining = this.track.length - this.near.s;
+    if (this.track.sprint && (remaining <= 0 ||
+        this.car.speed ** 2 > 10.8 * (remaining + this.track.runOut - 8))) {
+      // Leave stopping room on the apron even for a fast independent
+      // leader. Release the brake below walking speed to avoid auto-reverse.
+      this.gas = 0;
+      this.brake = this.car.speed > 1.15 ? 1 : 0;
+      this.hand = this.brake ? 0 : 1;
+      this.steer = clamp(wrap(this.near.yaw - this.car.yaw) * 1.8, -1, 1);
+      input = this;
+    }
     this.car.step(input, dt, 2);
     const n = this.track.nearest(this.car.x, this.car.z, this.near.index);
     this.car.bank(n, this.track.half, dt);

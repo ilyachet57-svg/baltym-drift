@@ -15,6 +15,7 @@ const hooks = registerHooks({
   },
 });
 const { Multiplayer } = await import('../src/multiplayer.js');
+const { invitation, validListing } = await import('../src/directory.js');
 hooks.deregister();
 globalThis.window = { addEventListener() {} };
 globalThis.document = {
@@ -38,7 +39,7 @@ function session(t, enabled = true) {
   function create(spectator = false) {
     const p = newProfile();
     p.name = 'Пилот ' + seq;
-    p.track = 7;
+    p.track = 8;
     const net = new Multiplayer({
       p, toast() {}, remove() {}, introduce() {}, save() {}, drawSetup() {},
       home() { net.onTrack = false; },
@@ -52,7 +53,7 @@ function session(t, enabled = true) {
       isLobby: () => false,
       openDialog(id, html) { net.dialog = { id, html }; },
     });
-    Object.assign(net, { active: true, spectator, track: 7, meet: false, rules: courseRules(p),
+    Object.assign(net, { active: true, spectator, track: p.track, meet: false, rules: courseRules(p, COURSE_BY_ID[p.track]),
       code: 'ABCDEF', slot: -1, starts: [], peerID: 'pilot-' + seq++ });
     clients.push(net);
     return net;
@@ -61,7 +62,7 @@ function session(t, enabled = true) {
   Object.assign(host, { isHost: true, slot: 0, allowSpectators: enabled });
   host.enterHost();
   t.after(() => { for (const n of clients) n.leave(); });
-  function join(spectator, previous) {
+  function join(spectator, previous, overrideLaps) {
     const guest = previous || create(spectator);
     const handlers = {};
     const link = {
@@ -75,6 +76,7 @@ function session(t, enabled = true) {
       },
       send(msg) {
         const copy = structuredClone(msg);
+        if (copy.op === 'seat' && overrideLaps !== undefined) copy.rules.lapLimit = overrideLaps;
         queue.push(() => guest.fromHost(copy));
       },
     };
@@ -90,6 +92,76 @@ function session(t, enabled = true) {
   }
   return { host, join, pump };
 }
+
+test('a sprint is one pass on every network path and keeps the circuit preference', (t) => {
+  const { host, join, pump } = session(t);
+  host.discoverable = true;
+  host.p.lapLimit = 0;
+  host.nextCourse('lobby-day');
+  const guest = join(false, null, 0);
+  const watcher = join(true, null, 10);
+  for (const n of [host, guest, watcher]) {
+    assert.match(n.lobby(), /Спринт · А → Б/);
+    assert.doesNotMatch(n.lobby(), /lobby-laps|Без лимита|1 круг/);
+    assert.equal(n.rules.lapLimit, 1);
+  }
+  const listing = { code: host.code, ...invitation(host) };
+  assert.equal(listing.laps, 1);
+  assert.ok(validListing(listing));
+  for (const laps of [0, 2, 3, 5, 10]) {
+    assert.equal(validListing({ ...listing, laps }), false);
+    assert.equal(invitation({ ...host, rules: { lapLimit: laps } }).laps, 1);
+    guest.fromHost({ op: 'course', track: 8, rules: { lapLimit: laps } });
+    assert.equal(guest.rules.lapLimit, 1);
+  }
+  host.nextCourse('lobby-laps');
+  assert.equal(host.p.lapLimit, 0);
+  host.nextCourse('lobby-course');
+  pump();
+  for (const n of [host, guest, watcher]) {
+    assert.equal(n.track, 0);
+    assert.equal(n.rules.lapLimit, 0);
+    assert.match(n.lobby(), /Без лимита/);
+  }
+  guest.fromHost({ op: 'run', track: 8, race: 1, time: Date.now(), rules: { lapLimit: 3 } });
+  assert.equal(guest.rules.lapLimit, 1);
+  assert.equal(guest.starts[0].track, 8);
+});
+
+test('room creation hides laps for the sprint without overwriting circuit settings', (t) => {
+  const { host } = session(t);
+  host.leave();
+  host.p.lapLimit = 5;
+  host.open();
+  assert.match(host.dialog.html, /Спринт/);
+  assert.doesNotMatch(host.dialog.html, /5 кругов/);
+  let change;
+  const fields = {
+    openTrack: { value: '8', addEventListener: (_, callback) => { change = callback; } },
+    openFormat: {}, openLight: { value: '1' }, openSpectators: { checked: true },
+  };
+  t.mock.method(document, 'getElementById', id => fields[id] || null);
+  host.directory.setup(false);
+  assert.match(host.dialog.html, /openSprint/);
+  assert.doesNotMatch(host.dialog.html, /openLaps/);
+  const choose = (value) => {
+    fields.openTrack.value = value;
+    change({ target: fields.openTrack });
+    return fields.openFormat.innerHTML;
+  };
+  assert.match(choose('2'), /value="5" selected/);
+  fields.openLaps = { value: '3' };
+  assert.match(choose('8'), /openSprint/);
+  delete fields.openLaps;
+  assert.match(choose('1'), /value="3" selected/);
+  choose('8');
+  const connect = t.mock.method(host, 'connect', () => {});
+  assert.ok(host.directory.handle('host-open'));
+  assert.equal(connect.mock.callCount(), 1);
+  assert.equal(connect.mock.calls[0].arguments.at(-1).allowSpectators, true);
+  assert.equal(host.p.track, 8);
+  assert.equal(host.p.lapLimit, 5);
+});
 
 test('eight pilots plus sixteen viewers, isolated controls, full room, late join and next heat', async (t) => {
   const { host, join, pump } = session(t);
@@ -115,7 +187,8 @@ test('eight pilots plus sixteen viewers, isolated controls, full room, late join
   for (const n of [...group, ...pilots]) {
     assert.equal(n.spectators, 16);
     assert.equal(n.roster.length, 8);
-    assert.equal(n.starts[0].track, 7);
+    assert.equal(n.starts[0].track, 8);
+    assert.equal(n.rules.lapLimit, 1);
     assert.equal(n.drivers.size, n.spectator ? 8 : 7);
     assert.equal(n.ranking({ total: 7 }).length, 8);
   }

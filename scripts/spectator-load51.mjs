@@ -69,7 +69,8 @@ async function listingRoom() {
 const all = [];
 function create() {
   const p = newProfile();
-  p.track = 7;
+  p.track = 8;
+  p.lapLimit = 0;
   p.name = 'Балтым Пилот ' + all.length;
   const n = new Multiplayer({
     p, toast() {}, remove() {}, introduce() {}, drawSetup() {}, save() {}, home() { n.racing = false; },
@@ -115,9 +116,12 @@ try {
   const listing = await listingRoom();
   assert.ok(validListing(listing) && listing.allowSpectators && listing.live && listing.seats === ROOM_SIZE);
   assert.equal(listing.spectators, 0);
+  assert.equal(listing.track, 8);
+  assert.equal(listing.laps, 1);
   await Promise.all(viewers.map(n => n.watch(listing.code, 'join', !listing.direct)));
   await wait(() => all.every(n => n.ready && n.live && n.racing && n.spectators === SPECTATOR_LIMIT), 'late join');
   await wait(() => viewers.every(n => n.opponents(performance.now()).length === ROOM_SIZE), 'visible');
+  assert.ok(all.every(n => n.track === 8 && n.rules.lapLimit === 1 && n.p.lapLimit === 0));
   assert.ok(viewers.every(n => n.roster.length === ROOM_SIZE && !n.roster.some(p => p.voicePeer)));
   assert.deepEqual([...host.connections.keys()].sort((a, b) => a - b), Array.from({ length: 23 }, (_, i) => i + 1));
   assert.equal(peakSeats, ROOM_SIZE - 1);

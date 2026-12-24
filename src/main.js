@@ -69,7 +69,7 @@ import {
   stylePrice,
 } from './profile.js';
 import { STYLES, CARS } from './specs.js';
-import { COURSE_BY_ID as TRACKS, PLACE_BY_ID as PLACES } from './tracks.js';
+import { COURSE_BY_ID as TRACKS, PLACE_BY_ID as PLACES, ICE_PASS } from './tracks.js';
 import { Spectator } from './spectator.js';
 import { PAIR_ROUTES, PLAYBACK_PLACES } from './pair-routes.js';
 import { LOT_ID } from './plaza.js';
@@ -607,6 +607,14 @@ function startLinkedSession() {
   if (location.hash === '#winter') return openWinter();
   if (location.hash === '#daily') return daily.show();
   if (location.hash === '#wall') return openDialog('wall',honorWall(p,stats,cloud.active()));
+  if (location.hash === '#sprint') {
+    history.replaceState(null, '', location.pathname + location.search);
+    p.track = ICE_PASS.id;
+    network.configuring = false;
+    dialog('tracks');
+    overlay.querySelector('.routeItem.chosen')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   if (location.hash === '#rooms') network.directory.show();
   else if (location.hash === '#meet') network.meeting.open();
   else if (location.hash === '#convoy') start('pair', LOT_ID, 0, 0, { lead: true, daylight: 2, lapLimit: 0 });
@@ -1171,12 +1179,14 @@ function dispatch(id, value) {
     return dialog('tracks');
   }
   if (id === 'laps' || id === 'daylight') {
+    if (id === 'laps' && TRACKS[p.track].sprint) return;
     if (id === 'laps') p.lapLimit = LAPS[n];
     else p.daylight = n;
     save();
     return dialog('tracks');
   }
   if (id === 'route') {
+    if (!Number.isInteger(n) || !TRACKS[n]) return;
     p.track = n;
     save();
     return dialog('tracks');

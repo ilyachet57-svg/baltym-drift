@@ -137,23 +137,24 @@ export class Track {
     this.half = this.width / 2;
     const curve = new CatmullRomCurve3(
       this.points.map(([x, z]) => new Vector3(x, 0, z)),
-      true,
+      !this.sprint,
       'centripetal'
     );
     curve.arcLengthDivisions = this.points.length > 50 ? 8192 : 2048;
     this.length = curve.getLength();
     this.n = Math.ceil(this.length / 1.6);
     this.ds = this.length / this.n;
-    this.path = curve
-      .getSpacedPoints(this.n)
-      .slice(0, -1)
-      .map((v) => ({ x: v.x, z: v.z }));
+    // n counts rideable segments. An open course needs both ends, whereas
+    // a lap uses the first point as the end of its final segment.
+    const points = curve.getSpacedPoints(this.n);
+    if (!this.sprint) points.pop();
+    this.path = points.map((v) => ({ x: v.x, z: v.z }));
     this.bounds = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
     const b = this.bounds;
-    for (let i = 0; i < this.n; i++) {
+    for (let i = 0; i < this.path.length; i++) {
       const p = this.path[i],
-        a = this.path[mod(i - 1, this.n)],
-        c = this.path[(i + 1) % this.n];
+        a = this.path[this.sprint ? Math.max(i - 1, 0) : mod(i - 1, this.n)],
+        c = this.path[this.sprint ? Math.min(i + 1, this.n) : (i + 1) % this.n];
       p.yaw = Math.atan2(c.x - a.x, a.z - c.z);
       p.dx = c.x - p.x;
       p.dz = c.z - p.z;
@@ -165,12 +166,22 @@ export class Track {
     }
     this.cx = (b.maxX + b.minX) / 2;
     this.cz = (b.maxZ + b.minZ) / 2;
+    if (this.sprint) {
+      // Extend only the first and last straight segments. The timed path
+      // still contains exactly the distance between the two arches.
+      const first = this.path[0], last = this.path[this.n - 1];
+      this.startLimit = -this.runIn / Math.sqrt(first.d2);
+      this.endLimit = 1 + this.runOut / Math.sqrt(last.d2);
+    }
     this.gates = Math.round(this.length / 75);
     this.spacing = this.length / this.gates;
     this.clips = [];
-    for (let i = 0; i < this.n; i++) {
-      const curv = wrap(this.path[(i + 5) % this.n].yaw - this.path[mod(i - 5, this.n)].yaw) / (10 * this.ds);
-      this.path[i].curv = curv;
+    for (let i = 0; i < this.path.length; i++) {
+      const back = this.sprint ? Math.min(i, 5) : 5;
+      const ahead = this.sprint ? Math.min(this.n - i, 5) : 5;
+      const a = this.path[this.sprint ? i - back : mod(i - back, this.n)];
+      const c = this.path[this.sprint ? i + ahead : (i + ahead) % this.n];
+      this.path[i].curv = wrap(c.yaw - a.yaw) / ((back + ahead) * this.ds);
     }
     // Separate outside clipping zones on the tightest bends.
     const candidates = this.path
@@ -184,10 +195,20 @@ export class Track {
     this.clips.sort((a, b) => a.s - b.s);
   }
   at(s, offset = 0) {
-    const t = mod(s / this.ds, this.n),
-      i = Math.floor(t),
+    if (this.sprint && (s <= 0 || s >= this.length)) {
+      const begin = s <= 0;
+      const { x, z, yaw } = this.path[begin ? 0 : this.n];
+      const d = begin ? Math.max(s, -this.runIn) : Math.min(s - this.length, this.runOut);
+      return {
+        x: x + Math.sin(yaw) * d + Math.cos(yaw) * offset,
+        z: z - Math.cos(yaw) * d + Math.sin(yaw) * offset,
+        yaw, k: 0,
+      };
+    }
+    const t = this.sprint ? s / this.ds : mod(s / this.ds, this.n),
+      i = Math.min(this.n - 1, Math.floor(t)),
       a = this.path[i],
-      b = this.path[(i + 1) % this.n];
+      b = this.path[this.sprint ? i + 1 : (i + 1) % this.n];
     const yaw = a.yaw + wrap(b.yaw - a.yaw) * (t - i);
     return {
       x: a.x + a.dx * (t - i) + Math.cos(yaw) * offset,
@@ -202,11 +223,15 @@ export class Track {
       f = 0;
     const scan = (start, size) => {
       for (let j = 0; j < size; j++) {
-        const i = (start + j) % this.n,
+        const i = this.sprint ? start + j : (start + j) % this.n,
           p = this.path[i],
           dx = x - p.x,
           dz = z - p.z;
-        const q = clamp((dx * p.dx + dz * p.dz) / p.d2);
+        const q = clamp(
+          (dx * p.dx + dz * p.dz) / p.d2,
+          this.sprint && i === 0 ? this.startLimit : 0,
+          this.sprint && i === this.n - 1 ? this.endLimit : 1
+        );
         const d2 = (dx - p.dx * q) ** 2 + (dz - p.dz * q) ** 2;
         if (d2 < best) {
           best = d2;
@@ -215,15 +240,21 @@ export class Track {
         }
       }
     };
-    if (hint >= 0) scan(hint - 12 + this.n, 25);
+    if (this.sprint && hint >= 0) {
+      const left = Math.max(0, hint - 12);
+      scan(left, Math.min(this.n, hint + 13) - left);
+    } else if (hint >= 0) scan(hint - 12 + this.n, 25);
     if (best > (this.half + 6) ** 2) scan(0, this.n);
-    const s = (index + f) * this.ds,
-      pt = this.at(s),
+    let s = (index + f) * this.ds;
+    if (f < 0) s = f * Math.sqrt(this.path[index].d2);
+    if (f > 1) s = this.length + (f - 1) * Math.sqrt(this.path[index].d2);
+    const pt = this.at(s),
       rx = Math.cos(pt.yaw),
       rz = Math.sin(pt.yaw);
     return { s, index, rx, rz, offset: (x - pt.x) * rx + (z - pt.z) * rz, ...pt };
   }
   delta(s, last) {
+    if (this.sprint) return s - last;
     return mod(s - last + this.length / 2, this.length) - this.length / 2;
   }
 }
@@ -231,9 +262,9 @@ export const TRACKS = ROUTES.map((r, i) => new Track(i));
 // Competitive track selection stays independent of the free-drive venue.
 export const PLACES = [...TRACKS, PLAZA];
 
-// IDs 4–6 already identify the plaza and the two local reverse layouts in
-// saved replays. Keep the original four cup stages and their numbering intact.
-export const ICE_PASS = new Track(7, {
+// Replay coordinates depend on the original circuit geometry. Leave 7
+// reserved for those saves and allocate its spline only on demand.
+const passCircuit = {
   name: 'Ледовый перевал',
   grade: '3–4 мин',
   width: 22,
@@ -268,6 +299,35 @@ export const ICE_PASS = new Track(7, {
     [-125, -220], [-87, -206], [-58, -172], [-50, -118],
     [-53, -54], [-57, 0], [-58, 53], [-50, 75],
     [-28, 84], [-8, 76], [0, 53],
+  ],
+};
+let previousPass;
+export function legacyIcePass() {
+  return previousPass ??= new Track(7, passCircuit);
+}
+
+export const ICE_PASS = new Track(8, {
+  ...passCircuit,
+  sprint: true,
+  runIn: 48,
+  runOut: 48,
+  shoreScale: 1.95,
+  grade: 'Спринт · 3–4 мин',
+  tip: 'С южного берега к северо-восточному. Разгонись на прямых, гаси скорость до входа в шпильку.',
+  points: [
+    // Southern grid and launch lane. Keep the first and last sectors
+    // straight beyond the arches for eight starters and a safe run-out.
+    [0, 96], [0, 15],
+    ...passCircuit.points.slice(1, 32),
+    [228, 154], [174, 194], [118, 201], [58, 201],
+    [-3, 199], [-56, 198], [-113, 197], [-155, 184],
+    ...passCircuit.points.slice(40, 54),
+    [-184, -100], [-160, -85], [-158, -61], [-177, -34],
+    [-180, -9], [-164, 8], [-139, 4],
+    ...passCircuit.points.slice(61, 67),
+    // Climb out of the western switchbacks into a fast left-right link.
+    [-166, -224], [-121, -236], [-75, -223], [-35, -215],
+    [2, -232], [48, -274], [96, -277], [142, -277], [194, -277],
   ],
 });
 

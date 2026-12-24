@@ -2,6 +2,7 @@ import { DirectInvite } from './direct-invite.js';
 import { PairRelay, pairBrokers } from './pair-relay.js';
 import { panel } from './menu.js';
 import { courseRules } from './rules.js';
+import { COURSE_BY_ID } from './tracks.js';
 import { networkReport, clearRoomReport, noteNetwork } from './network-report.js';
 
 const $ = id => document.getElementById(id);
@@ -162,7 +163,7 @@ class InviteDesk {
     const net = this.net;
     Object.assign(net, {
       isHost: host, slot: host ? 0 : -1, code: this.session.code, peerID: this.session.id,
-      track: net.p.track, rules: courseRules(net.p), raceNo: 0, roster: [], live: false,
+      track: net.p.track, rules: courseRules(net.p, COURSE_BY_ID[net.p.track]), raceNo: 0, roster: [], live: false,
     });
     if (host) {
       net.enterHost();

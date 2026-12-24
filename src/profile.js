@@ -92,7 +92,9 @@ export function readProfile(store) {
       credits: int(data.credits, 999999999, 650),
       dents: CARS.map((_, i) => cleanDents(data.dents?.[i])),
       model: int(data.model, CARS.length-1),
-      track: data.track === 7 ? 7 : int(data.track, 3),
+      // The old Ice Pass loop (7) is replay-only. Never merge its times
+      // with sprint records or alter the pilot's lap setting for circuits.
+      track: data.track === 7 || data.track === 8 ? 8 : int(data.track, 3),
       ...courseRules(data),
       mode: data.mode === 'pair' ? 'pair' : 'solo',
       lead: data.lead === true,
@@ -152,7 +154,7 @@ export function readProfile(store) {
       quality: QUALITIES.includes(raw.quality) ? raw.quality : 'auto',
       video: videoSettings(raw.video),
     };
-    for (const t of [0, 1, 2, 3, 7]) {
+    for (const t of [0, 1, 2, 3, 7, 8]) {
       const prev = data.records?.[t];
       if (prev && Number.isFinite(prev.time) && prev.time > 0)
         p.records[t] = { time: prev.time, score: int(prev.score, 1e9), stars: int(prev.stars, 3) };

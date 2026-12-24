@@ -1195,6 +1195,25 @@ h2 {
 .modeLine:empty {
   display: none;
 }
+.sprintLine {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 6px 12px;
+  color: #d6ebfa;
+  background: #0b1e31;
+  border: 1px solid #85caff35;
+  border-radius: 11px;
+  font-size: clamp(12px, 1.8vw, 14px);
+}
+.sprintLine b {
+  margin-right: auto;
+  color: #ff925a;
+  font: italic 1em var(--display);
+  text-transform: uppercase;
+}
+.sprintLine .icon { width: 14px; height: 14px; color: #89dfff }
 .lapChoice {
   display: flex;
   align-items: center;

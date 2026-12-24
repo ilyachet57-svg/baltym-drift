@@ -5,7 +5,7 @@ import { PUBLIC_CODE } from './meetnet.js';
 import { nickname } from './profile.js';
 import { PLAZA_SIZE, LOT_ID, PLAZA } from './plaza.js';
 import { COURSE_BY_ID as TRACKS, COURSES } from './tracks.js';
-import { LIGHTS, LAPS, lapName, themeFor } from './rules.js';
+import { LIGHTS, LAPS, lapLimit, lapName, themeFor } from './rules.js';
 import { radioEndpoint } from './radio.js';
 import { networkReport, noteNetwork } from './network-report.js';
 import './directory.css';
@@ -38,6 +38,9 @@ const options = (values, selected) =>
         '<option value="' + key + '"' + (key === selected ? ' selected' : '') + '>' + name + '</option>'
     )
     .join('');
+const formatField = (track, selected) => track.sprint
+  ? 'Формат<output id="openSprint" for="openTrack">Спринт · А → Б</output>'
+  : `Круги<select id="openLaps">${options(LAPS.map((l) => [l, lapName(l)]), selected)}</select>`;
 
 // The directory is a separate opt-in. An invite URL or successful relay
 // connection must never be taken as consent to advertise a private room.
@@ -58,7 +61,7 @@ export function invitation(net) {
     seats: net.roster.length,
     track: net.track,
     light: themeFor(net.meet ? PLAZA : TRACKS[net.track], net.rules.daylight),
-    laps: net.meet ? 0 : net.rules.lapLimit,
+    laps: net.meet ? 0 : lapLimit(net.rules.lapLimit, TRACKS[net.track]),
     direct: !net.radioOnly,
     ...(broadcast ? { allowSpectators: true, spectators: viewers, live: !!net.live } : {}),
   };
@@ -83,7 +86,7 @@ export function validListing(x) {
         x.spectators > SPECTATOR_LIMIT || typeof x.live !== 'boolean') return false;
   } else if (x.allowSpectators !== undefined || x.spectators !== undefined || x.live !== undefined) return false;
   if (x.track === LOT_ID) return x.laps === 0 && x.seats < PLAZA_SIZE;
-  return !!TRACKS[x.track] && x.seats <= ROOM_SIZE && LAPS.includes(x.laps) &&
+  return !!TRACKS[x.track] && x.seats <= ROOM_SIZE && lapLimit(x.laps, TRACKS[x.track]) === x.laps &&
     x.code !== PUBLIC_CODE && (canDrive(x) || canWatch(x));
 }
 
@@ -92,9 +95,11 @@ const canDrive = (r) => !r.live && r.seats < limit(r.track === LOT_ID);
 function roomRow(r) {
   const meet = r.track === LOT_ID;
   const desc = meet ? (r.code === PUBLIC_CODE ? 'Общий лёд' : 'Встреча') : TRACKS[r.track].name;
+  const format = lapName(r.laps, TRACKS[r.track]);
   if (r.allowSpectators) {
+    const status = r.live ? (TRACKS[r.track]?.sprint ? 'Спринт · Идёт заезд' : 'Идёт заезд') : format;
     return `<div class="openRow openBroadcast">
-      <span><b>${desc}</b><small>${r.host} · ${r.live ? 'Идёт заезд' : lapName(r.laps)} · ${LIGHTS[r.light]}</small></span>
+      <span><b>${desc}</b><small>${r.host} · ${status} · ${LIGHTS[r.light]}</small></span>
       <em>${icon('users')}${r.seats} / ${ROOM_SIZE}</em>
       <div class="openChoices">
         ${canDrive(r) ? `<button data-action="join-open" data-value="${r.code}">За руль</button>` : ''}
@@ -104,7 +109,7 @@ function roomRow(r) {
   }
   return `<button class="openRow" data-action="join-open" data-value="${r.code}" aria-label="Войти · ${desc} · ${r.host}">
     <i>${icon(meet ? 'chat' : 'flag')}</i>
-    <span><b>${desc}</b><small>${r.host} · ${LIGHTS[r.light]}${meet ? '' : ' · ' + lapName(r.laps)}</small></span>
+    <span><b>${desc}</b><small>${r.host} · ${LIGHTS[r.light]}${meet ? '' : ' · ' + format}</small></span>
     <em>${icon('users')}${r.seats} / ${limit(meet)}</em>${icon('next')}
   </button>`;
 }
@@ -283,10 +288,7 @@ export class Directory {
           COURSES.map((t) => [t.id, t.name]),
           p.track
         )}</select></label>
-        <label>Круги<select id="openLaps">${options(
-          LAPS.map((l) => [l, lapName(l)]),
-          p.lapLimit
-        )}</select></label>`
+        <label id="openFormat">${formatField(t, p.lapLimit)}</label>`
       }
       <label>Время суток<select id="openLight">${options(
         LIGHTS.map((x, i) => [i, x]),
@@ -301,6 +303,18 @@ export class Directory {
         'rooms-back'
       )
     );
+    // Replace just the format field. Changing route must preserve the other
+    // controls and the last circuit selection, even before saving the form.
+    if (!meet) {
+      let draft = p.lapLimit;
+      $('openTrack')?.addEventListener('change', (event) => {
+        const next = TRACKS[event.target.value];
+        if (!next) return;
+        const laps = $('openLaps');
+        if (laps) draft = lapLimit(Number(laps.value));
+        $('openFormat').innerHTML = formatField(next, draft);
+      });
+    }
   }
   handle(id, value) {
     const n = this.net;
@@ -338,8 +352,10 @@ export class Directory {
       const light = Number($('openLight').value);
       if (this.meet) n.meeting.theme = light;
       else {
-        n.p.track = Number($('openTrack').value);
-        n.p.lapLimit = Number($('openLaps').value);
+        const track = TRACKS[$('openTrack').value];
+        if (!track) return false;
+        n.p.track = track.id;
+        if (!track.sprint && $('openLaps')) n.p.lapLimit = lapLimit(Number($('openLaps').value));
         n.p.daylight = light;
         n.h.save();
         n.h.drawSetup();

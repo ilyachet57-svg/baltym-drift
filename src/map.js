@@ -11,7 +11,7 @@ export function projection(track, w = 150, h = 100, pad = 10) {
 export function mapSVG(track, cols = 144, rows = 106) {
   const pos = projection(track, cols, rows, 9);
   const path = track.path
-    .filter((p, i) => i % 3 === 0)
+    .filter((p, i) => i % 3 === 0 || (track.sprint && i === track.path.length - 1))
     .map((p) =>
       pos(p)
         .map((x) => +x.toFixed(1))
@@ -19,18 +19,22 @@ export function mapSVG(track, cols = 144, rows = 106) {
     )
     .join(' ');
   const [sx, sy] = pos(track.path[0]);
+  const [fx, fy] = pos(track.path.at(-1));
+  const finish = track.sprint ? `<g transform="translate(${fx.toFixed(1)} ${fy.toFixed(1)})">
+    <rect x="-8" y="-8" width="16" height="16" rx="2" fill="#fff" stroke="#0a2135" stroke-width="2"/>
+    <path fill="#0a2135" d="M-7 -7H0V0H-7ZM0 0H7V7H0Z"/></g>` : '';
   return (
     '<svg class="map" viewBox="0 0 ' +
     cols +
     ' ' +
     rows +
-    '" aria-hidden="true"><polygon points="' +
+    '" aria-hidden="true"><' + (track.sprint ? 'polyline' : 'polygon') + ' points="' +
     path +
     '" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="6" stroke-linejoin="round"/><circle cx="' +
     sx +
     '" cy="' +
     sy +
-    '" r="8" fill="#ff541f" stroke="#fff" stroke-width="3"/></svg>'
+    '" r="8" fill="#ff541f" stroke="#fff" stroke-width="3"/>' + finish + '</svg>'
   );
 }
 export function distance(track) {
@@ -51,7 +55,7 @@ export class MiniMap {
     this.path = new Path2D();
     this.points = path.map((p) => this.pos(p));
     for (const p of this.points) this.path.lineTo(...p);
-    if (!t.cup) this.path.closePath();
+    if (!t.cup && !t.sprint) this.path.closePath();
     this.progress = new Path2D();
     this.visited = 0;
   }
@@ -132,6 +136,14 @@ export class MiniMap {
           dot(this.outside[i], hit ? '#78ffcf' : passed ? '#ff8961' : '#ffcd56', hit ? 5.3 : 4.1);
         }
       }
+    }
+    if (this.track.sprint) {
+      const [x, y] = this.points.at(-1);
+      g.fillStyle = '#fff';
+      g.fillRect(x - 9, y - 9, 18, 18);
+      g.fillStyle = '#102030';
+      g.fillRect(x - 8, y - 8, 8, 8);
+      g.fillRect(x, y, 8, 8);
     }
     for (const o of others)
       if (o.id !== run.focusId) dot(this.pos(o), '#5afff3', this.track.arena ? 4.65 : 8);

@@ -41,7 +41,16 @@ export function edgeMarkers(t) {
         const s = (i * t.length) / n;
         if (s >= 6 && s <= t.length - 5) place(s, side * (t.half - 0.56), 1.22);
       }
-      for (let i = 0; i < 4; i++) place(finish + 4 + 4 * i, side * (t.half - 0.46), 1.2);
+      if (t.sprint) {
+        // The staging lane and braking area are both drivable. Index the
+        // extra cones after the timed route on each side for replay parity.
+        for (const d of [4, 12, 24, 36]) {
+          if (d < t.runIn) place(-d, side * (t.half - 0.46), 1.2);
+          if (d < t.runOut) place(t.length + d, side * (t.half - 0.46), 1.2);
+        }
+      } else {
+        for (let i = 0; i < 4; i++) place(finish + 4 + 4 * i, side * (t.half - 0.46), 1.2);
+      }
     }
   }
   return list;

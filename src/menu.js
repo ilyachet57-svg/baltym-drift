@@ -70,7 +70,7 @@ export function home(p, race) {
       </div>
       <div class="homeButtons">
         <button class="selectRoute skew" data-action="tracks" aria-label="Выбрать трассу и режим">
-          ${mapSVG(t, 128, 100)}<span><b>${t.name}</b><small>${p.mode === 'pair' ? (p.lead ? 'Ведущий' : 'В паре') : 'Соло'} · ${icon('flag')}${p.lapLimit || '∞'} · ${LIGHTS[themeFor(t, p.daylight)]}</small></span>${icon('next')}
+          ${mapSVG(t, 128, 100)}<span><b>${t.name}</b><small>${p.mode === 'pair' ? (p.lead ? 'Ведущий' : 'В паре') : 'Соло'} · ${t.sprint ? 'Спринт' : icon('flag') + (p.lapLimit || '∞')} · ${LIGHTS[themeFor(t, p.daylight)]}</small></span>${icon('next')}
         </button>
         ${action('start', 'На старт')}
         <div class="actions">
@@ -143,18 +143,19 @@ export function routes(p, network = false) {
     </section>` : ''}
     ${network ? '' : `<button data-action="meet" class="meetLink">${icon('chat')}Большой лёд · площадка до ${PLAZA_SIZE} машин ${icon('next')}</button>`}
     <div class="raceRules">
-      <div class="lapChoice" role="group" aria-label="Круги"><span>Круги</span>${tabs(
+      ${chosen.sprint ? `<div class="sprintLine"><b>Спринт</b><span>Старт</span>${icon('next')}<span>Финиш</span></div>` :
+      `<div class="lapChoice" role="group" aria-label="Круги"><span>Круги</span>${tabs(
         'laps',
         LAPS.map((n) => n || '<span aria-label="Без лимита">∞</span>'),
         LAPS.indexOf(p.lapLimit)
-      )}</div>
+      )}</div>`}
       <div class="skyChoice" role="group" aria-label="Время суток">${tabs(
         'daylight',
         LIGHTS.map((name, i) => icon(LIGHT_ICONS[i]) + name),
         themeFor(chosen, p.daylight)
       )}</div>
     </div>
-    <div class="goals" aria-label="Цели за круг">${chosen.goals.map((goal, i) => '<span>' + stars(i + 1) + number(goal) + '</span>').join('')}</div>
+    <div class="goals" aria-label="Цели за ${chosen.sprint ? 'спринт' : 'круг'}">${chosen.goals.map((goal, i) => '<span>' + stars(i + 1) + number(goal) + '</span>').join('')}</div>
     <div class="inlineEnd">
       ${!network && p.mode === 'pair' ? partnerChip(p) : `<span class="routeRecord">${icon('timer')} ${p.records[p.track] ? formatTime(p.records[p.track].time) : 'Рекорд —'} </span>`}
       ${network ? action('online', 'В комнату') : action('start', 'На старт')}
@@ -259,7 +260,7 @@ export function help(assist = 2) {
     <div>${icon('shop')}<p><b>Внешний вид за Шипы</b>В магазине выбирай диски, обвесы, петли и отделку салона. Шипы можно купить или выиграть. Оформление ручника и кулисы не меняет отклик.</p></div>
     <div>${icon('trophy')}<p><b>Очки</b>Нужны от 22 км/ч и угол от 12°. Подержи занос, свяжи дуги чистой перекладкой и подведи корму к жёлтым вешкам. Разворот сжигает серию. Круги на одном месте перестают приносить очки.</p></div>
     <div>${icon('users')}<p><b>Парный дрифт</b>Скользите в одну сторону с зазором до 1,75 м. Через 4 с зазор до 75 см даёт ×8. Лёгкое касание и быстрая перекладка сохраняют серию.</p></div>
-    <div>${icon('flag')}<p><b>Свободный заезд</b>Выбери ∞ в разделе «Трассы». Награды сохраняются каждый круг. В паузе можно завершить заезд и забрать очки текущего круга.</p></div>
+    <div>${icon('flag')}<p><b>Свободный заезд</b>Для кольцевой трассы выбери ∞. На «Ледовом перевале» один спринт от старта до финиша. Награды сохраняются каждый круг. В паузе можно завершить заезд и забрать очки текущего круга.</p></div>
     <div>${icon('chat')}<p><b>Встреча на льду</b>До 20 машин на одной площадке. Нажми на карту или L, чтобы найти друга. Чат открывается кнопкой T, микрофон включается на V. R вернёт машину на стоянку. O открывает обзор.</p></div>
     <div>${icon('gamepad')}<p><b>Геймпад</b>Подключи его к устройству и нажми любую кнопку. Левый стик — руль, RT и LT — педали, A — ручник, LB — сцепление. В ручной КПП передачи меняются крестовиной ↑ и ↓. В настройках можно назначить свои кнопки.</p></div>
     <div>${icon('wiper')}<p><b>Вид из салона</b>Выбери его кнопкой камеры или в настройках. Веди пальцем по стеклу, чтобы осмотреться. Клавиши [ и ] поворачивают голову. Кнопка щёток, B или RB — взмах дворников.</p></div>
@@ -507,7 +508,7 @@ export function results(run, p, gain, online = false) {
       'home'
     );
   return panel(
-    run.newBest ? 'Новый рекорд' : run.stopEarly ? 'Итоги заезда' : 'Финиш',
+    run.newBest ? 'Новый рекорд' : run.stopEarly ? 'Итоги заезда' : run.track.sprint ? 'Финиш спринта' : 'Финиш',
     `
     <div class="finishScore">${run.track.arena ? '' : stars(run.stars)}
     <h3>${number(run.total)} <small>очк.</small></h3>
@@ -521,7 +522,7 @@ export function results(run, p, gain, online = false) {
     ${run.lapLimit !== 1 && run.completed ? '<p class="helpText">Лучший круг · ' + formatTime(run.bestLapTime) + ' &nbsp; Рекорд заезда · ' + number(run.bestLapScore) + '</p>' : run.stars < 3 && !run.stopEarly ? '<p class="helpText">До следующей звезды ещё ' + number(run.track.goals[run.stars] - run.total) + ' очк.</p>' : ''}
     <div class="line"><span>Награда</span><b>+ ${credits(gain)}</b></div>
     ${repairSummary(p, online)}
-    <div class="buttonStack">${online ? action('lobby', 'В комнату', 'users') : action('restart', run.lapLimit === 1 ? 'Ещё круг' : 'Ещё заезд', 'reset')}
+    <div class="buttonStack">${online ? action('lobby', 'В комнату', 'users') : action('restart', run.track.sprint ? 'Ещё спринт' : run.lapLimit === 1 ? 'Ещё круг' : 'Ещё заезд', 'reset')}
     ${run.hasReplay || run.hasClip ? `<div class="actions">${run.hasReplay ? action('replay', 'Повтор', 'play', 'secondary') : ''}${action('clips', 'Записи', 'film', 'secondary')}</div>` : ''}
     <div class="actions">${online ? '' : action('garage', 'Гараж', 'garage', 'secondary')}${action('home', 'В меню', 'home', 'secondary')}</div>
     </div>`,

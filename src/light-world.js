@@ -247,8 +247,15 @@ export class LightWorld {
     this.judging = paintCup(track, markers);
     this.route.userData.cones = new ConeField(markers, track);
     const course = (this.course = new Path2D());
-    track.path.forEach(({ x, z }, i) => (i ? course.lineTo(x, z) : course.moveTo(x, z)));
-    course.closePath();
+    if (track.sprint) {
+      const grid = track.at(-track.runIn), stop = track.at(track.length + track.runOut);
+      course.moveTo(grid.x, grid.z);
+      for (const point of track.path) course.lineTo(point.x, point.z);
+      course.lineTo(stop.x, stop.z);
+    } else {
+      track.path.forEach(({ x, z }, i) => (i ? course.lineTo(x, z) : course.moveTo(x, z)));
+      course.closePath();
+    }
     // Cache the broken band of polished ice. It remains fixed to the course
     // under the moving car, including after a camera switch or restart.
     if (!track.arena) {
@@ -421,10 +428,31 @@ export class LightWorld {
           g.fillStyle = ink;
           g.fill(shape);
         }
-      const start = this.track.at(this.track.cup?.finish ?? this.track.school?.finish ?? 0);
+      if (this.track.sprint) {
+        const grid = this.track.at(0);
+        g.save();
+        g.translate(grid.x, grid.z);
+        g.rotate(grid.yaw);
+        stripe(g, 0, this.track.runIn, this.track.width, 0.9, '#daeafa');
+        stripe(g, 0, 0, this.track.width, 0.5, '#ff652a');
+        for (let i = 0; i < 4; i++) for (const side of [-1, 1])
+          stripe(g, side * 1.75, 8.8 + i * 5, 2.4, 0.2, '#f8fcff');
+        g.font = 'bold 1.8px Arial';
+        g.fillStyle = '#143249';
+        g.textAlign = 'center';
+        g.fillText('СТАРТ', 0, 2.5);
+        g.restore();
+      }
+      const start = this.track.at(this.track.sprint ? this.track.length : this.track.cup?.finish ?? this.track.school?.finish ?? 0);
       g.translate(start.x, start.z);
       g.rotate(start.yaw);
       checker(g, this.track.width);
+      if (this.track.sprint) {
+        g.font = 'bold 1.8px Arial';
+        g.fillStyle = '#143249';
+        g.textAlign = 'center';
+        g.fillText('ФИНИШ', 0, 3);
+      }
       g.restore();
       for (let i = 0; i < this.track.path.length; i += 5) {
         const p = this.track.path[i];

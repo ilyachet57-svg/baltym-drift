@@ -113,7 +113,7 @@ test('automatic framing eases in, ignores brief network gaps and returns equally
   }
 });
 
-test('fixed framing is the default, opt-in and route 7 records survive profile reload', () => {
+test('fixed framing is the default, opt-in and circuit records survive migration to the sprint', () => {
   let saved = '{}';
   const store = { getItem: () => saved, setItem: (_, value) => { saved = value; } };
   assert.equal(newProfile().settings.pairZoom, false);
@@ -126,8 +126,14 @@ test('fixed framing is the default, opt-in and route 7 records survive profile r
   assert.ok(saveProfile(p, store));
   const loaded = readProfile(store);
   assert.equal(loaded.settings.pairZoom, true);
-  assert.equal(loaded.track, 7);
+  assert.equal(loaded.track, 8);
+  assert.equal(loaded.records[8], undefined);
   assert.deepEqual(loaded.records, p.records);
+  loaded.records[8] = { time: 188.3, score: 7632, stars: 2 };
+  assert.ok(saveProfile(loaded, store));
+  const sprint = readProfile(store);
+  assert.equal(sprint.track, 8);
+  assert.deepEqual(sprint.records, loaded.records);
 });
 
 test('Ridge travel is reproducible in replay and respects the bump stops on snow', () => {

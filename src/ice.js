@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { Batch, canvasMap } from './geometry.js';
+import { canvasMap } from './geometry.js';
+import { iceRibbon } from './course-surface.js';
 import { random, TAU } from './math.js';
 import { headlamps, lampUniforms, placeLight } from './lights.js';
 import { lakeUniforms, carGlints, glints, reflectionShift } from './ice-lights.js';
@@ -377,23 +378,8 @@ export function makeIce(maps, lighting, mirror, scene) {
     );
     road.visible = !showroom && !arena;
     if (road.visible) {
-      const ribbon = new Batch(roadMat);
-      const p = (i, side) => {
-        const a = track.at(i * track.ds, (track.half + 1.72) * side);
-        return [a.x, 0, a.z];
-      };
-      for (let i = 0; i < track.n; i++) {
-        const a = (i * track.ds) / 24,
-          b = ((i + 1) * track.ds) / 24;
-        ribbon.quad(p(i, -1), p(i, 1), p(i + 1, 1), p(i + 1, -1), 0xffffff, [
-          [0, a],
-          [1, a],
-          [1, b],
-          [0, b],
-        ]);
-      }
       road.geometry.dispose();
-      road.geometry = ribbon.make();
+      road.geometry = iceRibbon(track);
     }
   }
   function light(car, vehicle, camera, slot = 0) {

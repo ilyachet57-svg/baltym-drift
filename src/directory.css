@@ -253,6 +253,26 @@
   min-width: 0;
   text-overflow: ellipsis;
 }
+#openSprint,
+.roomRules .sprintRule {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #a6eaff;
+  white-space: nowrap;
+}
+#openSprint {
+  min-height: 44px;
+  border: 1px solid #6edbff4a;
+  border-radius: 9px;
+  background: #1b507747;
+  font-size: clamp(12px, 2.9vw, 14px);
+}
+.roomRules .sprintRule .icon {
+  width: 16px;
+  height: 16px;
+}
 .roomLot {
   grid-column: span 2;
   padding: 6px 12px;

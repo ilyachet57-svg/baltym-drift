@@ -178,7 +178,7 @@ export class Hud {
       setText(el.driveFps, fps + ' FPS');
       this.nextFps = run.time + 0.5;
     }
-    if (!run.cup) setText(el.timer, formatTime(run.time - run.lapStart));
+    if (!run.cup) setText(el.timer, formatTime(run.track.sprint ? run.time : run.time - run.lapStart));
     if (!run.wrong) this.lastForward = run.time;
     const wrong = run.time - this.lastForward > 0.8;
     if (run.track.arena) {
@@ -242,7 +242,10 @@ export class Hud {
       }
     } else if (!run.school) {
       const clip = !wrong && clipCall(run);
-      setText(el.gate, wrong ? '↶ Назад' : clip ? clip.label : 'Круг ' + (run.completed + 1) + '/' + (run.lapLimit || '∞'));
+      const stage = run.track.sprint
+        ? run.done ? 'Финиш' : Math.max(1, Math.ceil(run.track.length - Math.max(0, run.distance))) + ' м'
+        : 'Круг ' + (run.completed + 1) + '/' + (run.lapLimit || '∞');
+      setText(el.gate, wrong ? '↶ Назад' : clip ? clip.label : stage);
       const ink = clip?.ink || '';
       if (this.clipInk !== ink) {
         el.gate.style.color = ink;

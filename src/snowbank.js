@@ -99,7 +99,7 @@ export function bankMaterial(maps) {
   });
 }
 
-export function drift(bank, points, rnd, height = 1, scale = 1, compactDebris = false) {
+export function drift(bank, points, rnd, height = 1, scale = 1, compactDebris = false, open = false) {
   const cols = [
     [-0.48, -0.085],
     [-0.16, 0.017],
@@ -113,7 +113,7 @@ export function drift(bank, points, rnd, height = 1, scale = 1, compactDebris = 
     [4.95, -0.118],
   ];
   // A shared vertex at each grid point lets the normals vary across the banks.
-  const rows = points.length - 1,
+  const rows = points.length - (open ? 0 : 1),
     width = cols.length,
     base = bank.p.length / 3;
   const noise = random(198 + Math.round(points[0].rx * 30));
@@ -124,22 +124,23 @@ export function drift(bank, points, rnd, height = 1, scale = 1, compactDebris = 
   const loose = [];
   for (let i = 0; i < rows; i++) {
     const p = points[i];
+    const taper = open ? smooth(0, 5, Math.min(p.s - points[0].s, points[rows - 1].s - p.s)) : 1;
     const h = (0.83 + rnd() * 0.23 + 0.145 * Math.sin(p.s * 0.56) + 0.09 * Math.sin(p.s * 0.204)
       + 0.067 * Math.sin(p.s * 1.17)) * height;
     for (let j = 0; j < width; j++) {
       const [w, y] = cols[j],
         l = (w + (rnd() - 0.5) * 0.228) * scale;
-      bank.p.push(p.x + l * p.rx, y * h * (0.88 + 0.21 * rnd()), p.z + l * p.rz);
+      bank.p.push(p.x + l * p.rx, y * h * (0.88 + 0.21 * rnd()) * taper - 0.095 * (1 - taper), p.z + l * p.rz);
       const shade = 0.885 + 0.13 * rnd();
       bank.col.push(shade, shade, shade);
       bank.uv.push(0, 0);
-      if (j < width - 1) {
+      if (j < width - 1 && (!open || i + 1 < rows)) {
         const a = base + i * width + j,
           b = base + ((i + 1) % rows) * width + j;
         bank.idx.push(a, b, a + 1, b, b + 1, a + 1);
       }
     }
-    if (noise() < (rows > 300 ? 0.29 : 0.56)) {
+    if (noise() < (rows > 300 ? 0.29 : 0.56) * taper) {
       const amount = 1 + Math.floor(noise() * (compactDebris ? 4 : 5));
       for (let j = 0; j < amount; j++) {
         const w = noise() * 0.78 - 0.63,
@@ -149,15 +150,19 @@ export function drift(bank, points, rnd, height = 1, scale = 1, compactDebris = 
       }
     }
   }
-  const pos = (i, j) => new T.Vector3().fromArray(bank.p, (base + ((i + rows) % rows) * width + j) * 3);
+  const pos = (i, j) => {
+    const row = open ? Math.max(0, Math.min(i, rows - 1)) : (i + rows) % rows;
+    return new T.Vector3().fromArray(bank.p, (base + row * width + j) * 3);
+  };
   // The narrow rear mirror and the ice share a continuous lower-resolution
   // crest. Reuse vertices so the optical views inherit the same snow dents.
   const coarse = (bank.opticalIndices ??= []);
   const step = rows > 500 ? 3 : 2;
   const profile = [0, 3, 5, 7, 9];
-  for (let i = 0; i < rows; i += step) {
+  for (let i = 0; i < rows - (open ? 1 : 0); i += step) {
     const a = base + i * width;
-    const b = base + (i + step >= rows ? 0 : i + step) * width;
+    const next = open ? Math.min(i + step, rows - 1) : i + step >= rows ? 0 : i + step;
+    const b = base + next * width;
     for (let j = 1; j < profile.length; j++) {
       const left = profile[j - 1],
         right = profile[j];

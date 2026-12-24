@@ -205,7 +205,9 @@ export function cornerPressure(run, input) {
     const grip = c.spec.mu / 0.674;
     const travel = Math.min(v * 3.5 + 10, 90);
     for (let d = 0; d < travel; d += 4) {
-      const curve = Math.abs(t.path[(run.near.index + Math.round(d / t.ds)) % t.n].curv);
+      const index = run.near.index + Math.round(d / t.ds);
+      if (t.sprint && index >= t.n) break;
+      const curve = Math.abs(t.path[index % t.n].curv);
       const braking = Math.max(0, d - v * 0.48) * 6.82;
       maxSpeed2 = Math.min(maxSpeed2, (5.41 / Math.max(0.001, curve) + braking) * grip);
     }

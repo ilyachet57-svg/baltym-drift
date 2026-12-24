@@ -181,7 +181,7 @@ export class Multiplayer {
          code
            ? ''
            : `
-       <button type="button" class="line roomRoute" data-action="pick-online">${icon('route')} <span>${t.name}<small>${lapName(this.p.lapLimit)} · ${LIGHTS[themeFor(t, this.p.daylight)]}</small></span> ${icon('next')}</button>
+       <button type="button" class="line roomRoute" data-action="pick-online">${icon('route')} <span>${t.name}<small>${lapName(this.p.lapLimit, t)} · ${LIGHTS[themeFor(t, this.p.daylight)]}</small></span> ${icon('next')}</button>
        <div class="privateRace">
         <label class="privateWatch"><input type="checkbox" id="allowSpectators">Разрешить зрителей по коду</label>
         ${action('host', 'Создать закрытую', 'users', 'primary').replace('<button ', '<button type="button" ')}
@@ -634,7 +634,7 @@ export class Multiplayer {
     this.track = meet ? LOT_ID : this.p.track;
     this.rules = meet
       ? { daylight: carry?.daylight ?? this.meeting.theme, lapLimit: 0 }
-      : courseRules(this.p);
+      : courseRules(this.p, COURSE_BY_ID[this.track]);
     this.raceNo = 0;
     this.roster = [];
     this.live = false;
@@ -1254,7 +1254,7 @@ export class Multiplayer {
       this.slot = msg.slot;
       this.raceNo = Number.isSafeInteger(msg.race) && msg.race >= 0 ? msg.race : 0;
       this.track = msg.track;
-      this.rules = courseRules(msg.rules);
+      this.rules = courseRules(msg.rules, COURSE_BY_ID[this.track]);
       if (this.spectator) {
         if (this.resuming) {
           this.resuming = false;
@@ -1346,7 +1346,7 @@ export class Multiplayer {
       case 'course': {
         if (this.live || !validTrack(msg.track)) return;
         this.track = msg.track;
-        this.rules = courseRules(msg.rules);
+        this.rules = courseRules(msg.rules, COURSE_BY_ID[this.track]);
         this.finals.clear();
         this.refreshLobby();
         break;
@@ -1415,7 +1415,7 @@ export class Multiplayer {
           return;
         this.raceNo = msg.race;
         this.track = msg.track;
-        this.rules = courseRules(msg.rules);
+        this.rules = courseRules(msg.rules, COURSE_BY_ID[this.track]);
         const start = performance.now();
         const delay =
           this.radio?.clock.remaining(msg.at, start) ??
@@ -1551,12 +1551,13 @@ export class Multiplayer {
   }
   nextCourse(id) {
     if (!this.isHost || this.live || !this.ready) return;
+    if (id === 'lobby-laps' && COURSE_BY_ID[this.track].sprint) return;
     if (id === 'lobby-day') this.p.daylight = nextLight(themeFor(COURSE_BY_ID[this.track], this.rules.daylight));
     else if (id === 'lobby-laps')
       this.p.lapLimit = LAPS[(LAPS.indexOf(this.rules.lapLimit) + 1) % LAPS.length];
     else this.track = COURSES[(COURSES.findIndex((course) => course.id === this.track) + 1) % COURSES.length].id;
     this.p.track = this.track;
-    this.rules = courseRules(this.p);
+    this.rules = courseRules(this.p, COURSE_BY_ID[this.track]);
     this.h.save();
     this.finals.clear();
     this.broadcast({ op: 'course', track: this.track, rules: this.rules });
@@ -1601,7 +1602,7 @@ export class Multiplayer {
     const best = Math.max(...this.finals.values());
     const leaders = this.roster.filter((p) => this.finals.get(p.slot) === best);
     const next = this.spectator ? 'Ты зритель. Просмотр начнётся вместе с заездом.' : this.isHost
-      ? 'Выбери трассу, круги и время суток для всей комнаты.'
+      ? (t.sprint ? 'Спринт от старта до финиша. Выбери время суток.' : 'Выбери трассу, круги и время суток для всей комнаты.')
       : 'Выбери машину. Заезд запустит ведущий.';
     const hint = this.live
       ? 'Ждём остальных на финише.'
@@ -1626,7 +1627,9 @@ export class Multiplayer {
         <span>${this.roster.length} / ${this.manual ? 2 : ROOM_SIZE}</span>
       </div>
       <div class="line roomSetup roomRules">
-        <button data-action="lobby-laps" aria-label="Сменить число кругов" ${!this.isHost || this.live ? 'disabled' : ''}>${icon('flag')}${lapName(this.rules.lapLimit)}${this.isHost && !this.live ? icon('next') : ''}</button>
+        ${t.sprint
+          ? `<b class="sprintRule">${icon('flag')} Спринт · А → Б</b>`
+          : `<button data-action="lobby-laps" aria-label="Сменить число кругов" ${!this.isHost || this.live ? 'disabled' : ''}>${icon('flag')}${lapName(this.rules.lapLimit)}${this.isHost && !this.live ? icon('next') : ''}</button>`}
         <button data-action="lobby-day" aria-label="Сменить время суток" ${!this.isHost || this.live ? 'disabled' : ''}>${icon(LIGHT_ICONS[themeFor(t, this.rules.daylight)])}${LIGHTS[themeFor(t, this.rules.daylight)]}${this.isHost && !this.live ? icon('next') : ''}</button>
       </div>
       <div class="drivers${this.manual ? '' : ' raceGrid'}">${rows.join('')}</div>

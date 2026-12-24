@@ -14,6 +14,7 @@ import { receiveLamps } from './lights.js';
 import { Batch, canvasMap, matte, flat } from './geometry.js';
 import { random, TAU, clamp, smooth } from './math.js';
 import { bankMaterial, drift, SnowPack } from './snowbank.js';
+import { snowEdge } from './course-surface.js';
 import { servicePark } from './start-area.js';
 import { logo } from './livery.js';
 import { WEATHER } from './sky.js';
@@ -58,8 +59,9 @@ function flagTexture() {
     printBoards(g, word);
   });
 }
-function gateTexture() {
-  return canvasMap(2048, 256, (g) => {
+function gateTexture(sprint) {
+  return canvasMap(sprint ? 1024 : 2048, sprint ? 512 : 256, (g) => {
+    if (sprint) g.scale(0.5, 0.5);
     g.fillStyle = '#111d2e';
     g.fillRect(0, 0, 2048, 256);
     g.fillStyle = '#ff491e';
@@ -74,21 +76,57 @@ function gateTexture() {
     logo(g, 408, 76, 1.94, '#ff4514');
     word(g, 'БАЛТЫМ', 934, 133, 171, 548);
     word(g, 'ДРИФТ', 1440, 133, 173, 398, '#ff5125');
+    if (!sprint) return;
+    // One atlas and one draw for service signs, A/B and the braking boards.
+    for (const [i, title, accent] of [
+      [1, 'СТАРТ', '#65f2ce'], [2, 'ФИНИШ', '#ff643a'], [3, 'СБРОСЬ ГАЗ', '#ffbf48'],
+    ]) {
+      g.save();
+      g.translate(0, i * 256);
+      g.fillStyle = '#101d31';
+      g.fillRect(0, 0, 2048, 256);
+      g.fillStyle = accent;
+      g.fillRect(0, 234, 2048, 22);
+      if (i < 3) {
+        g.fillRect(281, 0, 215, 256);
+        word(g, i === 1 ? 'А' : 'Б', 385, 128, 184, 174, '#101d31');
+      }
+      word(g, title, i < 3 ? 1081 : 1024, 134, 207, i < 3 ? 971 : 1410);
+      for (const x of [0, 1814]) {
+        if (i === 2) {
+          g.fillStyle = '#faf9f3';
+          for (let j = 0; j < 6; j++) for (let k = j % 2; k < 6; k += 2)
+            g.fillRect(x + k * 39, j * 39, 39, 39);
+        } else {
+          g.fillStyle = accent;
+          for (let j = 0; j < 3; j++) {
+            const a = x + j * 76;
+            g.beginPath();
+            g.moveTo(a + 38, 0);
+            g.lineTo(a + 88, 0);
+            g.lineTo(a + 50, 234);
+            g.lineTo(a, 234);
+            g.fill();
+          }
+        }
+      }
+      g.restore();
+    }
   });
 }
 function setup(maps, theme, track) {
   const drivable = !!track;
   maps.flags ??= flagTexture();
   maps.flags.userData.shared = true;
-  maps.gate ??= gateTexture();
-  maps.gate.userData.shared = true;
+  const gateMap = track?.sprint ? (maps.passGate ??= gateTexture(true)) : (maps.gate ??= gateTexture(false));
+  gateMap.userData.shared = true;
   const root = new T.Group();
   root.userData.lamps = [];
   const markers = track ? edgeMarkers(track) : [];
   const plain = new Batch(matte()),
     lit = new Batch(flat()),
     flags = new Batch(matte({ map: maps.flags })),
-    banner = new Batch(matte({ map: maps.gate, side: T.FrontSide, transparent: true, depthWrite: false })),
+    banner = new Batch(matte({ map: gateMap, side: T.FrontSide, transparent: true, depthWrite: false })),
     hills = new Batch(bankMaterial(maps));
   flags.mat.onBeforeCompile = (shader) => {
     shader.uniforms.clock = maps.ice.clock;
@@ -225,17 +263,11 @@ export function course(t, maps, theme = t.theme) {
   const art = setup(maps, theme, t);
   winterMeet(t, art, theme);
   if (t.arena) return meetingGround(t, art, maps);
-  const { plain, lit, banner, shade, flag, stake, tires, lamp, hills } = art;
+  const { plain, lit, banner, flag, stake, lamp, hills } = art;
   const rand = random(136 + t.id);
   const at = (s, side, d = 0) => t.at(s, side * (t.half + d));
   for (let side of [-1, 1]) {
-    const row = [];
-    for (let i = 0; i <= t.n * 2; i++) {
-      const s = i * t.ds * 0.5,
-        p = at(s, side);
-      row.push({ ...p, rx: side * Math.cos(p.yaw), rz: side * Math.sin(p.yaw), s });
-    }
-    drift(hills, row, rand, 1.1, 1, t.compactDebris);
+    drift(hills, snowEdge(t, side), rand, 1.1, 1, t.compactDebris, t.sprint);
     for (let i = 0; i < Math.ceil(t.length / 10); i++) {
       const s = (i * t.length) / Math.ceil(t.length / 10);
       if (s < 6 || s > t.length - 5) continue;
@@ -251,6 +283,16 @@ export function course(t, maps, theme = t.theme) {
       if (i % 2 === 0 || theme >= 3) {
         const a = at(s - 6, side, 3);
         lamp(a.x, a.z, 6.86 + rand() * 2.4);
+      }
+    }
+    if (t.sprint) {
+      for (const s of [-t.runIn + 6, -30, -18, t.length + 6, t.length + 18, t.length + 30, t.length + t.runOut - 6]) {
+        const p = at(s, side, 0.2);
+        stake(p.x, p.z, 1.4, s < 0 ? 0x61f1ca : amber);
+      }
+      for (const s of [-30, t.length - 6, t.length + 28]) {
+        const p = at(s, side, 3);
+        lamp(p.x, p.z, 7.4);
       }
     }
   }
@@ -300,8 +342,37 @@ export function course(t, maps, theme = t.theme) {
   if (t.school) markSchool(t, art);
   servicePark(t, art);
   lakeCamps(t, art, theme);
-  // Starting gantry. Clear opening exceeds the usable route width.
-  const finish = t.cup?.finish ?? t.school?.finish ?? 0;
+  // The start and finish of a sprint are physically separate. Service park
+  // signs keep the original design, now in the top quarter of the atlas.
+  const gates = [];
+  if (t.sprint) {
+    for (let i = 1; i < banner.uv.length; i += 2) banner.uv[i] = 0.754 + banner.uv[i] * 0.242;
+    gates.push(gantry(t, art, 0, 1), gantry(t, art, t.length, 2));
+  } else gates.push(gantry(t, art, t.cup?.finish ?? t.school?.finish ?? 0));
+  // Fade the beam only as the chase camera passes that actual gantry.
+  banner.mat.onBeforeRender = (_r, _scene, cam) => {
+    const eye = cam.position;
+    let gap = Infinity;
+    for (const g of gates) {
+      const x = eye.x - g.x, z = eye.z - g.z;
+      const along = Math.abs(x * g.fx + z * g.fz);
+      const side = Math.abs(z * g.fx - x * g.fz);
+      gap = Math.min(gap, Math.max(along, side - t.half - 3));
+    }
+    banner.mat.opacity = 1 - smooth(1.9, 3.16, eye.y) * (1 - smooth(5.5, 11.8, gap));
+  };
+  return art.finish();
+}
+
+function gateUV(row) {
+  const top = 1 - row * 0.25 - 0.004, base = top - 0.242;
+  return [[0.002, base], [0.998, base], [0.998, top], [0.002, top]];
+}
+
+// Clear opening exceeds the usable route width. The timing stripes and
+// starting boxes share the course's existing static geometry buffers.
+function gantry(t, { plain, lit, banner, flag, tires }, finish, face = 0) {
+  const at = (s, side, d) => t.at(s, side * (t.half + d));
   const gate = t.at(finish),
     x = gate.x,
     z = gate.z,
@@ -314,7 +385,7 @@ export function course(t, maps, theme = t.theme) {
   for (let side of [-1, 1]) {
     const p = v(side * r, 0);
     plain.box(p[0], 2.955, p[2], 0.72, 5.91, 0.79, navy);
-    plain.box(p[0], 1.125, p[2], 0.87, 2.25, 0.91, red);
+    plain.box(p[0], 1.125, p[2], 0.87, 2.25, 0.91, face === 1 ? 0x18bf9f : red);
     plain.box(p[0], 2.024, p[2], 0.88, 0.123, 0.94, snow);
     for (let i = 0; i < 4; i++) {
       const p = at(finish - 4.8 - i * 4.63, side, 1.02);
@@ -323,36 +394,42 @@ export function course(t, maps, theme = t.theme) {
     const q = at(finish - 2, side, -0.14);
     tires(q.x, q.z, 1.28);
   }
-  // Keep the beam, green lamps and faces in a single draw. As a chase or
-  // overhead camera passes the gate, fade just the header above the track.
-  // Its two posts, finish line and the rear-view mirror are unaffected.
-  const fx = Math.sin(gate.yaw),
-    fz = -Math.cos(gate.yaw);
-  banner.mat.onBeforeRender = (_r, _scene, cam) => {
-    const eye = cam.position;
-    const gap = Math.abs((eye.x - x) * fx + (eye.z - z) * fz);
-    const height = smooth(1.9, 3.16, eye.y);
-    banner.mat.opacity = 1 - height * (1 - smooth(5.5, 11.8, gap));
-  };
   const box = (...args) => {
     const start = banner.uv.length;
     banner.box(...args);
     // Sample the middle of the white square in the first chequered row.
     for (let i = start; i < banner.uv.length; i += 2) {
       banner.uv[i] = 58 / 2048;
-      banner.uv[i + 1] = 1 - 19 / 256;
+      banner.uv[i + 1] = 1 - 19 / (face ? 1024 : 256);
     }
   };
   box(x, 5.915, z, 2 * r + 0.72, 1.52, 0.74, navy, [0, -gate.yaw, 0]);
   for (let side of [-1, 1]) {
     const p = (d, h) => v(d, h, -0.398 * side);
-    banner.quad(p(-6 * side, 5.18), p(6 * side, 5.18), p(6 * side, 6.642), p(-6 * side, 6.642), 0xffffff);
+    banner.quad(p(-6 * side, 5.18), p(6 * side, 5.18), p(6 * side, 6.642), p(-6 * side, 6.642),
+      0xffffff, face ? gateUV(face) : undefined);
     for (const d of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
         const q = p(d * (6.56 + i * 0.63), 5.946);
-        box(...q, 0.31, 0.314, 0.04, 0x83ffaf, [0, -gate.yaw, 0]);
+        box(...q, 0.31, 0.314, 0.04, face === 2 ? 0xff9350 : 0x83ffaf, [0, -gate.yaw, 0]);
       }
     }
+  }
+  if (face === 1) {
+    // Two stagger-free columns, exactly matching the eight online spawns.
+    const stripe = (l, r, start, end, color) => plain.quad(v(l, 0.014, start), v(r, 0.014, start),
+      v(r, 0.014, end), v(l, 0.014, end), color);
+    stripe(-t.half, t.half, -0.24, 0.02, 0xe8f6fc);
+    stripe(-t.half, t.half, 0.06, 0.26, 0x1ec29a);
+    for (const center of [-1.75, 1.75]) {
+      for (let row = 0; row < 4; row++) {
+        const front = -11 - row * 5 + 2.25;
+        stripe(center - 1.2, center + 1.2, front - 0.13, front, 0xe8f6fc);
+        stripe(center - 1.2, center - 1.09, front - 3.5, front - 0.13, 0xdbe9ee);
+        stripe(center + 1.09, center + 1.2, front - 3.5, front - 0.13, 0xdbe9ee);
+      }
+    }
+    return { x, z, fx: Math.sin(gate.yaw), fz: -Math.cos(gate.yaw) };
   }
   const count = Math.ceil(t.width / 0.58);
   for (let i = 0; i < count; i++)
@@ -362,7 +439,23 @@ export function course(t, maps, theme = t.theme) {
       const p = (d, k) => v(d, 0.014, k * 0.56);
       plain.quad(p(a, j), p(b, j), p(b, j + 1), p(a, j + 1), (i + j) % 2 ? 0xd5dfe8 : 0x334458);
     }
-  return art.finish();
+  if (face === 2) {
+    for (const side of [-1, 1]) {
+      // Orange braking stripes stay outside the two racing lines. Leave
+      // the run-out entirely open for two cars crossing the line together.
+      for (let i = 0; i < 7; i++) {
+        const s = 4 + i * 5 - i * i * 0.17;
+        const p = (offset, d) => v(side * (t.half - offset), 0.015, s + d);
+        plain.quad(p(0.3, 0), p(3.4, 0.6), p(3.4, 1.05), p(0.3, 0.45), i % 2 ? 0xf3ede3 : amber);
+      }
+      const d = side * (t.half + 4.2);
+      const p = (x, y, depth = 0) => v(d + x, y, 14 - x * side * 0.42 + depth);
+      for (const x of [-2.05, 2.05]) plain.box(...p(x, 1.01, 0.1), 0.095, 2.15, 0.095, dark);
+      banner.quad(p(-3, 1.38), p(3, 1.38), p(3, 2.43), p(-3, 2.43), 0xffffff, gateUV(3));
+      for (let i = 0; i < 4; i++) lit.box(...p(i * 1.4 - 2.1, 1.28), 0.24, 0.08, 0.24, amber);
+    }
+  }
+  return { x, z, fx: Math.sin(gate.yaw), fz: -Math.cos(gate.yaw) };
 }
 
 export function paddock(maps) {

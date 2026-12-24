@@ -48,13 +48,16 @@ function metrics(obj, keys) {
   );
 }
 const atMeet = (s) => Number(s.track) === LOT_ID;
+const sprint = (s) => COURSES.some(t => t.sprint && t.id === Number(s.track));
+const metricsFor = (s) => sprint(s)
+  ? { ...scoreNames, best: 'Очки за спринт', laps: 'Финиши', lap: 'Время спринта' } : scoreNames;
 function standings(s, data) {
   const meet = atMeet(s),
     detail = meet ? (s.sort === 'runs' ? 'drift' : 'runs') : 'laps';
   const summary = metrics(data.totals, {
     pilots: 'Пилоты',
     runs: 'Заезды',
-    ...(meet ? { points: 'Очки' } : { laps: 'Круги' }),
+    ...(meet ? { points: 'Очки' } : { laps: sprint(s) ? 'Финиши' : 'Круги' }),
     metres: 'Пробег',
   });
   const row = (r, extra = '') =>
@@ -73,10 +76,10 @@ function standings(s, data) {
   return (
     summary +
     (rows.length
-      ? `<div class="boardTable"><div class="boardRow labels"><span>№</span><span>Пилот</span><span>${scoreNames[detail]}</span><span>${scoreNames[s.sort]}</span></div>${mine ? row(mine, 'sticky') : ''}${rows.map((r) => row(r)).join('')}</div>`
+      ? `<div class="boardTable"><div class="boardRow labels"><span>№</span><span>Пилот</span><span>${metricsFor(s)[detail]}</span><span>${metricsFor(s)[s.sort]}</span></div>${mine ? row(mine, 'sticky') : ''}${rows.map((r) => row(r)).join('')}</div>`
       : `<p class="boardEmpty">${empty}</p>`) +
     pages +
-    `<a class="boardLink" href="${RESULTS_SITE}/${meet ? '#meet' : ''}" rel="noopener noreferrer" target="_blank">Открыть зачёт отдельно</a>
+    `<a class="boardLink" href="${RESULTS_SITE}/${meet ? '#meet' : sprint(s) ? '#sprint' : ''}" rel="noopener noreferrer" target="_blank">Открыть зачёт отдельно</a>
     <a class="boardLink" href="${RESULTS_SITE}/#players" rel="noopener noreferrer" target="_blank">Активность игроков по дням и странам</a>`
   );
 }
@@ -85,7 +88,7 @@ function career(s) {
   const own = s.local(s.track, s.mode);
   const items = metrics(own, {
     runs: 'Заезды',
-    ...(!meet && { laps: 'Круги' }),
+    ...(!meet && { laps: sprint(s) ? 'Финиши' : 'Круги' }),
     metres: 'Пробег',
     points: 'Очки',
     time: 'На трассе',
@@ -98,7 +101,9 @@ function career(s) {
       items +
       '<p class="helpText">На большом льду учитываются пробег, очки и время за рулём. Можно спокойно стоять и общаться без таймера.</p>'
     );
-  const rows = COURSES.filter((t) => s.track === 'all' || Number(s.track) === t.id)
+  const history = s.profile.records[7] || s.local(7, 'all').runs
+    ? [...COURSES, { id: 7, name: 'Перевал · архив кольца' }] : COURSES;
+  const rows = history.filter((t) => s.track === 'all' || Number(s.track) === t.id)
     .map((t) => {
       const r = s.local(t.id, s.mode),
         record = s.mode === 'all' && s.profile.records[t.id];
@@ -150,7 +155,7 @@ export class BoardPanel {
       id = ++s.serial;
     const courses = { all: 'Все трассы' };
     for (const t of [...COURSES, PLAZA]) courses['t' + t.id] = t.name;
-    const sorts = { ...scoreNames },
+    const sorts = { ...metricsFor(s) },
       modeOptions = { ...modes };
     if (atMeet(s)) {
       modeOptions.pair = 'Колонна';
