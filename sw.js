@@ -1,9 +1,9 @@
 // Built by scripts/release.mjs. Only cache files that ship with this game,
 // and keep other GitHub Pages projects on the same origin untouched.
 const prefix = 'baltym-drift:' + self.registration.scope + ':';
-const version = prefix + "ab217bfc2c0fd6";
-const files = ["assets/bundler-CyCwMtg6.js","assets/coachwork-at4IzDDx.bin","assets/frame-rate-bRkXzAGv.js","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-COZ46z-u.css","assets/index-RqdhbpSF.js","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/preload-helper-C_0G248f.js","assets/road-test-D1DyW81R.js","assets/road-test-HXwA9AWI.css","assets/rolldown-runtime-BLXQ4ufn.js","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/service-CNA4UYWd.js","assets/service-bay-C8p_0K9s.bin","assets/three-B6bvZCH6.js","assets/world-02hOJGh1.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
-const lengths = [86853,204628,16112,17508,22032,19180,37916,233992,492593,19404,15688,23952,28488,7576,153501,8116,2438,779,4492,6288,7344,10128,41175,376263,576928,277768,29318,565,4246,4316,16997,17763,363020,375,339676];
+const version = prefix + "dbf38d66349144";
+const files = ["assets/bundler-CyCwMtg6.js","assets/coachwork-at4IzDDx.bin","assets/frame-rate-bRkXzAGv.js","assets/golos-text-cyrillic-ext-wght-normal-hICkpzq7.woff2","assets/golos-text-cyrillic-wght-normal-mKek_fSS.woff2","assets/golos-text-latin-ext-wght-normal-B-I5lbAQ.woff2","assets/golos-text-latin-wght-normal-BS5oQT7X.woff2","assets/index-BSQpFpiE.css","assets/index-CJ_AKUpS.js","assets/oswald-cyrillic-ext-wght-normal-DLWmRmaW.woff2","assets/oswald-cyrillic-wght-normal-C8sJyxwB.woff2","assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","assets/oswald-vietnamese-wght-normal-Tdf5mmdl.woff2","assets/preload-helper-C_0G248f.js","assets/road-test-D1DyW81R.js","assets/road-test-HXwA9AWI.css","assets/rolldown-runtime-BLXQ4ufn.js","assets/russo-one-cyrillic-400-normal-BXZIn0h3.woff2","assets/russo-one-cyrillic-400-normal-rRbrNFRA.woff","assets/russo-one-latin-400-normal-BfOuQF9V.woff2","assets/russo-one-latin-400-normal-CosRecV9.woff","assets/service-CNA4UYWd.js","assets/service-bay-C8p_0K9s.bin","assets/three-B6bvZCH6.js","assets/world-02hOJGh1.js","disp.webp","game.webmanifest","icon-180.png","icon-192.png","icon-512.png","index.html","lake.webp","mark.svg","nor_gl.webp"];
+const lengths = [86853,204628,16112,17508,22032,19180,37916,236573,502925,19404,15688,23952,28488,7576,153501,8116,2438,779,4492,6288,7344,10128,41175,376263,576928,277768,29318,565,4246,4316,16997,17763,363020,375,339676];
 const sizeByURL = new Map(files.map((file, i) => [new URL(file, self.registration.scope).href, lengths[i]]));
 const immutable = (url) => /\/assets\/[\w.-]+-[\w-]{8}\.(?:js|css|bin|woff2?)$/.test(url);
 const urls = new Set(files.map((path) => new URL(path, self.registration.scope).href));
@@ -117,6 +117,55 @@ self.addEventListener('activate', (event) => {
     })()
   );
 });
+// Notifications can supply text, never an asset or a navigation target.
+function pushText(value, limit, fallback) {
+  if (typeof value !== 'string') return fallback;
+  const text = value.replace(/[\s\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim();
+  return [...text].slice(0, limit).join('') || fallback;
+}
+
+self.addEventListener('push', (event) => {
+  let payload;
+  try {
+    payload = event.data?.json();
+  } catch {
+    // Invalid and empty pushes must still produce a visible notification.
+  }
+  const title = pushText(payload?.title, 80, 'Балтым Дрифт');
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: pushText(payload?.body, 240, 'Открой игру, чтобы посмотреть новости.'),
+      icon: new URL('icon-192.png', self.registration.scope).href,
+      tag: prefix + pushText(payload?.tag, 64, 'news'),
+    })
+  );
+});
+
+async function focusGame() {
+  const scope = self.registration.scope;
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
+  // Clients are ordered by recent focus. Preserve any race, room code and
+  // current screen. Other games and the statistics page can share this origin.
+  for (const client of windows) {
+    if (client.frameType === 'nested') continue;
+    try {
+      const url = new URL(client.url);
+      url.search = url.hash = '';
+      if (url.href !== scope && url.href !== index) continue;
+      await client.focus();
+      return;
+    } catch {
+      // The window may have closed while we were looking it up.
+    }
+  }
+  await self.clients.openWindow?.(scope);
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(focusGame());
+});
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
