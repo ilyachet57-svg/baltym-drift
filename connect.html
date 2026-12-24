@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q8xDCi7hLxe9AjjRAUJUB4c2uSohLTRjBkkdzIcC1gU='; style-src 'sha256-5osQCa/LuzpjtKxa8IgRRi1AMo2cHdRVUfXHZr4/E+c='; connect-src https://baltym-drift-results.ilyachet57.chatgpt.site/api/cloud https://baltym-drift-results.ilyachet57.chatgpt.site/api/radio; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091522">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Балтым Дрифт • Проверка связи</title>
+  <link rel="icon" href="data:,">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;color:#f6fafc;background:radial-gradient(ellipse at 85% 0%,#193956,transparent 58%),#091522;
+      min-height:100vh;min-height:100svh;font:16px/1.4 system-ui,-apple-system,sans-serif;
+      padding:calc(18px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+    main{max-width:530px;margin:auto}
+    header{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#c0d7e9;gap:6px;flex-wrap:wrap}
+    header b,h1{font-style:italic;letter-spacing:-.03em;font-weight:900;color:#fff;text-transform:uppercase}
+    header b{font-size:17px}
+    header em{color:#ff7743}
+    h1{font-size:clamp(24px,7vw,34px);line-height:1.15;margin:20px 0}
+    dl{border:1px solid #33516c;border-radius:16px;background:#102338;margin:0;padding:0 15px}
+    dl div{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;min-height:50px;padding:10px 0}
+    dl div+div{border-top:1px solid #294158}
+    dt{color:#deecf8}
+    dd{margin:0 0 0 auto;font-size:15px;font-weight:700;color:#ffc77e}
+    [data-good=yes]{color:#79f1cf}
+    [data-good=no]{color:#ffab91}
+    section{margin:18px 0}
+    h2{margin:0 0 6px;font-size:19px;line-height:1.25}
+    p{margin:0;color:#bfd6e8}
+    aside{margin:13px 0;font-size:14px;line-height:1.45;color:#afc6db}
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+    button{min-height:48px;flex:1 1 124px;border-radius:11px;border:0;background:#264462;color:#fff;
+      font:inherit;font-weight:750;cursor:pointer;padding:9px 12px;touch-action:manipulation}
+    #copy{background:#88e8ff;color:#072032;flex-grow:1.4}
+    button:disabled{opacity:.55;cursor:default}
+    button:focus-visible,a:focus-visible{outline:3px solid #ff7743;outline-offset:3px}
+    a{color:#95eaff;font-weight:650;display:inline-block;padding:10px 0;text-underline-offset:3px}
+    textarea{width:100%;margin-top:8px;resize:vertical;font:inherit;background:#132a3f;color:#eef8ff;border:1px solid #4782a0;border-radius:8px;padding:8px}
+    #notice{color:#92edd7;font-size:14px}
+    @media(max-width:355px){dl{padding:0 10px}dt,dd{font-size:14px}h1{margin:14px 0}.actions{gap:7px}button{padding-inline:7px;font-size:15px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>Балтым <em>Дрифт</em></b><span id="host"></span></header>
+    <h1>Проверка связи</h1>
+    <noscript>Для проверки включи JavaScript и открой страницу снова.</noscript>
+    <dl id="results">
+      <div><dt>Браузер</dt><dd id="network">…</dd></div>
+      <div><dt>Облако</dt><dd id="cloud">…</dd></div>
+      <div><dt>Сервер комнат</dt><dd id="radio">…</dd></div>
+      <div><dt>Память браузера</dt><dd id="local">…</dd></div>
+      <div><dt>База данных на устройстве</dt><dd id="db">…</dd></div>
+    </dl>
+    <section role="status" aria-live="polite" aria-atomic="true">
+      <h2 id="summary">Проверяем подключение…</h2>
+      <p id="help">Обычно это занимает до 8 секунд.</p>
+    </section>
+    <div class="actions">
+      <button id="again" type="button" disabled>Повторить</button>
+      <button id="copy" type="button" disabled>Скопировать</button>
+    </div>
+    <p id="notice" role="status"></p>
+    <textarea id="manual" hidden readonly rows="6" aria-label="Результат для копирования"></textarea>
+    <a id="other" rel="noreferrer" href="https://baltym-drift-results.ilyachet57.chatgpt.site/play/connect.html">Сравнить на домене игры</a>
+    <aside>Проверяем доступность двух сервисов и временную запись на устройстве. Игра не открывает профиль или комнату. Результат никуда не отправляется автоматически. Не очищай данные браузера.</aside>
+  </main>
+  <script>
+    'use strict';
+    const site = 'https://baltym-drift-results.ilyachet57.chatgpt.site';
+    const by = id => document.getElementById(id);
+    const same = location.origin === site;
+    by('host').textContent = same ? 'Домен игры' : 'GitHub Pages';
+    if (same) {
+      by('other').href = 'https://ilyachet57-svg.github.io/baltym-drift/connect.html';
+      by('other').textContent = 'Сравнить на GitHub Pages';
+    }
+    const show = (key, text, good) => {
+      by(key).textContent = text;
+      by(key).dataset.good = good ? 'yes' : 'no';
+      return good;
+    };
+    async function probe(key) {
+      const control = new AbortController();
+      const timer = setTimeout(() => control.abort(), 8000);
+      try {
+        const cloud = key === 'cloud';
+        const response = await fetch(site + (cloud ? '/api/cloud' : '/api/radio?kind=all'), {
+          mode:'cors', cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer',
+          signal:control.signal,
+          ...(cloud ? {
+            method:'POST', redirect:'error', headers:{'Content-Type':'text/plain;charset=UTF-8'},
+            body:JSON.stringify({action:'options'})
+          } : {method:'GET'})
+        });
+        // Only the HTTP status is needed. Never parse the directory or login options.
+        return show(key, 'HTTP ' + response.status, response.ok);
+      } catch {
+        return show(key, control.signal.aborted ? 'Тайм-аут' : 'Ошибка связи', false);
+      } finally {
+        clearTimeout(timer);
+        control.abort();
+      }
+    }
+    function temporaryName() {
+      return 'baltym-connection-check-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+    }
+    function checkLocal() {
+      try {
+        const key = temporaryName();
+        localStorage.setItem(key, 'test');
+        try { return localStorage.getItem(key) === 'test'; }
+        finally { localStorage.removeItem(key); }
+      } catch { return false; }
+    }
+    function checkDatabase() {
+      return new Promise(resolve => {
+        let open, db, created = false, done = false;
+        const timer = setTimeout(() => finish(false), 8000);
+        const finish = ok => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          try {
+            if (db) db.close();
+            if (created) indexedDB.deleteDatabase(db.name);
+          } catch { ok = false; }
+          resolve(ok);
+        };
+        try {
+          open = indexedDB.open(temporaryName(), 1);
+          open.onupgradeneeded = () => {
+            if (done) return open.transaction.abort();
+            db = open.result;
+            created = true;
+            db.createObjectStore('probe').put('test', 1);
+          };
+          open.onerror = open.onblocked = () => finish(false);
+          open.onsuccess = () => {
+            db = open.result;
+            if (done || !created) { db.close(); return finish(false); }
+            try {
+              const read = db.transaction('probe').objectStore('probe').get(1);
+              read.onerror = () => finish(false);
+              read.onsuccess = () => finish(read.result === 'test');
+            } catch { finish(false); }
+          };
+        } catch { finish(false); }
+      });
+    }
+    function storageResult(key, ok) {
+      return show(key, ok ? 'Доступна' : 'Недоступна', ok);
+    }
+    async function run() {
+      by('again').disabled = by('copy').disabled = true;
+      by('manual').hidden = true;
+      by('manual').value = by('notice').textContent = '';
+      for (const row of document.querySelectorAll('dd')) {
+        row.textContent = '…';
+        delete row.dataset.good;
+      }
+      by('summary').textContent = 'Проверяем подключение…';
+      by('help').textContent = 'Обычно это занимает до 8 секунд.';
+      const online = navigator.onLine !== false;
+      show('network', online ? 'Онлайн' : 'Офлайн', online);
+      const local = storageResult('local', checkLocal());
+      const [cloud, radio, database] = await Promise.all([
+        probe('cloud'), probe('radio'), checkDatabase().then(ok => storageResult('db',ok))
+      ]);
+      let title, text;
+      if (!cloud && !radio) {
+        title = 'Оба сервиса недоступны';
+        text = online ? 'Браузер видит сеть, но оба запроса не прошли. Причина может быть в сети, ограничениях браузера или на сервере. Сравни результат по ссылке ниже и попробуй другую сеть.' :
+          'Браузер сообщает, что нет интернета. Подключись к Wi-Fi или мобильной сети и повтори проверку.';
+      } else if (!cloud || !radio) {
+        title = cloud ? 'Проблема со связью с комнатами' : 'Проблема со связью с облаком';
+        text = cloud ? 'Онлайн-заезды могут быть недоступны. Повтори проверку через другую сеть.' :
+          'Сохранение в облаке может задержаться. Не выходи из профиля и повтори проверку позже.';
+      } else {
+        title = local && database ? 'Оба сервиса на связи' : 'Проверь доступ к памяти';
+        text = 'Оба сервиса ответили. Этот тест не проверяет вход в аккаунт или подключение к конкретной комнате.';
+      }
+      if (!local || !database) text += ' Для хранения прогресса и входа разреши сохранение данных сайтов.';
+      by('summary').textContent = title;
+      by('help').textContent = text;
+      by('again').disabled = by('copy').disabled = false;
+    }
+    by('again').onclick = run;
+    by('copy').onclick = async () => {
+      const report = ['Балтым Дрифт · ' + by('host').textContent,
+        ...Array.from(document.querySelectorAll('#results div'), row =>
+          row.firstElementChild.textContent + ' — ' + row.lastElementChild.textContent)
+      ].join('\n');
+      try {
+        await navigator.clipboard.writeText(report);
+        by('notice').textContent = 'Результат скопирован';
+      } catch {
+        const field = by('manual');
+        field.hidden = false;
+        field.value = report;
+        field.focus();
+        field.select();
+        by('notice').textContent = 'Скопируй выделенный текст';
+      }
+    };
+    run();
+  </script>
+</body>
+</html>
