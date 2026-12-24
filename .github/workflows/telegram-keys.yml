@@ -1,0 +1,78 @@
+name: Refresh public Telegram login keys
+on:
+  schedule:
+    - cron: '23 2,8,14,20 * * *'
+  workflow_dispatch:
+permissions:
+  id-token: write
+concurrency:
+  group: baltym-telegram-keys
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.repository == 'ilyachet57-svg/baltym-drift' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Send current public keys to the game server
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import {createHash, createPublicKey} from 'node:crypto';
+          import {setTimeout as sleep} from 'node:timers/promises';
+          const endpoint = 'https://baltymdrift.ru/jwks-refresh';
+          const oidc = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          if (oidc.protocol !== 'https:' || !oidc.hostname.endsWith('.actions.githubusercontent.com'))
+            throw new Error('Unexpected OIDC host');
+          async function json(url, options={}) {
+            const r=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(15000)});
+            if(!r.ok)throw new Error('HTTP '+r.status);
+            const text=await r.text();
+            if(text.length>49152)throw new Error('Response too large');
+            return JSON.parse(text);
+          }
+          async function refresh(){
+            let stage='issuer';
+            try{
+              const source=await json('https://oauth.telegram.org/.well-known/jwks.json',
+                {headers:{accept:'application/json','cache-control':'no-cache'}});
+              if(!Array.isArray(source.keys)||source.keys.length>32)throw new Error();
+              const keys=[], ids=new Set();
+              for(const k of source.keys){
+                if(k.kty!=='RSA'||k.alg!=='RS256'||(k.use&&k.use!=='sig')) continue;
+                if(typeof k.kid!=='string'||!/^[A-Za-z0-9._-]{1,128}$/.test(k.kid)||ids.has(k.kid)) throw new Error();
+                const key={alg:'RS256',kty:'RSA',kid:k.kid,n:k.n,e:k.e,use:'sig'};
+                const pub=createPublicKey({key,format:'jwk'});
+                if(pub.asymmetricKeyType!=='rsa'||pub.asymmetricKeyDetails.modulusLength<2048) throw new Error();
+                ids.add(k.kid);
+                keys.push(key);
+              }
+              if(!keys.length)throw new Error();
+              const body=JSON.stringify({at:Date.now(),keys});
+              const digest=createHash('sha256').update(body).digest('hex');
+              stage='attestation';
+              oidc.searchParams.set('audience',endpoint+'#'+digest);
+              const signed=await json(oidc,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
+              if(typeof signed.value!=='string'||signed.value.split('.').length!==3)throw new Error();
+              console.log('::add-mask::'+signed.value);
+              const claims=JSON.parse(Buffer.from(signed.value.split('.')[1],'base64url'));
+              console.log('GitHub identity: '+(claims.sub.includes('@')?'numeric IDs':'repository path'));
+              stage='server';
+              const result=await json(endpoint,{method:'POST',body,headers:{
+                'Content-Type':'application/json','X-Baltym-JWKS-Signature':signed.value}});
+              if(!result.ok||(result.at!==JSON.parse(body).at&&result.source!=='telegram'))throw new Error();
+              console.log('Server confirmed '+keys.length+' Telegram RSA signing key(s).');
+              return true;
+            }catch(error){
+              const status=/^HTTP [0-9]{3}$/.test(error.message)?' '+error.message:'';
+              console.log('Refresh failed at '+stage+status);
+              return false;
+            }
+          }
+          for(const attempt of [1,2,3]){
+            if(await refresh())break;
+            if(attempt===3)process.exitCode=1;
+            else await sleep(7000*attempt);
+          }
+          NODE
