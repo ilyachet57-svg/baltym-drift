@@ -340,6 +340,7 @@ function drawSetup() {
   }
   ui.innerHTML = screen === 'garage' ? menu.garage(p, style, preview, world.repairSpot?.index) : menu.home(p, mileage.view().data);
   friends.badge();
+  cloudPanel.update();
   if (screen === 'home' && p.enrolled && tourStep < 0) pushNews.home(ui);
   if(tourStep>=0&&screen==='home'&&!popup)ui.insertAdjacentHTML('beforeend',introduction(tourStep));
   if (screen === 'garage' && style === 'inside' && !world.lite) {

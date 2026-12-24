@@ -1,13 +1,14 @@
 import { cloudRequest, cloudUrl } from './cloud.js';
+import { cloudBadge } from './cloud-badge.js';
 import { icon } from './icons.js';
 import { chooseAvatar } from './avatars.js';
 import { normalizeProgress } from './cloud-progress.js';
 
 const $ = (id) => document.getElementById(id);
-const cloudIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M7 18H6a5 5 0 0 1-.7-9.95A7 7 0 0 1 19 9a4.5 4.5 0 0 1 0 9h-2M12 21V10m-3.5 3.5L12 10l3.5 3.5"/></svg>';
+const cloudIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M7 18H6a5 5 0 0 1-.7-9.95A7 7 0 0 1 19 9a4.5 4.5 0 0 1 0 9h-2"/><path class="cloudUpload" d="M12 21V10m-3.5 3.5L12 10l3.5 3.5"/><path class="cloudSaved" d="M8.5 16.5l3 3 5.5-7"/></svg>';
 export const cloudField = () => `<button type="button" id="cloudOpen" aria-controls="cloudPanel" aria-expanded="false">
-  ${cloudIcon}<span><b id="cloudTitle">Сохранить прогресс</b>
-  <small id="cloudDetail">Достижения и покупки</small></span>${icon('next')}</button>
+  ${cloudIcon}<span aria-live="polite" aria-atomic="true"><b id="cloudTitle">Гость</b>
+  <small id="cloudDetail">Прогресс только на устройстве</small></span><strong id="cloudAction">Войти</strong></button>
   <section id="cloudPanel" aria-label="Облачное сохранение" hidden></section>`;
 const message = (e) => {
   if (e?.message === 'storage') return 'Разреши хранение данных на этом устройстве и попробуй снова.';
@@ -45,12 +46,18 @@ export class CloudPanel {
   constructor(cloud) {
     this.cloud = cloud;
     cloud.listener = () => this.update();
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'baltym-cloud-v1' || event.key === null) this.update();
+    });
   }
   mount() {
     this.turn = {};
     if (!$('cloudOpen')) return;
     this.update();
     $('cloudOpen').onclick = () => this.menu();
+    const c = this.cloud;
+    if (c.active() && !c.joining && !c.busy && !c.deferred &&
+        (c.retry || Date.now() - c.verifiedAt > 30000)) c.sync(true);
     // Public capabilities only. No account or SDK is created for guests.
     if (cloudUrl() && !this.options) {
       this.options = cloudRequest('options').then(({ clientId }) => {
@@ -60,16 +67,27 @@ export class CloudPanel {
     }
   }
   update() {
-    if (!$('cloudOpen')) return;
     const cloud = this.cloud, linked = cloud.active();
-    const status = linked ? cloud.status : '';
-    $('cloudTitle').textContent = linked
-      ? cloud.account.telegram ? 'Профиль Telegram' : 'Облачный профиль'
-      : this.telegram ? 'Войти через Telegram' : 'Сохранить прогресс';
-    $('cloudDetail').textContent = status || cloud.status ||
-      (this.telegram ? 'Сохрани достижения и покупки' : 'Достижения и покупки');
-    $('cloudOpen').classList.toggle('linked', linked);
-    if ($('cloudStatus')) $('cloudStatus').textContent = cloud.status;
+    const [state, title, detail] = cloudBadge(cloud);
+    const profile = document.querySelector('.mainTop .profile');
+    if (profile) {
+      profile.dataset.state = state;
+      profile.title = title + ' · ' + detail;
+      profile.setAttribute('aria-label', 'Профиль ' + cloud.profile.name + '. ' + title + '. ' + detail);
+    }
+    const entry = $('cloudOpen');
+    if (!entry) return;
+    entry.dataset.state = state;
+    entry.disabled = state === 'check' && !linked;
+    const write = (id, value) => {
+      const el = $(id);
+      if (el && el.textContent !== value) el.textContent = value;
+    };
+    write('cloudTitle', title);
+    write('cloudDetail', detail);
+    write('cloudAction', state === 'check' ? '' : linked ? 'Открыть' : 'Войти');
+    write('cloudStatus', title + ' · ' + detail);
+    if (!linked && $('cloudStatus')) this.close();
     const submit = document.querySelector('.welcome #pilotForm [type="submit"] span');
     if (submit && !submit.dataset.room) {
       if (submit.textContent === 'Войти в комнату') submit.dataset.room = '1';

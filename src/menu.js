@@ -292,9 +292,9 @@ export function profile(p, policy, first = false, code = '', analysis = false) {
     <p id="pilotHint" class="helpText">${profileHint(policy)}</p>
     <label class="driveConsent"><input id="driveShare" type="checkbox" ${analysis&&policy!=='off'?'checked':''} ${policy==='off'?'disabled':''}>
       <span>Помочь настроить физику <small>Разрешаю автору видеть по заездам сводку управления, скорость, угол и ошибки. Без записи маршрута и нажатий.</small></span>
-      ${analysis ? '<span class="driveRemove">Отключить анализ <small>Нажми «Сохранить». Игра удалит прежние сводки, как только появится связь. Результаты останутся.</small></span>' : ''}</label>
+      ${analysis ? '<span class="driveRemove">Отключить анализ <small>Сохрани настройки профиля. Игра удалит прежние сводки, как только появится связь. Результаты останутся.</small></span>' : ''}</label>
     ${first ? '' : `<div class="bookActions"><button type="button" data-action="career">Карьера · ${number(p.career?.xp||0)} XP</button><button type="button" data-action="friends">Друзья</button><button type="button" data-action="wall">Стена почёта</button></div>`}
-    <button class="primary skew" type="submit"><span>${first ? join : 'Сохранить'}</span>${icon(first ? 'go' : 'tick')}</button>
+    <button class="primary skew" type="submit"><span>${first ? join : 'Сохранить настройки профиля'}</span>${icon(first ? 'go' : 'tick')}</button>
   </form>`;
   if (!first) return panel('Профиль пилота', form, 'pilotEdit');
   return `<div class="shade firstVisit"><section class="window welcome" role="dialog" aria-modal="true" aria-label="Профиль пилота">

@@ -59,7 +59,7 @@ try {
   });
   await page.goto(base + '/?lite=1#profile');
   const el = (id) => page.locator('#' + id);
-  await page.getByText('Войти через Telegram', {exact:true}).waitFor();
+  await page.locator('#cloudOpen[data-state="guest"]').waitFor();
   assert.equal(sdk.length,0);
   assert.deepEqual(actions,['options']);
   await el('nickname').fill('Лёд');

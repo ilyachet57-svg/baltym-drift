@@ -89,6 +89,7 @@ export class Cloud {
     this.request = request;
     this.device = storage;
     this.account = null;
+    this.verifiedAt = 0;
     this.status = '';
     this.listener = () => {};
   }
@@ -111,13 +112,13 @@ export class Cloud {
     try {
       const id = this.store?.getItem(marker);
       if (!id) return;
+      this.setStatus('Проверяем сохранение…');
       const item = await this.device(id);
       if (!this.account && item && item.id === id && this.store.getItem(marker) === id) {
         this.account = item;
         if(item.wallet)this.store.setItem(wallOwner,item.id);
-        this.setStatus('Проверяем сохранение…');
         await this.sync(true);
-      }
+      } else if (!this.account) this.setStatus(this.store.getItem(marker) === id ? 'Войди снова' : '');
     } catch {
       this.setStatus('Нет доступа к памяти устройства');
     }
@@ -147,6 +148,7 @@ export class Cloud {
       throw new Error('storage');
     }
     this.account = a;
+    this.verifiedAt = Date.now();
     this.joining = !this.profile.enrolled;
     if (merged && this.profile.enrolled) {
       if (!applyProgress(merged, this.profile, this.store, this.stats)) {
@@ -197,6 +199,7 @@ export class Cloud {
       }
     }
     this.joining = this.again = this.pull = false;
+    this.verifiedAt = 0;
     this.account = this.pending = null;
     this.deferred = false;
     this.setStatus('');
@@ -231,6 +234,9 @@ export class Cloud {
   }
   schedule(delay = 800) {
     if (!this.active() || !this.profile.enrolled) return;
+    // Drop the green indicator immediately, even during the save debounce.
+    if (this.status === 'Сохранено в облаке' && !same(this.account.base, this.read()))
+      this.setStatus('Синхронизация…');
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.sync(), delay);
   }
@@ -244,8 +250,11 @@ export class Cloud {
     const a = this.account;
     if (this.deferred && !this.idle()) return;
     const local = this.read();
-    if (!local) return;
-    if (!this.pull && !this.deferred && same(a.base, local)) {
+    if (!local) {
+      this.setStatus('На устройстве · повторим позже');
+      return;
+    }
+    if (!this.pull && !this.deferred && this.verifiedAt && same(a.base, local)) {
       this.setStatus('Сохранено в облаке');
       return;
     }
@@ -260,6 +269,7 @@ export class Cloud {
       const remote = unpack(result, a.token);
       if (remote.id !== a.id || remote.rev < a.rev) throw new Error('invalid');
       if (a.wallet && !remote.wallet) throw new Error('invalid');
+      this.verifiedAt = Date.now();
       if (a.wallet && a.wallet.count>remote.wallet.count) {
         this.pull=this.again=true;
         return;

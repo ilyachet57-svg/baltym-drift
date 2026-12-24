@@ -2,6 +2,7 @@ import { legacyPurchase } from './legacy-shop.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Cloud, cloudRequest } from '../src/cloud.js';
+import { cloudBadge } from '../src/cloud-badge.js';
 import { snapshotProgress } from '../src/cloud-progress.js';
 import { KEY, newProfile, readProfile, saveProfile } from '../src/profile.js';
 import { Statistics } from '../src/stats.js';
@@ -84,6 +85,54 @@ function browser(p = pilot()) {
   view.cloud = view.open(p);
   return view;
 }
+
+test('profile status follows verified cloud writes, offline retries and expired sessions', async (t) => {
+  const api = service(t);
+  const { cloud, store, open } = browser();
+  const state = () => cloudBadge(cloud)[0];
+  assert.equal(state(), 'guest');
+  await cloud.connect(api.read());
+  assert.equal(state(), 'sync');
+  await api.tick();
+  assert.equal(state(), 'saved');
+  cloud.profile.name = 'Ротор';
+  cloud.schedule();
+  assert.equal(state(), 'sync');
+  assert.notEqual(api.snapshot.profile.name, 'Ротор');
+  api.offline = true;
+  await api.tick();
+  assert.equal(state(), 'offline');
+  saveProfile(cloud.profile, store);
+  const other = open();
+  const checking = other.start();
+  assert.equal(cloudBadge(other)[0], 'check');
+  await checking;
+  assert.equal(cloudBadge(other)[0], 'offline');
+  assert.equal(cloudBadge(other)[1], 'Вход не проверен');
+  api.offline = false;
+  await cloud.sync(true);
+  await api.tick();
+  assert.equal(api.snapshot.profile.name, 'Ротор');
+  assert.equal(state(), 'saved');
+  store.removeItem('baltym-cloud-v1');
+  assert.equal(state(), 'guest');
+  store.setItem('baltym-cloud-v1', id);
+  api.reject = token;
+  await cloud.sync(true);
+  assert.equal(state(), 'expired');
+  assert.equal(cloud.active(), false);
+});
+
+test('signing in before the pilot form is submitted does not claim progress is saved', async (t) => {
+  const api = service(t);
+  const {cloud} = browser(newProfile());
+  await cloud.connect({...api.read(), telegram:true});
+  assert.equal(cloudBadge(cloud)[0], 'joining');
+  assert.equal(cloudBadge(cloud)[1], 'Авторизован · Telegram');
+  assert.equal(api.calls.length, 0);
+  await cloud.leave();
+  assert.equal(cloudBadge(cloud)[0], 'guest');
+});
 
 test('guests can register, play, reload and leave without a cloud session or requests', async (t) => {
   const api = service(t);
