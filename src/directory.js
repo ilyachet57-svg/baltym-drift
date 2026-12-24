@@ -142,6 +142,7 @@ export class Directory {
       const data = await res.json();
       if (!Array.isArray(data.rooms)) throw Error('missing rooms');
       if (this.request !== abort || !target.isConnected) return;
+      this.lastCheck = { available: true, until: performance.now() + 15000 };
       const rooms = data.rooms.slice(0, 24).filter(validListing);
       const totals = $('roomTotals');
       totals.hidden = !Number.isSafeInteger(data.online) || !Number.isSafeInteger(data.available)
@@ -177,6 +178,7 @@ export class Directory {
     } catch {
       if (this.request !== abort || !target.isConnected) return;
       failed = true;
+      this.lastCheck = { available: false, until: performance.now() + 15000 };
       $('roomTotals').hidden = true;
       retry = attempt < 2 && navigator.onLine !== false &&
         (!status || status === 200 || status === 408 || status === 429 || status >= 500);
@@ -184,7 +186,7 @@ export class Directory {
       delete target.dataset.keys;
       target.innerHTML = retry
         ? '<p class="helpText" role="status">Восстанавливаем список комнат…</p>'
-        : '<div class="roomsEmpty"><b>Список временно недоступен</b><span>Можно войти по коду друга или обновить список.</span><button class="textButton" data-action="rooms-reload">Повторить</button></div>';
+        : '<div class="roomsEmpty"><b>Список временно недоступен</b><span>Попробуйте «По коду». Ведущий создаёт закрытую комнату и остаётся в игре, друг вводит 6 знаков.</span><button class="textButton" data-action="rooms-reload">Повторить</button></div>';
       $('openPages').hidden = true;
     } finally {
       clearTimeout(cancel);

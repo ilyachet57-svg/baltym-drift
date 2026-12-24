@@ -11,6 +11,47 @@ export function radioEndpoint() {
   if (import.meta.env?.VITE_RADIO_URL) return import.meta.env.VITE_RADIO_URL;
   return ['127.0.0.1', 'localhost'].includes(location.hostname) ? 'http://127.0.0.1:8796/api/radio' : '';
 }
+// A guest arriving by code may not have opened the room directory. Do not
+// abandon a connecting peer for an unreachable relay. Check the public list
+// once, never send a room code or claim a seat while WebRTC is in progress.
+export class GuestWindow {
+  constructor(url, expired, available) {
+    this.expired = expired;
+    this.available = available;
+    this.controller = new AbortController();
+    if (available === undefined) this.check(url);
+  }
+  async check(url) {
+    const { signal } = this.controller;
+    try {
+      const response = await fetch(url + '?kind=all', {
+        signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error',
+      });
+      if (response.ok && Array.isArray((await response.json())?.rooms) && !signal.aborted) {
+        this.available = true;
+        if (this.waiting) this.finish();
+      }
+    } catch { /* A slow or blocked relay leaves the full direct window in place. */ }
+  }
+  arm(ms) {
+    clearTimeout(this.timer);
+    this.waiting = false;
+    this.timer = setTimeout(() => {
+      if (this.available) return this.finish();
+      this.waiting = true;
+      this.timer = setTimeout(() => this.finish(), 8500 - ms);
+    }, ms);
+  }
+  finish() {
+    if (this.controller.signal.aborted) return;
+    this.close();
+    this.expired();
+  }
+  close() {
+    clearTimeout(this.timer);
+    this.controller.abort();
+  }
+}
 const random = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) => n.toString(16).padStart(2, '0')).join('');
 const utf8 = new TextEncoder();

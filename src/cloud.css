@@ -138,6 +138,8 @@
 #cloudPanel #cloudCreate.primary, #cloudPanel #cloudDone.primary {background:#df4318}
 #cloudTelegramSlot p[role="status"] {color:#ffd2ac; font-size:14px}
 #cloudPanel #cloudError {color:#ffb596; font-size:14px}
+#cloudPanel #cloudDiagnostic {color:#9cecff; font-size:14px; padding:9px 0; text-align:center}
+#cloudPanel #cloudIssue {background:#155470; color:#d5faff}
 #cloudPanel input {
   display:block;
   min-width:0;

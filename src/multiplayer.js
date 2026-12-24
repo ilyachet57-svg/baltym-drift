@@ -16,7 +16,7 @@ import { Directory, invitation } from './directory.js';
 import { Meeting } from './meeting.js';
 import { LOT_ID, PLAZA_SIZE, VOICES, PARKING } from './plaza.js';
 import { PUBLIC_CODE, MeetRelay, lotPacket, lotState, sanitizeTalk } from './meetnet.js';
-import { RadioRoom, radioEndpoint, viaRadio } from './radio.js';
+import { GuestWindow, RadioRoom, radioEndpoint, viaRadio } from './radio.js';
 import {
   readInvite,
   inviteLink,
@@ -508,6 +508,7 @@ export class Multiplayer {
     const failure = await (warm?.result ?? radio.begin(isHost ? null : { op: 'hi', ...this.assign(-1), back }, !only));
     if (epoch !== this.epoch || radio !== this.radio) return;
     if (failure) {
+      if (!isHost && failure === 'network') this.preferDirectUntil = performance.now() + 30000;
       if (isHost && this.discoverable) this.setListed(false);
       this.radio = null;
       radio.close();
@@ -679,7 +680,13 @@ export class Multiplayer {
     }
     const embedded = browserChoice(navigator.userAgent, navigator.maxTouchPoints).inside || !!window.Telegram?.WebApp;
     const budget = isHost || this.common ? 6400 : embedded ? 1300 : 2600;
-    this.timeout = setTimeout(() => attemptFailed('failed'), backup ? budget : isHost ? 15000 : 8500);
+    const expired = () => attemptFailed('failed');
+    if (backup && !isHost && !this.common && !access) {
+      const now = performance.now(), check = this.directory.lastCheck;
+      const available = this.preferDirectUntil > now ? false : check?.until > now ? check.available : undefined;
+      this.guestWindow = new GuestWindow(radioEndpoint(), expired, available);
+      this.guestWindow.arm(budget);
+    } else this.timeout = setTimeout(expired, backup ? budget : isHost ? 15000 : 8500);
     try {
       const { Peer } = await import('peerjs');
       if (epoch !== this.epoch) return;
@@ -733,7 +740,9 @@ export class Multiplayer {
         } else {
           this.waitLabel('Подключаемся к ведущему…');
           clearTimeout(this.timeout);
-          this.timeout = setTimeout(() => attemptFailed('failed'), backup ? (embedded ? 1700 : 3300) : 8500);
+          const wait = backup ? (embedded ? 1700 : 3300) : 8500;
+          if (this.guestWindow) this.guestWindow.arm(wait);
+          else this.timeout = setTimeout(expired, wait);
           const conn = (this.hostConn = peer.connect(prefix + code, {
             reliable: true,
             serialization: 'json',
@@ -1039,6 +1048,8 @@ export class Multiplayer {
   }
   enter() {
     clearTimeout(this.timeout);
+    this.guestWindow?.close();
+    this.guestWindow = null;
     this.ready = true;
     this.live = false;
     this.voice.sync();
@@ -1698,6 +1709,8 @@ export class Multiplayer {
     this.serverEpoch = false;
     this.epoch++;
     clearTimeout(this.grace);
+    this.guestWindow?.close();
+    this.guestWindow = null;
     this.opening?.room.close();
     this.opening = null;
     clearTimeout(this.renew);

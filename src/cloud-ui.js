@@ -103,6 +103,7 @@ export class CloudPanel {
     write('cloudDetail', detail);
     write('cloudAction', state === 'check' ? '' : linked ? 'Открыть' : 'Войти');
     write('cloudStatus', title + ' · ' + detail);
+    if ($('cloudIssue')) $('cloudIssue').hidden = !(linked && state === 'saved' && cloud.account.canIssueCode);
     if (!linked && $('cloudStatus')) this.close();
     const submit = document.querySelector('.welcome #pilotForm [type="submit"] span');
     if (submit && !submit.dataset.room) {
@@ -133,7 +134,8 @@ export class CloudPanel {
     $('cloudOpen').setAttribute('aria-expanded', 'true');
     pane.hidden = false;
     pane.innerHTML = `<div class="cloudHead">${action('Back', icon('prev') + 'Назад')}<b>${title}</b></div>
-      ${html}<p id="cloudError" role="alert" hidden></p>`;
+      ${html}<p id="cloudError" role="alert" hidden></p>
+      <a id="cloudDiagnostic" href="./connect.html" rel="noopener noreferrer" target="_blank" hidden>Проверить облако и комнаты ↗</a>`;
     pane.closest('.window').scrollTop = 0;
     $('cloudBack').onclick = () => this.close();
     this.turn = {};
@@ -159,7 +161,14 @@ export class CloudPanel {
       await work(turn);
     } catch (e) {
       if (this.current(turn)) {
-        const creating = button.id === 'cloudCreate';
+        const creating = button.id === 'cloudCreate' || button.id === 'cloudIssue';
+        if (button.id === 'cloudIssue' && e.status === 409) {
+          button.hidden = true;
+          this.error('Код уже был выдан. Для входа используй прежний код или Telegram.');
+          return;
+        }
+        if (transient(e) || e.status >= 500 || e.status === 403 || e.message === 'format')
+          $('cloudDiagnostic').hidden = false;
         if (creating) label = 'Повторить запрос кода';
         const detail = message(e, button.id === 'cloudRestore');
         const duplicate = $('cloudTelegramSlot')?.firstElementChild?.textContent === detail;
@@ -181,6 +190,7 @@ export class CloudPanel {
       ? `<p id="cloudStatus"></p>${a.wallet ? `<p>Шипы · ${a.wallet.balance} &nbsp; Деталей в коллекции · ${a.wallet.grants.length}</p>` : ''}<div class="cloudRef">Номер профиля <b>${a.id}</b></div>
         <p>Укажи этот номер при заказе личной машины. Код восстановления никому не отправляй.</p>
         <div id="cloudPurchases" hidden></div>
+        ${action('Issue', 'Получить личный код')}
         <div id="cloudTelegramSlot"></div>
         ${action('Done', 'Готово', 'primary') }${action('Leave', 'Отключить на устройстве')}`
       : `<p class="cloudIntro">Сохрани гараж, покупки и достижения через Telegram или по личному коду.</p>
@@ -198,6 +208,15 @@ export class CloudPanel {
         list.append(name);
       }
       $('cloudDone').onclick = () => this.close();
+      $('cloudIssue').onclick = (e) => this.task(e.currentTarget, async t => {
+        $('cloudBack').disabled = true;
+        try {
+          const code = await cloud.issueCode();
+          if (this.current(t)) this.showCode(code, true);
+        } finally {
+          if (this.current(t)) $('cloudBack').disabled = false;
+        }
+      });
       $('cloudLeave').onclick = () => this.disconnect();
       if (a.telegram) return;
     } else {
@@ -246,6 +265,7 @@ export class CloudPanel {
         ? 'Облако ответило. Вход через Telegram не загрузился. Можно использовать личный код.'
         : accessProblem(e);
       if (e?.status === 429) return;
+      if (!sdk) $('cloudDiagnostic').hidden = false;
       slot.insertAdjacentHTML('beforeend', action('Retry', sdk ? 'Загрузить Telegram ещё раз' : 'Проверить связь'));
       const retry = () => {
         if (!this.current(turn) || turn.busy || !$('cloudRetry')) return;
@@ -282,12 +302,16 @@ export class CloudPanel {
   }
   created(result) {
     checkIssuedCode(result);
+    this.showCode(result.code, false, result);
+  }
+  showCode(code, existing, result) {
     this.draw('Сохрани код', `<p>Он понадобится для входа с другого устройства. Держи его в секрете. Код показывается один раз.</p>
       <input id="cloudKey" aria-label="Личный код" readonly autocomplete="off" spellcheck="false">
       ${action('Copy', 'Скопировать код') }${action('Done', 'Я сохранил код', 'primary')}
-      <small>${this.cloud.profile.enrolled ? 'Нажми «Я сохранил код» и дождись отметки «Сохранено в облаке».' : 'Сохранение начнётся после заполнения профиля.'}</small>`);
+      <small>${existing ? 'Код открывает этот же гараж. Вход через Telegram останется доступен.' :
+        this.cloud.profile.enrolled ? 'Нажми «Я сохранил код» и дождись отметки «Сохранено в облаке».' : 'Сохранение начнётся после заполнения профиля.'}</small>`);
     const field = $('cloudKey');
-    field.value = result.code.match(/.{1,4}/g).join('-');
+    field.value = code.match(/.{1,4}/g).join('-');
     field.onclick = () => field.select();
     $('cloudCopy').onclick = async (e) => {
       const btn = e.currentTarget;
@@ -300,7 +324,7 @@ export class CloudPanel {
         btn.textContent = 'Выделено · скопируй вручную';
       }
     };
-    $('cloudDone').onclick = e => this.task(e.currentTarget, () => this.accept(result));
+    $('cloudDone').onclick = existing ? () => this.close() : e => this.task(e.currentTarget, () => this.accept(result));
   }
   enter() {
     this.draw('Вернуть прогресс', `<label>Личный код<input id="cloudInput" maxlength="45" autocomplete="off"

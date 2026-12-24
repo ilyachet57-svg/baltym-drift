@@ -82,6 +82,7 @@ function unpack(data, token) {
     wallet:data.wallet ? readWallet(data.wallet) : undefined,
     id: data.id, token, base, rev: data.rev, updated: data.updated,
     telegram: data.telegram === true, purchases: Array.isArray(data.purchases) ? data.purchases : [],
+    canIssueCode: data.canIssueCode === true && data.telegram === true && data.rev > 0,
   };
 }
 
@@ -226,6 +227,16 @@ export class Cloud {
   async shop(action,fields={}) {
     const res=await this.accountCall(action,fields);
     return res.wallet;
+  }
+  async issueCode() {
+    if (!this.active() || !this.account.canIssueCode || this.joining) throw new Error('login');
+    const { token, id } = this.account;
+    const data = await this.request('issueCode', { token, id });
+    if (!this.active() || this.account.token !== token) throw new Error('login');
+    if (typeof data?.code !== 'string' || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(data.code))
+      throw new Error('format');
+    this.account.canIssueCode = false;
+    return data.code;
   }
   async accountCall(action,fields={},keepalive=false) {
     if(!this.active() || this.joining) throw new Error('login');
