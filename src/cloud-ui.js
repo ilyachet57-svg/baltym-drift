@@ -1,5 +1,5 @@
 import { checkIssuedCode, cloudFailure, cloudRequest, cloudUrl } from './cloud.js';
-import { networkReport, noteNetwork } from './network-report.js';
+import { networkReport, noteNetwork, telegramIssue } from './network-report.js';
 import { accessProblem, prepareAccess, transient } from './cloud-access.js';
 import { cloudBadge } from './cloud-badge.js';
 import { icon } from './icons.js';
@@ -13,10 +13,11 @@ export const cloudField = () => `<button type="button" id="cloudOpen" aria-contr
   <small id="cloudDetail">Прогресс только на устройстве</small></span><strong id="cloudAction">Войти</strong></button>
   <section id="cloudPanel" aria-label="Облачное сохранение" hidden></section>`;
 const message = (e, restoring) => {
+  if (telegramIssue(e?.loginReason)) return telegramIssue(e.loginReason);
   if (e?.message === 'storage') return 'Разреши хранение данных на этом устройстве и попробуй снова.';
   if (e?.message === 'timeout') return 'Telegram не подтвердил вход вовремя. Повтори вход.';
   if (e?.status === 409) return 'Этот Telegram уже привязан к другому профилю.';
-  if (e?.status === 401) return 'Подтверждение устарело. Попробуй войти ещё раз.';
+  if (e?.status === 401) return 'Облако не подтвердило вход. Зайди в свой профиль ещё раз.';
   if (restoring && (e?.status === 404 || e?.status === 400)) return 'Сохранение не найдено. Проверь код и повтори ввод.';
   if (e?.message === 'invalid') return 'Не удалось прочитать сохранение. Прогресс на устройстве остался без изменений.';
   return accessProblem(e);
@@ -53,6 +54,9 @@ export class CloudPanel {
   constructor(cloud) {
     this.cloud = cloud;
     cloud.listener = () => this.update();
+    const wake = () => { if (!document.hidden) this.turn?.renew?.(); };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('pageshow', wake);
     window.addEventListener('online', () => {
       if (this.turn?.retry) this.turn.retry();
       else if (this.prefetchFailed) this.options = null;
@@ -62,6 +66,7 @@ export class CloudPanel {
     });
   }
   mount() {
+    this.disarm(this.turn);
     this.turn = {};
     if (!$('cloudOpen')) return;
     this.update();
@@ -119,10 +124,16 @@ export class CloudPanel {
   current(turn) {
     return this.turn === turn && !!$('cloudPanel') && !$('cloudPanel').hidden;
   }
+  disarm(turn) {
+    if (!turn) return;
+    clearTimeout(turn.renewTimer);
+    turn.renew = null;
+  }
   close() {
     const pane = $('cloudPanel');
     if (!pane || pane.hidden) return false;
     if ($('cloudBack')?.disabled) return true;
+    this.disarm(this.turn);
     this.turn = {};
     pane.hidden = true;
     pane.replaceChildren();
@@ -134,6 +145,7 @@ export class CloudPanel {
     return true;
   }
   draw(title, html) {
+    this.disarm(this.turn);
     const pane = $('cloudPanel');
     $('pilotForm').classList.add('cloudVisible');
     $('cloudOpen').setAttribute('aria-expanded', 'true');
@@ -146,7 +158,7 @@ export class CloudPanel {
     this.turn = {};
     return this.turn;
   }
-  diagnostic(source, detail) {
+  diagnostic(source, detail, reason) {
     const box = $('cloudDiagnostic');
     if (!box) return;
     if (!detail) {
@@ -161,7 +173,7 @@ export class CloudPanel {
     noteNetwork('cloud', detail);
     const open = box.querySelector('details')?.open;
     box.dataset.source = source;
-    box.innerHTML = networkReport();
+    box.innerHTML = networkReport(reason);
     box.hidden = false;
     if (open) box.querySelector('details').open = true;
   }
@@ -192,9 +204,9 @@ export class CloudPanel {
           this.error('Код уже был выдан. Для входа используй прежний код или Telegram.');
           return;
         }
-        if (transient(e) || e.status >= 500 || e.status === 403 || e.status === 429 ||
+        if (e.loginReason || transient(e) || e.status >= 500 || e.status === 403 || e.status === 429 ||
             e.message === 'format' || e.message === 'offline' || e.name === 'SecurityError')
-          this.diagnostic('task', cloudFailure(e));
+          this.diagnostic('task', cloudFailure(e), e.loginReason);
         if (creating) label = 'Повторить запрос кода';
         const detail = message(e, button.id === 'cloudRestore');
         const duplicate = $('cloudTelegramSlot')?.firstElementChild?.textContent === detail;
@@ -256,6 +268,7 @@ export class CloudPanel {
   }
   async prepareTelegram(turn, account) {
     if (!this.current(turn)) return;
+    this.disarm(turn);
     const slot = $('cloudTelegramSlot');
     turn.retry = null;
     this.diagnostic('access');
@@ -275,14 +288,33 @@ export class CloudPanel {
       slot.innerHTML = action('Telegram', 'Подключаем Telegram…');
       const button = $('cloudTelegram');
       button.disabled = true;
-      const challenge = await prepareAccess(cloudRequest, 'challenge', () => this.current(turn));
+      const issued = Date.now();
+      const challenge = await prepareAccess(action => cloudRequest(action, {checkKeys:true}),
+        'challenge', () => this.current(turn) && button.isConnected);
       if (!this.current(turn)) return;
       await telegramSDK();
       if (!this.current(turn)) return;
       if ($('cloudCreate')) $('cloudCreate').classList.remove('primary');
       button.disabled = false;
       button.textContent = account ? 'Привязать Telegram' : 'Войти через Telegram';
-      button.onclick = () => this.telegramLogin(turn, button, challenge, account);
+      // The server ticket lives 5 minutes. Leave at least two minutes for
+      // the popup, and never replace a nonce while its popup is active.
+      const old = () => Date.now() - issued >= 180000 || Date.now() < issued;
+      const renew = () => {
+        if (!this.current(turn) || !button.isConnected || turn.busy || document.hidden) return;
+        if (old()) this.prepareTelegram(turn, account);
+      };
+      turn.renew = renew;
+      turn.renewTimer = setTimeout(renew, Math.max(0, issued + 180000 - Date.now()));
+      button.onclick = () => {
+        if (!this.current(turn) || turn.busy || button.disabled || !button.isConnected) return;
+        this.disarm(turn);
+        if (old()) {
+          this.error('Обновляем запрос. Нажми кнопку ещё раз, когда она станет доступна.');
+          return this.prepareTelegram(turn, account);
+        }
+        this.telegramLogin(turn, button, challenge, account);
+      };
     } catch (e) {
       if (!this.current(turn)) return;
       const sdk = e?.message === 'sdk';
@@ -290,8 +322,8 @@ export class CloudPanel {
       slot.innerHTML = '<p role="status"></p>';
       slot.firstChild.textContent = sdk
         ? 'Облако ответило. Вход через Telegram не загрузился. Можно использовать личный код.'
-        : accessProblem(e);
-      if (!sdk) this.diagnostic('access', cloudFailure(e));
+        : telegramIssue(e?.loginReason) || accessProblem(e);
+      if (!sdk) this.diagnostic('access', cloudFailure(e), e.loginReason);
       if (e?.status === 429) return;
       slot.insertAdjacentHTML('beforeend', action('Retry', sdk ? 'Загрузить Telegram ещё раз' : 'Проверить связь'));
       const retry = () => {
@@ -308,8 +340,11 @@ export class CloudPanel {
     // Open synchronously from a tap so iOS Safari can show the popup.
     this.task(button, async () => {
       const data = await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('timeout')), 90000);
-        window.Telegram.Login.auth({client_id:Number(clientId), lang:'ru', scope:[], nonce}, (res) => {
+        const timer = setTimeout(() => {
+          reject(new Error('timeout'));
+          if (this.current(turn)) window.Telegram.Login.close?.();
+        }, 90000);
+        window.Telegram.Login.auth({client_id:Number(clientId), lang:'ru', scope:['profile'], nonce}, (res) => {
           clearTimeout(timer);
           resolve(res);
         });

@@ -76,7 +76,7 @@ try {
   const auth = await page.evaluate(() => window.attempts);
   assert.equal(auth.length,2);
   assert.notEqual(auth[0].nonce,auth[1].nonce);
-  assert.deepEqual(auth[1].scope,[]);
+  assert.deepEqual(auth[1].scope,['profile']);
   assert.equal(auth[1].client_id,1234);
   const request = page.waitForRequest(r => r.url() === api && r.postDataJSON().action === 'save');
   await page.locator('#pilotForm [type=submit]').tap();

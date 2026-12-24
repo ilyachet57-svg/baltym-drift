@@ -1,7 +1,7 @@
 import { setCollection, saveProfile } from './profile.js';
 import { ownedList } from './spikes.js';
 import { RESULTS_SITE, sameService } from './hosts.js';
-import { noteNetwork } from './network-report.js';
+import { noteNetwork, telegramIssue } from './network-report.js';
 import { applyProgress, mergeProgress, normalizeProgress, snapshotProgress } from './cloud-progress.js';
 
 const marker = 'baltym-cloud-v1';
@@ -46,8 +46,15 @@ export async function cloudRequest(action, data = {}, keepalive = false) {
       body: JSON.stringify({ action, ...data }),
       keepalive,
     });
-    if (!response.ok && !(action === 'save' && response.status === 409))
-      throw Object.assign(new Error('cloud'), { status: response.status });
+    if (!response.ok && !(action === 'save' && response.status === 409)) {
+      const error = Object.assign(new Error('cloud'), { status: response.status });
+      if (action === 'telegram' || action === 'challenge') {
+        const reason = response.headers?.get?.('X-Baltym-Login');
+        if (telegramIssue(reason)) error.loginReason = reason;
+        else if (action === 'telegram' && response.status === 401) error.loginReason = 'telegram_rejected';
+      }
+      throw error;
+    }
     try {
       const result = await response.json();
       if (report) noteNetwork('cloud', response.status);

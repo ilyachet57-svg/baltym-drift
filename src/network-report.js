@@ -20,6 +20,19 @@ const messages = new Map(Object.entries({
   full: 'комната заполнена', running: 'заезд уже идёт',
 }));
 const latest = new Map();
+const loginIssues = new Map(Object.entries({
+  telegram_challenge: 'TG-RENEW · Запрос уже использован или истёк. Нажми «Войти через Telegram» ещё раз.',
+  telegram_time: 'TG-TIME · Срок действия ответа Telegram истёк. Начни вход заново.',
+  telegram_nonce: 'TG-MATCH · Ответ относится к другому запросу. Закрой старое окно Telegram и повтори вход.',
+  telegram_keys: 'TG-KEYS · Сервер игры не смог получить ключи проверки Telegram. Попробуй чуть позже.',
+  telegram_client: 'TG-APP · Ответ выдан для другого приложения. Сообщи этот код разработчику.',
+  telegram_algorithm: 'TG-ALG · Формат подписи Telegram не поддерживается. Сообщи этот код разработчику.',
+  telegram_signature: 'TG-SIGN · Не удалось проверить подпись Telegram. Повтори вход.',
+  telegram_claims: 'TG-DATA · Telegram вернул неожиданный формат профиля. Сообщи этот код разработчику.',
+  telegram_session: 'TG-SESSION · Сначала войди в прежний облачный профиль, затем привяжи Telegram.',
+  telegram_rejected: 'TG-VERIFY · Не удалось проверить ответ Telegram. Повтори вход и при повторной ошибке сообщи этот код.',
+}));
+export const telegramIssue = reason => loginIssues.get(reason);
 
 export function noteNetwork(stage, detail) {
   if (!stages.has(stage)) return;
@@ -94,7 +107,7 @@ function enableCopy() {
   });
 }
 
-export function networkReport() {
+export function networkReport(loginReason) {
   enableCopy();
   const lines = [];
   const rows = [];
@@ -105,7 +118,7 @@ export function networkReport() {
     lines.push(`${label} — ${message}`);
     rows.push(`<div class="netRow${healthy(value) ? ' netOk' : ''}"><dt>${label}</dt><dd>${message}</dd></div>`);
   }
-  const hint = advice();
+  const hint = telegramIssue(loginReason) || advice();
   const title = lines.length && ![...latest.values()].every(healthy) ? 'Почему не подключается?' : 'Диагностика связи';
   // Snapshot belongs to this particular panel. No profile, invite or arbitrary error text.
   return `<details class="netReport"><summary>${title}</summary>
