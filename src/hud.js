@@ -257,7 +257,7 @@ export class Hud {
     setText(el.kmh, Math.round(c.speed * 3.6));
     setText(el.gear, c.parked && !c.manual ? 'P' : c.gear === -1 ? 'R' : c.gear === 0 ? 'N' : c.gear);
     el.rpm.style.transform = 'scaleX(' + clamp(c.rpm / 7400) + ')';
-    setText(el.angle, (c.u < 0 ? 0 : Math.round(run.angle)) + '°');
+    setText(el.angle, (c.u < 0 && !run.catching ? 0 : Math.round(run.angle)) + '°');
     el.angle.classList.toggle('drifting', !!run.drifting);
     this.steeringWheel.style.transform = 'rotate(' + Math.round(c.steer * 110) + 'deg)';
     if (run.school) {
@@ -330,6 +330,12 @@ export class Hud {
     if (pos) mark.style.transform = 'translate(' + pos.x + 'px,' + pos.y + 'px) translate(-50%, -65%)';
     if (rank.length > 0 && run.time - this.lastRank > 0.26) {
       this.lastRank = run.time;
+      // Keep the wheel and pedals clear on shorter screens. Place numbers
+      // still refer to the whole grid, even when only four rows fit.
+      if (rank.length > 4 && (innerHeight < 640 || innerWidth < 620)) {
+        const leaders = rank.filter(p => !p.me).sort((a,b) => b.score - a.score).slice(0, 3);
+        rank = rank.filter(p => p.me || leaders.includes(p));
+      }
       const roster = rank.map((p) => p.slot).join();
       if (roster !== this.ranking) {
         this.ranking = roster;

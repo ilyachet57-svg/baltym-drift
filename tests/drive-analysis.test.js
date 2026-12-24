@@ -80,12 +80,12 @@ test('Ignore parking, automatic plaza input, steering preset alone and reverse. 
   s.sample(r,{gas:0,hand:1},controls,STEP);
   s.checkpoint();await s.flush();
   assert.ok(!sent.at(-1).run.analysis);
-  r.angle=85;
+  r.angle=135;r.spinout=true;
   r.drifting=false;
   controls.keys.clear();
   for(let i=0;i<120;i++)s.sample(r,input,controls,STEP);
-  r.angle=20;s.sample(r,input,controls,STEP);
-  r.angle=83;r.car.gear=-1;s.sample(r,input,controls,STEP);
+  r.angle=20;r.spinout=false;s.sample(r,input,controls,STEP);
+  r.angle=170;r.spinout=true;r.car.gear=-1;s.sample(r,input,controls,STEP);
   r.car.gear=2;
   s.end();await s.flush();
   const a=sent.at(-1).run.analysis;
@@ -94,6 +94,18 @@ test('Ignore parking, automatic plaza input, steering preset alone and reverse. 
   assert.equal(a.control,'mixed');
   assert.equal(a.gas,'mixed');
   assert.equal(a.active,1017);
+});
+
+test('Deep slides and recoverable backwards do not count as spins', async()=>{
+  const {s,drive,input,controls,sent}=harness();
+  await s.setAnalysis(true);
+  const run=drive({angle:85});
+  s.begin(run);
+  for (let i=0;i<120;i++) s.sample(run,input,controls,STEP);
+  run.angle=106;run.catching=true;run.drifting=false;run.car.u=-2;
+  for (let i=0;i<120;i++) s.sample(run,input,controls,STEP);
+  s.end();await s.flush();
+  assert.equal(sent.at(-1).run.analysis.spins,0);
 });
 
 test('Touch, pad, tilt and changing controls do not masquerade as keyboard input', async()=>{

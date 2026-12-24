@@ -14,6 +14,43 @@
 }
 .roomJoin {
   padding-right: 4px;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.roomJoin .watchCode {
+  flex: 0 0 100%;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #a6eaff;
+  border-radius: 9px;
+  border: 1px solid #6edbff4a;
+  background: #1b507747;
+}
+.privateRace {
+  display: grid;
+  gap: 6px;
+}
+.privateRace .privateWatch {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  min-height: 40px;
+  align-items: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+.privateRace .privateWatch input {
+  width: 21px;
+  height: 21px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--hot);
+}
+.watchBadge {
+  color: #a6eaff;
+  white-space: nowrap;
 }
 .roomJoin label {
   flex: 1;
@@ -271,6 +308,33 @@
   min-width: 0;
   flex-shrink: 1;
 }
+.window.lobby .drivers.raceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+}
+.lobby .raceGrid .roomRow {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: 1px 7px;
+  padding: 6px 2px;
+  min-height: 39px;
+  font-size: 13px;
+}
+.raceGrid .roomRow b {
+  max-width: 100%;
+}
+.raceGrid .roomRow i {
+  width: 11px;
+  grid-row: span 2;
+}
+.raceGrid .roomRow > span {
+  grid-column: 2/-1;
+  font-size: 12px;
+}
+.raceGrid .roomRow i + span {
+  grid-row: span 2;
+}
 @media (max-height: 400px) and (orientation: landscape) {
   .lobby {
     gap: 6px;
@@ -381,5 +445,9 @@
   }
   .lobby .roomRow {
     min-height: 32px;
+  }
+  .lobby .drivers.raceGrid .roomRow {
+    gap: 0 5px;
+    padding-block: 3px;
   }
 }

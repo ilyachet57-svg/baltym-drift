@@ -90,11 +90,12 @@ test('rosters are bounded and player names and car indices are normalized', () =
     name: 'Урал' + slot,
   }));
   const valid = validRoster(members);
-  assert.equal(valid.length, 4);
+  assert.equal(valid.length, 8);
   assert.equal(valid[2].cfg.model, 0);
   assert.equal(valid[1].cfg.paint, PAINT.length - 1);
   assert.equal(valid[2].cfg.paint, 20);
-  assert.equal(validRoster([...members, { slot: 4 }]), null);
+  assert.equal(validRoster([...members, { slot: ROOM_SIZE }]), null);
+  assert.equal(validRoster([{ slot: ROOM_SIZE }]), null);
   assert.equal(validRoster([{ slot: 1 }, { slot: 1 }]), null);
   assert.equal(validRoster([{}]), null);
 });
@@ -119,9 +120,9 @@ test('network poses validate, interpolate across ±π, extrapolate briefly then 
   assert.equal(remote.sample(2690), null);
 });
 
-test('four distinct grid positions and a complete sequence of legal poses', () => {
+test('eight distinct grid positions and a complete sequence of legal poses', () => {
   const t = TRACKS[2];
-  const grid = [0, 1, 2, 3].map((i) => new Run(t, {}, i, 'online'));
+  const grid = Array.from({ length: ROOM_SIZE }, (_, i) => new Run(t, {}, i, 'online'));
   for (const r of grid)
     for (const q of grid) if (q !== r) assert.ok(Math.hypot(r.car.x - q.car.x, r.car.z - q.car.z) > 3);
   const d = new Coach(t, 0),

@@ -140,7 +140,7 @@ export class Track {
       true,
       'centripetal'
     );
-    curve.arcLengthDivisions = 2048;
+    curve.arcLengthDivisions = this.points.length > 50 ? 8192 : 2048;
     this.length = curve.getLength();
     this.n = Math.ceil(this.length / 1.6);
     this.ds = this.length / this.n;
@@ -230,3 +230,48 @@ export class Track {
 export const TRACKS = ROUTES.map((r, i) => new Track(i));
 // Competitive track selection stays independent of the free-drive venue.
 export const PLACES = [...TRACKS, PLAZA];
+
+// IDs 4–6 already identify the plaza and the two local reverse layouts in
+// saved replays. Keep the original four cup stages and their numbering intact.
+export const ICE_PASS = new Track(7, {
+  name: 'Ледовый перевал',
+  grade: '3–4 мин',
+  width: 22,
+  goals: [2400, 6000, 11000],
+  theme: 1,
+  shoreScale: 1.6,
+  replaySeconds: 300,
+  compactDebris: true,
+  tip: 'Ледовый серпантин. Разгонись вдоль берега и сбрось скорость до входа в связку шпилек.',
+  points: [
+    // Long start chute into two alternating, opening-radius bends.
+    [0, 0], [0, -71], [5, -127], [36, -165],
+    [79, -171], [112, -148], [111, -109], [84, -83],
+    [60, -52], [57, -17], [85, 8], [122, -1],
+    [137, -34], [151, -84], [179, -111], [216, -108],
+    [238, -73], [230, -38], [205, -1], [165, 38],
+    // Tighten on the east side, then unwind onto the lakeside straight.
+    [127, 55], [89, 57], [61, 61], [46, 81],
+    [52, 104], [80, 116], [117, 117], [175, 96],
+    [214, 64], [237, 60], [254, 74], [256, 101],
+    [229, 150], [174, 177], [118, 180], [58, 174],
+    [-3, 170], [-56, 174], [-113, 184], [-155, 181],
+    // Linked switchbacks on the western bank.
+    [-177, 157], [-170, 124], [-140, 108], [-109, 94],
+    [-101, 72], [-110, 54], [-135, 48], [-169, 64],
+    [-207, 76], [-241, 54], [-254, 7], [-251, -36],
+    [-235, -70], [-207, -94], [-180, -98], [-157, -81],
+    [-157, -60], [-179, -35], [-183, -15], [-172, 0],
+    [-146, 1], [-116, -34], [-105, -81], [-115, -123],
+    // A faster outer arc, acceleration and one final hairpin before the line.
+    [-147, -145], [-176, -161], [-185, -191], [-161, -216],
+    [-125, -220], [-87, -206], [-58, -172], [-50, -118],
+    [-53, -54], [-57, 0], [-58, 53], [-50, 75],
+    [-28, 84], [-8, 76], [0, 53],
+  ],
+});
+
+// Iterate COURSES in selectors. Lookup by the persistent ID elsewhere.
+export const COURSES = [...TRACKS, ICE_PASS];
+export const COURSE_BY_ID = Object.fromEntries(COURSES.map(t => [t.id, t]));
+export const PLACE_BY_ID = { ...COURSE_BY_ID, [PLAZA.id]: PLAZA };

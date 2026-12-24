@@ -1,4 +1,42 @@
-import { clamp, smooth, wrap } from './math.js';
+import { clamp, damp, smooth, wrap } from './math.js';
+
+// Only the chase cameras may reframe a tandem. A fixed view follows the
+// driver's speed and yaw, regardless of how many cars join or pass by.
+export function framePair(view, car, others, dx, dz, narrow, dt, first, enabled) {
+  if (!enabled) {
+    view.reach = view.behind = view.ahead = view.pairPan = view.pairWidth = view.pairHold = 0;
+    return;
+  }
+  let reach = 0, behind = 0, ahead = 0, left = 0, right = 0;
+  for (const other of others) {
+    if (other.stale || other.finished || other.parked) continue;
+    const x = other.x - car.x, z = other.z - car.z;
+    const near = 1 - smooth(7, 15, Math.hypot(x, z));
+    if (!near) continue;
+    const along = x * dx + z * dz;
+    const lateral = (z * dx - x * dz) * near * (1 - smooth(5, 12, Math.abs(along)));
+    right = Math.max(right, lateral);
+    left = Math.min(left, lateral);
+    reach = Math.max(reach, near * clamp(-along - 4, 0, 3.4));
+    behind = Math.max(behind, near * smooth(0.8, 4.5, -along));
+    ahead = Math.max(ahead, near * smooth(0.8, 4.5, along));
+  }
+  const pan = clamp((left + right) * 0.36, -2, 2) * narrow;
+  const width = smooth(1.75, 6, right - left) * narrow;
+  // Don't pump the zoom during a brief network gap. The short hold is
+  // measured in seconds, then the boom eases back at any refresh rate.
+  if (reach || behind || ahead || width || pan) view.pairHold = 0.18;
+  else if (!first && view.pairHold > 0) {
+    const hold = Math.min(dt, view.pairHold);
+    view.pairHold -= hold;
+    dt -= hold;
+  } else view.pairHold = 0;
+  view.reach = first ? reach : damp(view.reach, reach, 2.25, dt);
+  view.behind = first ? behind : damp(view.behind, behind, behind > view.behind ? 2.65 : 1.65, dt);
+  view.ahead = first ? ahead : damp(view.ahead, ahead, 2.15, dt);
+  view.pairPan = first ? pan : damp(view.pairPan, pan, 2.35, dt);
+  view.pairWidth = first ? width : damp(view.pairWidth, width, 2.35, dt);
+}
 
 // Fade out the counter-look near a stop and through reverse. A sideways
 // slide can pass through zero forward speed without flipping the view.

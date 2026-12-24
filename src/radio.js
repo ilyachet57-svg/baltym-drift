@@ -56,10 +56,10 @@ const random = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) => n.toString(16).padStart(2, '0')).join('');
 const utf8 = new TextEncoder();
 // The worker accepts at most 160 KiB for the entire POST. A full roster
-// repeated for 19 recipients can exceed that before a single pose is sent.
+// repeated for a whole grid of pilots and viewers can exceed that alone.
 // Leave space for admission, listing, the outer request and per-peer keys.
 const hostBudget = 152 * 1024;
-// In a plaza, MeetRelay shares the *same* state array across many
+// Both race broadcasts and MeetRelay share the same state array across
 // recipients. Only intern identical states with the same slot and clock.
 // Each recipient keeps its own visibility, control queue and ACK.
 export function compactFleet(frames) {
@@ -419,7 +419,7 @@ export class RadioRoom {
       }
       if (valid && (this.host || viaRadio(data.guest))) {
         this.session = data.session;
-        this.compact = this.host && this.arena && data.compact === 1;
+        this.compact = this.host && data.compact === 1;
         if (!this.host) {
           this.arena = data.arena === true;
           this.id = data.guest;

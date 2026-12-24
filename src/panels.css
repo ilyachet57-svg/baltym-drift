@@ -208,6 +208,9 @@ h2 {
   font-size: 17px;
   min-height: 71px;
 }
+.tracks .routeItem:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .routeItem.chosen {
   background: #ff631013;
   border-color: var(--hot);

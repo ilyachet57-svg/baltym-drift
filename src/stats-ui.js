@@ -1,7 +1,7 @@
 import { avatar } from './avatars.js';
 import { classFilters, personalCup, collection, cupRanking } from './cup-board.js';
-import { LOT_ID } from './plaza.js';
-import { PLACES } from './tracks.js';
+import { LOT_ID, PLAZA } from './plaza.js';
+import { COURSES } from './tracks.js';
 import { number, formatTime } from './math.js';
 import { nickname } from './profile.js';
 import { icon, iconButton as btn } from './icons.js';
@@ -98,7 +98,7 @@ function career(s) {
       items +
       '<p class="helpText">На большом льду учитываются пробег, очки и время за рулём. Можно спокойно стоять и общаться без таймера.</p>'
     );
-  const rows = PLACES.filter((t) => !t.arena && (s.track === 'all' || s.track == t.id))
+  const rows = COURSES.filter((t) => s.track === 'all' || Number(s.track) === t.id)
     .map((t) => {
       const r = s.local(t.id, s.mode),
         record = s.mode === 'all' && s.profile.records[t.id];
@@ -149,7 +149,7 @@ export class BoardPanel {
     const s = this.s,
       id = ++s.serial;
     const courses = { all: 'Все трассы' };
-    for (const t of PLACES) courses['t' + t.id] = t.name;
+    for (const t of [...COURSES, PLAZA]) courses['t' + t.id] = t.name;
     const sorts = { ...scoreNames },
       modeOptions = { ...modes };
     if (atMeet(s)) {

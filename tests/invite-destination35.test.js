@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inviteDestination } from '../src/invite-destination.js';
-import { newGrid, admit } from '../src/qualifying.js';
+import { newGrid, admit, QUAL_SIZE } from '../src/qualifying.js';
 import { PLAZA_SIZE } from '../src/plaza.js';
 import { ROOM_SIZE } from '../src/netcode.js';
 
@@ -28,6 +28,6 @@ test('qualifying is invite-only before Q1, subject to available seats', () => {
   grid.attempt=1;
   assert.equal(offered(),'');
   grid.attempt=0;
-  for(let i=1;i<ROOM_SIZE;i++)assert.equal(admit(grid,'Гость '+i,0),i);
+  for(let i=1;i<QUAL_SIZE;i++)assert.equal(admit(grid,'Гость '+i,0),i);
   assert.equal(offered(),'');
 });

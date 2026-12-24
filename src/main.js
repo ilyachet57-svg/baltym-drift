@@ -69,7 +69,8 @@ import {
   stylePrice,
 } from './profile.js';
 import { STYLES, CARS } from './specs.js';
-import { TRACKS, PLACES } from './tracks.js';
+import { COURSE_BY_ID as TRACKS, PLACE_BY_ID as PLACES } from './tracks.js';
+import { Spectator } from './spectator.js';
 import { PAIR_ROUTES, PLAYBACK_PLACES } from './pair-routes.js';
 import { LOT_ID } from './plaza.js';
 import { Convoy } from './convoy.js';
@@ -204,6 +205,7 @@ const driverOptions = new DriverOptions({
     else drawSetup();
   },
 });
+let spectator;
 const network = new Multiplayer({
   p,
   overlay,
@@ -221,7 +223,7 @@ const network = new Multiplayer({
     world.clearRivals();
     drawSetup();
   },
-  startRace: (id, slot, when) => start('online', id, slot, when),
+  startRace: (id, slot, when) => network.spectator ? watchRace(id, when) : start('online', id, slot, when),
   solo: (daylight, convoy = false) =>
     start(convoy ? 'pair' : 'solo', LOT_ID, 0, 0, { lead: convoy, daylight, lapLimit: 0 }),
   home: () => switchMenu('home'),
@@ -230,7 +232,7 @@ const network = new Multiplayer({
     if (run?.track.arena) replays.current?.join(id, cfg);
   },
   remove: (id) => world.remove(id),
-  isRacing: () => screen === 'drive',
+  isRacing: () => screen === 'drive' || screen === 'watch',
   isLobby: () => popup === 'lobby',
 });
 const friends=new Friends({cloud,net:network,qual,profile:()=>dialog('profile'),idle:()=>screen==='home'&&popup!=='welcome'});
@@ -259,6 +261,10 @@ function vibrate(ms) {
   }
 }
 function changeScreen(next) {
+  if (spectator) {
+    spectator.destroy();
+    spectator = null;
+  }
   iceChat.close();
   clearCabinPreview();
   if (screen === 'replay' && next !== 'replay') replays.stop();
@@ -634,6 +640,25 @@ function restartPractice() {
 function startCup(id, cup) {
   start('cup', id, 0, 0, { cup, daylight: p.daylight, view: cup.type === 'demo' ? 0 : undefined });
 }
+function watchRace(id, startAt) {
+  const track = PLACES[id];
+  saveMeeting();
+  run = coach = null;
+  netStart = 0;
+  ui.replaceChildren();
+  openDialog('', '');
+  changeScreen('watch');
+  world.setLocation(track, false, themeFor(track, network.rules.daylight));
+  world.metres = 0;
+  world.clearRivals();
+  world.first = true;
+  world.route.userData.snow.clear();
+  world.route.userData.cones?.reset();
+  network.prepare();
+  spectator = new Spectator(network, world, ui, track, startAt);
+  lastTime = performance.now();
+}
+
 function start(
   mode = p.mode,
   id = p.track,
@@ -869,6 +894,13 @@ function dispatch(id, value) {
   if ((id === 'avatars' || id === 'avatar') && (popup === 'welcome' || popup === 'profile'))
     return chooseAvatar(id, Number(value));
   if (screen === 'boot' || popup === 'welcome') return;
+  if (screen === 'watch' && !popup) {
+    if (['watch-exit', 'escape', 'exit', 'pause'].includes(id)) return network.exitPrompt();
+    if (id === 'watch-next' || id === 'watch-prev') spectator.step(id === 'watch-next' ? 1 : -1);
+    if (id === 'watch-camera' || id === 'camera') spectator.mode ^= 1;
+    if (id === 'fullscreen') return fullscreen();
+    return;
+  }
   if (screen === 'home' && rallyAction(id, popup, ui, openDialog, p)) {
     tourStep = -1;
     return;
@@ -1201,7 +1233,7 @@ function dispatch(id, value) {
       p.settings.camera = key === 'start' ? 3 : n;
       if (run) run.view = undefined;
     } else if (inside && (key === 'tint' || key === 'seat') && [0,1,2].includes(n)) p.settings[key] = n;
-    else if (inside ? key === 'wipers' : ['hands', 'motion'].includes(key)) p.settings[key] = !p.settings[key];
+    else if (inside ? key === 'wipers' : ['hands', 'motion', 'pairZoom'].includes(key)) p.settings[key] = !p.settings[key];
     else return;
     save();
     if (key === 'start') return screen === 'pause' ? resume() : start();
@@ -1634,13 +1666,18 @@ function frame(now) {
   lastTime = now;
   const dt = clamp(raw, 0, 0.1);
   if (!document.hidden) {
-    const active = screen === 'drive' || screen === 'replay';
+    const active = screen === 'drive' || screen === 'replay' || screen === 'watch';
     const draw = active && pacer.present(now, raw, screen, p.settings.video.frameLimit, worldDirty);
     if (active) world.frameCeiling = pacer.target;
     if (screen === 'drive') {
       if (draw && run.started) cadence.add(pacer.elapsed);
       tick(dt, now, draw);
       if (draw) world.adapt(pacer.elapsed);
+    } else if (screen === 'watch') {
+      if (draw) {
+        spectator.render(Math.min(pacer.elapsed, 0.1), now);
+        world.adapt(pacer.elapsed);
+      }
     } else if (screen === 'replay' && draw) {
       replays.tick(Math.min(pacer.elapsed, 0.1), now, worldDirty, mutedByBlur);
       if (replays.running) world.adapt(pacer.elapsed);

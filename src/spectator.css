@@ -1,0 +1,52 @@
+.spectator {
+  position: absolute;
+  inset: var(--t) var(--r) var(--b) var(--l);
+  display: flex;
+  flex-flow: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.viewHeader, .viewHeader > div, .viewSelect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.viewHeader > div, .viewSelect, .spectator button {
+  background: #081a2de8;
+  border: 1px solid #b1d6ef4d;
+  box-shadow: 0 3px 14px #0413222b;
+  border-radius: 14px;
+}
+.viewHeader > div {
+  margin-right: auto;
+  padding: 10px 12px;
+  min-height: 44px;
+  min-width: 0;
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+}
+.viewHeader b { color: #ff864f; font: 13px var(--display); letter-spacing: .04em }
+.viewSelect {
+  align-self: center;
+  text-align: center;
+  padding: 5px;
+  width: min(352px, 100%);
+  border-bottom: 2px solid #ff672a;
+}
+.viewSelect > div { flex: 1; min-width: 0 }
+.viewSelect strong, .viewSelect small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.viewSelect small {
+  font-size: clamp(11px,3vw,13px);
+  font-variant-numeric: tabular-nums;
+  color: #a1e9ff;
+  margin-top: 3px;
+}
+.spectator button { flex: none; width: 44px; height: 44px }
+.spectator button:disabled { opacity: .38 }
+.spectator button:active { background: #1172a5 }

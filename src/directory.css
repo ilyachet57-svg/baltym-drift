@@ -55,6 +55,31 @@
   min-height: 0;
   overflow: visible;
 }
+.openBroadcast {
+  flex-wrap: wrap;
+}
+.openChoices {
+  display: flex;
+  flex-basis: 100%;
+  gap: 8px;
+}
+.openChoices button, .admitViewers {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 650;
+  font-size: 14px;
+  border-radius: 9px;
+  background: #0c2036;
+  color: #a2ebff;
+  flex: auto;
+}
+.openChoices [data-action=join-open] { background: #097ba9; color: white }
+.admitViewers { cursor: pointer; flex: none }
+.admitViewers input { width: 21px; height: 21px; accent-color: #ef592c; pointer-events: auto }
+.openChoices .icon { width: 19px }
 .roomFallback {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;

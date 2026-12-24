@@ -99,7 +99,7 @@ export function bankMaterial(maps) {
   });
 }
 
-export function drift(bank, points, rnd, height = 1, scale = 1) {
+export function drift(bank, points, rnd, height = 1, scale = 1, compactDebris = false) {
   const cols = [
     [-0.48, -0.085],
     [-0.16, 0.017],
@@ -118,6 +118,9 @@ export function drift(bank, points, rnd, height = 1, scale = 1) {
     base = bank.p.length / 3;
   const noise = random(198 + Math.round(points[0].rx * 30));
   const chunk = new T.IcosahedronGeometry(1, 0);
+  // A long course has several thousand loose chunks. Keep the deformable
+  // bank and large clumps intact, but spend only eight triangles on small chips.
+  const chip = compactDebris ? new T.OctahedronGeometry(1, 0) : chunk;
   const loose = [];
   for (let i = 0; i < rows; i++) {
     const p = points[i];
@@ -137,7 +140,7 @@ export function drift(bank, points, rnd, height = 1, scale = 1) {
       }
     }
     if (noise() < (rows > 300 ? 0.29 : 0.56)) {
-      const amount = 1 + Math.floor(noise() * 5);
+      const amount = 1 + Math.floor(noise() * (compactDebris ? 4 : 5));
       for (let j = 0; j < amount; j++) {
         const w = noise() * 0.78 - 0.63,
           d = noise() * 1.27 - 0.63,
@@ -170,7 +173,8 @@ export function drift(bank, points, rnd, height = 1, scale = 1) {
       bank.n.push(n.x, n.y, n.z);
     }
   for (const [x, y, z, r] of loose)
-    bank.add(chunk, 0xfafcff, x, y, z, [0.37, noise() * 6.28, 0], new T.Vector3(1.2 * r, 0.66 * r, r));
+    bank.add(r < 0.16 ? chip : chunk, 0xfafcff, x, y, z, [0.37, noise() * 6.28, 0], new T.Vector3(1.2 * r, 0.66 * r, r));
+  if (chip !== chunk) chip.dispose();
   chunk.dispose();
 }
 

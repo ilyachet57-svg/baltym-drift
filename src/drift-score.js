@@ -14,6 +14,7 @@ export class DriftScore {
     this.held = 0;
     this.deep = 0;
     this.linked = 0;
+    this.catchTime = 0;
   }
   step(run, advance, dt) {
     const { car, track, angle, near } = run;
@@ -31,13 +32,25 @@ export class DriftScore {
     const valid =
       run.drifting &&
       angle >= 12 &&
-      angle < 70 &&
+      // Full lock can continue a genuine slide. Starting from a parked
+      // sideways spin still requires a proper entry before it pays.
+      (angle < 70 || (angle < 90 && (this.held > 0 || run.chain > 0))) &&
+      car.u > 0 &&
+      car.gear >= 0 &&
+      advance > 0 &&
       car.speed * 3.6 >= 22 &&
       run.time - run.hardTouch > 0.45 &&
       turn > 0 &&
       this.handTime < 1.2;
+    this.catchTime = run.catching && !valid ? this.catchTime + dt : 0;
     if (!valid) {
       this.held = this.deep = 0;
+      // With the rear briefly leading, preserve the combo but award no
+      // metres, clips, tandem bonuses or transitions until the catch.
+      if (run.catching && this.catchTime < 3 && turn > 0 && this.handTime < 1.2 && run.time - run.hardTouch > 0.45) {
+        run.idle = 0;
+        return;
+      }
       if (run.chain > 0 || run.pending > 0) {
         run.idle += dt;
         if (run.idle >= 1.05) run.bank();
@@ -65,7 +78,7 @@ export class DriftScore {
     run.idle = 0;
     run.chain += dt;
     run.combo = 1 + 0.2 * (Math.min(3, Math.floor(run.chain / 3.5)) + Math.min(2, this.linked));
-    const attitude = (0.38 + 0.62 * smooth(12, 40, angle)) * (1 - smooth(54, 70, angle));
+    const attitude = (0.38 + 0.62 * smooth(12, 40, angle)) * (1 - 0.58 * smooth(54, 89, angle));
     const pace = 0.42 + 0.58 * smooth(6, 16, car.speed);
     const flow = (1 - smooth(0.5, 1.2, this.handTime)) * turn;
     const earned = advance * 6.15 * attitude * pace * flow * run.combo;

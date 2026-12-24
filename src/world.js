@@ -3,8 +3,8 @@ import { CabinLight } from './cabin-light.js';
 import { DriverView } from './eyes.js';
 import * as T from 'three';
 import { box66 } from './rally/box66.js';
-import { clamp, damp, DEG, smooth } from './math.js';
-import { Chase, lookSlip } from './chase.js';
+import { damp, DEG, smooth } from './math.js';
+import { Chase, framePair, lookSlip } from './chase.js';
 import { sprungPose } from './dimensions.js';
 import { loadMaps, lighting, WEATHER } from './sky.js';
 import { LakeLights } from './ice-lights.js';
@@ -216,7 +216,7 @@ export class World {
     this.lighting.set(theme);
     this.ice.set(track, theme, show);
     this.shore.userData.adjust(theme);
-    const spread = track.arena && !show ? 1.36 : 1;
+    const spread = show ? 1 : track.arena ? 1.36 : track.shoreScale ?? 1;
     this.shore.scale.set(spread, 1, spread);
     this.shore.position.set(show ? 0 : track.cx, 0, show ? 0 : track.cz);
     this.pad.visible = show;
@@ -535,35 +535,8 @@ export class World {
       camera.rotateZ(-pose.roll * 0.74);
     } else {
       const high = mode === 1;
-      // Ease back when a following car draws close. Keep the road in view
-      // and leave the lower edge free for the pedals and speed readout.
-      let reach = 0,
-        behind = 0,
-        ahead = 0,
-        left = 0,
-        right = 0;
       const narrow = smooth(0.8, 0.47, innerWidth / innerHeight);
-      for (const other of others) {
-        const x = other.x - car.x,
-          z = other.z - car.z;
-        const near = 1 - smooth(7, 14, Math.hypot(x, z));
-        const along = x * dx + z * dz;
-        const lateral = (z * dx - x * dz) * near * (1 - smooth(5, 12, Math.abs(along)));
-        right = Math.max(right, lateral);
-        left = Math.min(left, lateral);
-        reach = Math.max(reach, near * clamp(-along - 4, 0, 3.4));
-        behind = Math.max(behind, near * smooth(0.8, 3.4, -along));
-        ahead = Math.max(ahead, near * smooth(0.8, 3.4, along));
-      }
-      this.reach = first ? reach : damp(this.reach, reach, reach > this.reach ? 6 : 2.6, dt);
-      this.behind = first ? behind : damp(this.behind, behind, behind > this.behind ? 3.4 : 1.8, dt);
-      this.ahead = first ? ahead : damp(this.ahead, ahead, 2.5, dt);
-      // On a narrow phone, shift towards the pair's midpoint and leave
-      // enough horizontal field of view for a wide side-by-side entry.
-      const lateralAim = clamp((left + right) * 0.36, -2, 2) * narrow;
-      const widen = smooth(1.75, 6, right - left) * narrow;
-      this.pairPan = first ? lateralAim : damp(this.pairPan, lateralAim, 3.4, dt);
-      this.pairWidth = first ? widen : damp(this.pairWidth, widen, 3.2, dt);
+      framePair(this, car, others, dx, dz, narrow, dt, first, this.opts.pairZoom);
       const back = this.behind,
         front = this.ahead * (1 - back);
       const d =
@@ -571,8 +544,8 @@ export class World {
         extra * 1.12 +
         (portrait ? 1.28 : 0) +
         (this.mobile ? 0.55 : 0) +
-        (high ? 2.5 : 5.15) * back +
-        this.reach * (portrait ? 0.6 : 0.99) +
+        (high ? 2.1 : 3.85) * back +
+        this.reach * (portrait ? 0.53 : 0.78) +
         0.26 * front +
         2.9 * this.pairWidth;
       const height = high
@@ -582,7 +555,7 @@ export class World {
         (high ? 3.43 : 2.76) +
         (portrait ? 1.36 : 0) +
         extra * 1.03 -
-        (high ? 5.14 : 5.58) * back -
+        (high ? 4.2 : 4.45) * back -
         this.reach * 0.35 -
         0.28 * front;
       const cx = car.x - dz * this.pairPan,

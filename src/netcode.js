@@ -4,7 +4,8 @@ import { STEP } from './physics.js';
 import { nickname } from './profile.js';
 import { cleanConfig, vehicleSpec } from './specs.js';
 
-export const ROOM_SIZE = 4,
+export const ROOM_SIZE = 8,
+  SPECTATOR_LIMIT = 16,
   CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 export function roomCode() {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

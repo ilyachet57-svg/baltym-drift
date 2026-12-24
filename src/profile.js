@@ -57,6 +57,7 @@ export const newProfile = () => ({
     sound: true,
     pad: padConfig(),
     camera: 0,
+    pairZoom: false,
     hands: true,
     wipers: true,
     motion: true,
@@ -91,7 +92,7 @@ export function readProfile(store) {
       credits: int(data.credits, 999999999, 650),
       dents: CARS.map((_, i) => cleanDents(data.dents?.[i])),
       model: int(data.model, CARS.length-1),
-      track: int(data.track, 3),
+      track: data.track === 7 ? 7 : int(data.track, 3),
       ...courseRules(data),
       mode: data.mode === 'pair' ? 'pair' : 'solo',
       lead: data.lead === true,
@@ -134,6 +135,7 @@ export function readProfile(store) {
       sound: raw.sound !== false,
       pad: padConfig(raw.pad),
       camera: int(raw.camera, 3),
+      pairZoom: raw.pairZoom === true,
       hands: raw.hands !== false,
       wipers: raw.wipers !== false,
       motion: raw.motion !== false,
@@ -150,7 +152,7 @@ export function readProfile(store) {
       quality: QUALITIES.includes(raw.quality) ? raw.quality : 'auto',
       video: videoSettings(raw.video),
     };
-    for (let t = 0; t < 4; t++) {
+    for (const t of [0, 1, 2, 3, 7]) {
       const prev = data.records?.[t];
       if (prev && Number.isFinite(prev.time) && prev.time > 0)
         p.records[t] = { time: prev.time, score: int(prev.score, 1e9), stars: int(prev.stars, 3) };

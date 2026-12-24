@@ -1,10 +1,10 @@
 import { icon, iconButton as btn } from './icons.js';
 import { panel, action, tabs } from './menu.js';
-import { CODE, ROOM_SIZE, roomCode } from './netcode.js';
+import { CODE, ROOM_SIZE, SPECTATOR_LIMIT, roomCode } from './netcode.js';
 import { PUBLIC_CODE } from './meetnet.js';
 import { nickname } from './profile.js';
 import { PLAZA_SIZE, LOT_ID, PLAZA } from './plaza.js';
-import { TRACKS } from './tracks.js';
+import { COURSE_BY_ID as TRACKS, COURSES } from './tracks.js';
 import { LIGHTS, LAPS, lapName, themeFor } from './rules.js';
 import { radioEndpoint } from './radio.js';
 import { networkReport, noteNetwork } from './network-report.js';
@@ -42,13 +42,15 @@ const options = (values, selected) =>
 // The directory is a separate opt-in. An invite URL or successful relay
 // connection must never be taken as consent to advertise a private room.
 export function invitation(net) {
+  const broadcast = !net.meet && net.allowSpectators === true;
+  const viewers = net.spectators ?? 0;
+  const watching = broadcast && viewers < SPECTATOR_LIMIT;
   if (
     !net.isHost ||
     !net.ready ||
     !net.discoverable ||
-    (!net.meet && net.live) ||
     !net.roster.length ||
-    net.roster.length >= limit(net.meet)
+    ((!net.meet && net.live) || net.roster.length >= limit(net.meet)) && !watching
   )
     return null;
   return {
@@ -58,6 +60,7 @@ export function invitation(net) {
     light: themeFor(net.meet ? PLAZA : TRACKS[net.track], net.rules.daylight),
     laps: net.meet ? 0 : net.rules.lapLimit,
     direct: !net.radioOnly,
+    ...(broadcast ? { allowSpectators: true, spectators: viewers, live: !!net.live } : {}),
   };
 }
 export function validListing(x) {
@@ -75,14 +78,30 @@ export function validListing(x) {
     x.seats < 1
   )
     return false;
-  return x.track === LOT_ID
-    ? x.laps === 0 && x.seats < PLAZA_SIZE
-    : !!TRACKS[x.track] && x.seats < ROOM_SIZE && LAPS.includes(x.laps) && x.code !== PUBLIC_CODE;
+  if (x.allowSpectators === true) {
+    if (x.track === LOT_ID || !Number.isInteger(x.spectators) || x.spectators < 0 ||
+        x.spectators > SPECTATOR_LIMIT || typeof x.live !== 'boolean') return false;
+  } else if (x.allowSpectators !== undefined || x.spectators !== undefined || x.live !== undefined) return false;
+  if (x.track === LOT_ID) return x.laps === 0 && x.seats < PLAZA_SIZE;
+  return !!TRACKS[x.track] && x.seats <= ROOM_SIZE && LAPS.includes(x.laps) &&
+    x.code !== PUBLIC_CODE && (canDrive(x) || canWatch(x));
 }
 
+const canWatch = (r) => r.allowSpectators && r.spectators < SPECTATOR_LIMIT;
+const canDrive = (r) => !r.live && r.seats < limit(r.track === LOT_ID);
 function roomRow(r) {
   const meet = r.track === LOT_ID;
   const desc = meet ? (r.code === PUBLIC_CODE ? 'Общий лёд' : 'Встреча') : TRACKS[r.track].name;
+  if (r.allowSpectators) {
+    return `<div class="openRow openBroadcast">
+      <span><b>${desc}</b><small>${r.host} · ${r.live ? 'Идёт заезд' : lapName(r.laps)} · ${LIGHTS[r.light]}</small></span>
+      <em>${icon('users')}${r.seats} / ${ROOM_SIZE}</em>
+      <div class="openChoices">
+        ${canDrive(r) ? `<button data-action="join-open" data-value="${r.code}">За руль</button>` : ''}
+        ${canWatch(r) ? `<button data-action="watch-open" data-value="${r.code}">${icon('camera')} Смотреть · ${r.spectators}/${SPECTATOR_LIMIT}</button>` : ''}
+      </div>
+    </div>`;
+  }
   return `<button class="openRow" data-action="join-open" data-value="${r.code}" aria-label="Войти · ${desc} · ${r.host}">
     <i>${icon(meet ? 'chat' : 'flag')}</i>
     <span><b>${desc}</b><small>${r.host} · ${LIGHTS[r.light]}${meet ? '' : ' · ' + lapName(r.laps)}</small></span>
@@ -261,7 +280,7 @@ export class Directory {
           ? `<div class="roomLot">${icon('chat')}<span><b>Большой лёд</b><small>Свободная езда и общение</small></span></div>`
           : `
         <label>Трасса<select id="openTrack">${options(
-          TRACKS.map((t) => [t.id, t.name]),
+          COURSES.map((t) => [t.id, t.name]),
           p.track
         )}</select></label>
         <label>Круги<select id="openLaps">${options(
@@ -274,6 +293,7 @@ export class Directory {
         light
       )}</select></label>
      </div>
+     ${meet ? '' : `<label class="admitViewers"><input id="openSpectators" type="checkbox"> Пускать зрителей · до ${SPECTATOR_LIMIT}</label>`}
      <p class="helpText">Все увидят твою комнату и ник <b>${p.name}</b>. Держи игру открытой. ${meet ? 'Пилоты смогут присоединяться прямо на льду.' : 'Когда присоединится второй пилот, можно будет дать старт.'}</p>
      ${action('host-open', 'Открыть для всех', 'go')}
     `,
@@ -292,12 +312,13 @@ export class Directory {
       this.stop();
       n.open();
     } else if (id === 'rooms-retry' && this.retry) {
-      const { host, code, meet, only } = this.retry;
+      const { host, code, meet, only, spectator, allowSpectators } = this.retry;
       this.retry = null;
       const available = this.current.find((item) => item.code === code);
       let next = host ? roomCode() : code;
       if (host && next === PUBLIC_CODE) next = 'Q' + next.slice(1);
-      n.connect(host, next, meet, false, null, available ? !available.direct : only, host ? 'host' : 'join');
+      n.connect(host, next, meet, false, null, available ? !available.direct : only, host ? 'host' : 'join',
+        null, { spectator, allowSpectators });
     } else if (id === 'rooms-reload') this.load(true);
     else if (id === 'rooms-next' || id === 'rooms-prev') {
       this.stop();
@@ -308,9 +329,11 @@ export class Directory {
       this.load();
     } else if (id === 'rooms-create') this.setup();
     else if (id === 'open-type') this.setup(+value === 1);
-    else if (id === 'join-open') {
+    else if (id === 'join-open' || id === 'watch-open') {
       const r = this.current.find((x) => x.code === value);
-      if (r) n.connect(false, r.code, r.track === LOT_ID, false, null, !r.direct, 'join');
+      if (id === 'watch-open') {
+        if (r && canWatch(r)) n.watch(r.code, 'join', !r.direct);
+      } else if (r && canDrive(r)) n.connect(false, r.code, r.track === LOT_ID, false, null, !r.direct, 'join');
     } else if (id === 'host-open' && $('openLight')) {
       const light = Number($('openLight').value);
       if (this.meet) n.meeting.theme = light;
@@ -323,7 +346,8 @@ export class Directory {
       }
       let code = roomCode();
       if (code === PUBLIC_CODE) code = 'Q' + code.slice(1);
-      n.connect(true, code, this.meet, false, null, false, 'host');
+      n.connect(true, code, this.meet, false, null, false, 'host', null,
+        { allowSpectators: !this.meet && !!$('openSpectators')?.checked });
     } else return false;
     return true;
   }

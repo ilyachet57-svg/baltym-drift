@@ -1,4 +1,5 @@
 import { returning } from './returning.mjs';
+import { ROOM_SIZE } from '../src/netcode.js';
 import { otherGame } from '../src/hosts.js';
 import { setupVoice, checkVoice, drivingVoice, leftVoice } from './voice-check.mjs';
 const voiceTest = process.argv.includes('--voice');
@@ -125,9 +126,17 @@ try {
   if (mixed) assert.deepEqual(routes, ['direct', 'direct', 'http', 'http']);
   if (signalLost) assert.deepEqual(routes, [relayVoice ? 'http' : 'direct', 'http', 'http', 'http']);
 
-  assert.equal(await join(4, code), false);
-  assert.match(await pages[4].locator('.warning').innerText(), /места заняты/);
-  await pages[4].close();
+  const extra = Array.from({ length: ROOM_SIZE - 4 }, (_, i) => i + 4);
+  assert.ok((await Promise.all(extra.map(i => join(i, code)))).every(Boolean));
+  await host.locator('.drivers .roomRow b').nth(ROOM_SIZE - 1).waitFor();
+  assert.equal(await join(ROOM_SIZE, code), false);
+  assert.match(await pages[ROOM_SIZE].locator('.warning').innerText(), /места пилотов заняты/);
+  await pages[ROOM_SIZE].close();
+  for (const i of extra) {
+    await pages[i].locator('.leaveBtn').click();
+    await pages[i].close();
+  }
+  await host.waitForFunction(() => document.querySelectorAll('.drivers b').length === 4);
   const all = pages.slice(0, 4);
   if (voiceTest) await checkVoice(all);
   await pages[2].locator('[data-action=lobby-car]').click();

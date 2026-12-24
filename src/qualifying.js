@@ -1,6 +1,7 @@
 import { avatarId } from './avatars.js';
 import { nickname } from './profile.js';
-import { ROOM_SIZE, roomCode } from './netcode.js';
+import { roomCode } from './netcode.js';
+export const QUAL_SIZE = 4;
 import { daylight } from './rules.js';
 import { CUP_TRACKS } from './cup-course.js';
 import { compareMarks, qualifyingMark } from './cup-series.js';
@@ -51,7 +52,7 @@ export function readGrid(t, slot) {
     t.light !== daylight(t.light) ||
     !Array.isArray(t.drivers) ||
     !t.drivers.length ||
-    t.drivers.length > ROOM_SIZE
+    t.drivers.length > QUAL_SIZE
   )
     return null;
   const clean = [];
@@ -59,7 +60,7 @@ export function readGrid(t, slot) {
   for (const p of t.drivers) {
     if (
       !p ||
-      !uint(p.slot, ROOM_SIZE - 1) ||
+      !uint(p.slot, QUAL_SIZE - 1) ||
       seats.has(p.slot) ||
       typeof p.name !== 'string' ||
       typeof p.here !== 'boolean' ||
@@ -85,7 +86,7 @@ export function readGrid(t, slot) {
     return null;
   const grid = { id: t.id, light: t.light, series: t.series, attempt: t.attempt, drivers: clean };
   if (t.seeds !== undefined) {
-    if (!Array.isArray(t.seeds) || t.seeds.length < 2 || t.seeds.length > ROOM_SIZE ||
+    if (!Array.isArray(t.seeds) || t.seeds.length < 2 || t.seeds.length > QUAL_SIZE ||
         typeof t.drawId !== 'string' || !/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/.test(t.drawId) ||
         t.attempt < 2 || (t.seeds.length === 2 && t.attempt > 3) ||
         clean.some(p => p.scores[1] === null)) return null;
@@ -181,7 +182,7 @@ export function order(t) {
 // Only the session owner mutates the grid. A report is bound to the link
 // that supplied it, the series and the attempt, and is final once accepted.
 export function admit(t, name, avatar) {
-  if (t.attempt || typeof name !== 'string' || t.drivers.length >= ROOM_SIZE) return;
+  if (t.attempt || typeof name !== 'string' || t.drivers.length >= QUAL_SIZE) return;
   let slot = 1;
   while (t.drivers.some((p) => p.slot === slot)) slot++;
   t.drivers.push(driver(slot, name, avatar));

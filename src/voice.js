@@ -164,6 +164,7 @@ export class RoomVoice {
     this.backoff.clear();
   }
   sync() {
+    if (this.net.spectator) return;
     this.bridge.sync();
     const sending = this.canSend;
     if (!sending) this.cancelDials();
@@ -187,7 +188,7 @@ export class RoomVoice {
       this.dialQueue.set(id, attempt);
       return;
     }
-    if (this.net.meet && this.net.roster.length > 5) {
+    if (this.net.roster.length > 5) {
       this.dialTimer = setTimeout(() => {
         this.dialTimer = null;
         for (const [next, tries] of this.dialQueue) {
@@ -255,6 +256,7 @@ export class RoomVoice {
     }, overWire ? 16000 : 10000);
   }
   async toggle() {
+    if (this.net.spectator) return;
     if (!this.net.ready) return;
     if (this.unavailable) {
       this.net.h.toast('Для микрофона открой игру в браузере с прямой связью');
@@ -338,7 +340,7 @@ export class RoomVoice {
     this.peer = null;
   }
   action(id) {
-    if (this.net.manual && (id === 'mic' || id === 'listen')) return true;
+    if ((this.net.manual || this.net.spectator) && (id === 'mic' || id === 'listen')) return true;
     if (id === 'mic') {
       this.toggle();
       return true;
@@ -354,6 +356,7 @@ export class RoomVoice {
     return true;
   }
   get unavailable() {
+    if (this.net.spectator) return true;
     if (!this.net.radioOnly) return false;
     return !bridgeAvailable() || !this.net.roster.some((p) => p.slot === this.net.slot && p.voiceWire);
   }
@@ -373,7 +376,7 @@ export class RoomVoice {
         : 'Включить микрофон';
   }
   markup(compact = false) {
-    if (this.net.manual) return '';
+    if (this.net.manual || this.net.spectator) return '';
     const mic = btn(this.stream ? 'mic' : 'micOff', 'mic', this.label);
     if (compact) return mic;
     if (this.unavailable)

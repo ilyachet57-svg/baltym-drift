@@ -72,6 +72,8 @@ export class Run {
     this.bendTick = 0;
     this.bendLimit = Infinity;
     this.crashed = false;
+    this.spinout = this.catching = false;
+    this.backwards = 0;
     this.lastCrash = -10;
   }
   get fraction() {
@@ -114,6 +116,8 @@ export class Run {
     this.resetCount++;
     this.closeTime = this.closeGrace = 0;
     this.following = null;
+    this.spinout = this.catching = false;
+    this.backwards = 0;
     if (this.track.arena) {
       this.car.reset(this.track.parkingSpot(this.slot, this.car.spec, rivals));
       this.car.parked = true;
@@ -151,9 +155,9 @@ export class Run {
           o.stale ||
           o.speed <= 4 ||
           o.gear < 0 ||
-          o.u < 1.8 ||
+          o.u <= 0 ||
           Math.abs(o.beta) < 7 * DEG ||
-          Math.abs(o.beta) > 78 * DEG ||
+          Math.abs(o.beta) > 90 * DEG ||
           o.beta * c.beta <= 0
         )
           continue;
@@ -244,9 +248,14 @@ export class Run {
     const forward = t.arena ? c.u : c.vx * n.rz - c.vz * n.rx;
     this.wrong = !t.arena && forward < -2.5;
     this.onEdge = hit > 0;
-    this.angle = Math.abs(c.beta) / DEG;
+    const judged = this.mode === 'cup' || this.mode === 'practice';
+    // beta folds back towards zero past 90°. Use the full body angle to
+    // distinguish a moving backwards entry from a completed spin.
+    this.angle = Math.abs(judged ? c.beta : c.bodySlip) / DEG;
     this.topSpeed = Math.max(this.topSpeed, c.speed);
-    const spinout = this.angle > 80 || c.u < -1;
+    this.backwards = c.u < 0 && c.speed > 1 ? this.backwards + dt : 0;
+    const spinout = this.spinout = judged ? this.angle > 80 || c.u < -1 :
+      this.angle >= 125 || this.backwards > 2.65 || (c.gear < 0 && c.u < -1);
     if ((hit > 0.25 || spinout) && !this.crashed && this.time - this.lastCrash > 0.85) {
       this.bank(spinout ? 0 : 0.25);
       this.lastCrash = this.time;
@@ -254,14 +263,17 @@ export class Run {
     this.crashed = hit > 0.25 || spinout;
     // Credit only new, forward progress. Reversing and donuts cannot farm a lap.
     const advance = clamp(this.bestProgress - previous, 0, c.speed * dt * 1.6);
+    this.catching = !judged && this.angle >= 84 && !this.crashed && !this.onEdge &&
+      advance > 0.001 && c.gear >= 0 && c.speed > 2 && (t.arena || forward > 0);
     this.drifting =
       this.angle > 8.5 &&
-      this.angle < 78 &&
-      c.u > 1.8 &&
+      this.angle < (judged ? 78 : 90) &&
+      c.u > (judged ? 1.8 : 0) &&
+      c.gear >= 0 &&
       c.speed > 4.6 &&
       advance > 0.001 &&
       !this.onEdge &&
-      forward > 1.8;
+      (forward > 1.8 || (!judged && t.arena));
     this.updateTandem(rivals, dt);
     if (this.drifting) {
       this.driftTime += dt;

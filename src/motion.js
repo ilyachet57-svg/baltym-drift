@@ -2,6 +2,8 @@ import { ConeFilm } from './cone-film.js';
 import { cleanDents, validDents } from './damage.js';
 import { LESSONS } from './school-track.js';
 import { LOT_ID, PLAZA_SIZE } from './plaza.js';
+import { ROOM_SIZE } from './netcode.js';
+import { PLACE_BY_ID } from './tracks.js';
 import { wrap, mix, clamp } from './math.js';
 import { STEP } from './physics.js';
 import { daylight } from './rules.js';
@@ -42,7 +44,9 @@ const rate = 40;
 export const WAKE_RATE = rate / 2;
 export const WAKE_FRAMES = 24;
 const sampleStep = Math.round(1 / (rate * STEP));
-const slots = 180 * rate + 1;
+// The original tracks retain their exact ring size and wrap point for v1 saves.
+const slotsFor = track => (PLACE_BY_ID[track]?.replaySeconds ?? 180) * rate + 1;
+const capacity = track => track === LOT_ID ? PLAZA_SIZE : ROOM_SIZE;
 function interpolated(key, a, b, k) {
   if (key === 'gear') return k >= 0.5 ? b : a;
   if (key === 'yaw' || key === 'frontSpin' || key === 'rearSpin') return wrap(a + wrap(b - a) * k);
@@ -78,9 +82,9 @@ export class PoseSmoother {
   }
 }
 
-// Car channels are circular three-minute buffers. Cone motion is sparse
+// Car channels are circular buffers with room for a full lap. Cone motion is sparse
 // and separate. No audio, nicknames or network IDs are stored.
-function driver(id, cfg) {
+function driver(id, cfg, slots) {
   const car = { id, spec: vehicleSpec(cfg) };
   return {
     id,
@@ -93,7 +97,7 @@ function driver(id, cfg) {
 function writePose(slot, index, car) {
   slot.present[index] = car ? 1 : 0;
   if (!car) return;
-  if (car.dents || slot.dents) (slot.dents ??= new Uint32Array(slots))[index] = cleanDents(car.dents);
+  if (car.dents || slot.dents) (slot.dents ??= new Uint32Array(slot.present.length))[index] = cleanDents(car.dents);
   let i = index * stride;
   for (const key of fields) slot.data[i++] = car[key] || 0;
 }
@@ -117,7 +121,10 @@ export class Tape {
     this.track = track;
     this.theme = theme;
     this.mode = mode;
-    this.drivers = [driver('self', own), ...foes.map(([id, cfg]) => driver(id, cfg))];
+    const slots = slotsFor(track);
+    this.slots = slots;
+    this.drivers = [driver('self', own, slots)];
+    for (const [id, cfg] of foes) this.join(id, cfg);
     this.dashboard = new Float32Array(slots * 3);
     if (track === LOT_ID) this.lights = new Uint8Array(slots);
     this.count = 0;
@@ -127,8 +134,9 @@ export class Tape {
   join(id, cfg) {
     const index = this.drivers.findIndex((d) => d.id === id);
     // A new occupant must never inherit the previous driver's positions.
-    if (index > 0) this.drivers[index] = driver(id, cfg);
-    else if (index < 0 && this.drivers.length < PLAZA_SIZE) this.drivers.push(driver(id, cfg));
+    if (index > 0) this.drivers[index] = driver(id, cfg, this.slots);
+    else if (index < 0 && this.drivers.length < capacity(this.track))
+      this.drivers.push(driver(id, cfg, this.slots));
   }
   get duration() {
     return Math.max(0, (this.count - 1) / rate);
@@ -152,6 +160,7 @@ export class Tape {
   }
   capture(car, rivals, metres = 0, motor = null, cones) {
     if (this.step++ % sampleStep) return;
+    const slots = this.slots;
     if (cones?.version) {
       this.cones ??= new ConeFilm();
       this.cones.capture(cones, (this.step - 1) / sampleStep, slots);
@@ -195,6 +204,7 @@ export class Tape {
     }
   }
   sample(time) {
+    const slots = this.slots;
     const t = clamp(time * rate, 0, Math.max(0, this.count - 1)),
       j = Math.floor(t);
     const a = (this.next + slots - this.count + j) % slots,
@@ -238,17 +248,16 @@ export class Tape {
         dents: dents?.slice(0, this.count),
         id,
         cfg,
-        data: this.count === slots ? data : data.slice(0, this.count * stride),
+        data: this.count === this.slots ? data : data.slice(0, this.count * stride),
         present: present.slice(0, this.count),
       })),
     };
   }
   static restore(raw, tracks) {
+    if (!Number.isInteger(raw?.track) || !tracks[raw.track]) return null;
+    const slots = slotsFor(raw.track);
     if (
-      !raw ||
       raw.version !== 1 ||
-      !tracks[raw.track] ||
-      !Number.isInteger(raw.track) ||
       daylight(raw.theme) < 0 ||
       !Number.isInteger(raw.count) ||
       raw.count < 2 ||
@@ -259,10 +268,11 @@ export class Tape {
       (raw.count < slots && raw.next !== raw.count) ||
       !Array.isArray(raw.drivers) ||
       raw.drivers.length < 1 ||
-      raw.drivers.length > (tracks[raw.track].arena ? PLAZA_SIZE : 4)
+      raw.drivers.length > capacity(raw.track)
     )
       return null;
     const t = Object.create(Tape.prototype);
+    t.slots = slots;
     t.track = raw.track;
     t.theme = raw.theme;
     t.mode = raw.mode;

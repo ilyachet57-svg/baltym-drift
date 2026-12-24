@@ -15,7 +15,7 @@ import { number, formatTime } from './math.js';
 import { current, stylePrice } from './profile.js';
 import { CARS, PARTS, STYLES, PAINT, vehicleSpec } from './specs.js';
 import { PLAZA_SIZE } from './plaza.js';
-import { TRACKS } from './tracks.js';
+import { COURSES, COURSE_BY_ID } from './tracks.js';
 import { PAIR_ROUTES } from './pair-routes.js';
 import { LIGHTS, LIGHT_ICONS, LAPS, themeFor } from './rules.js';
 
@@ -57,7 +57,7 @@ export function mileageRules({ data, linked, error }) {
     `, 'kmRules');
 }
 export function home(p, race) {
-  const t = TRACKS[p.track];
+  const t = COURSE_BY_ID[p.track];
   return `<section class="home safe">
     <header class="mainTop">
       <button class="profile" data-action="profile">${avatar(p.avatar)}<span>${p.name}</span>${icon('edit')}</button>
@@ -123,13 +123,13 @@ export function partners(p) {
   );
 }
 export function routes(p, network = false) {
-  const chosen = TRACKS[p.track];
+  const chosen = COURSE_BY_ID[p.track];
   return panel(
     'Трассы',
     `
     <div class="modeLine">${network ? '' : tabs('mode', [icon('player') + ' Соло', icon('users') + ' В паре'], p.mode === 'pair' ? 1 : 0)}
     ${!network && p.mode === 'pair' ? '<div class="pairRoles">' + tabs('role', ['Я догоняю', 'Я веду'], p.lead ? 1 : 0) + '<span>Рядом до ×8</span></div>' : '<p class="helpText">' + (network ? 'Выбери трассу для комнаты.' : chosen.tip) + '</p>'}</div>
-    <div class="routeList">${TRACKS.map((t) => {
+    <div class="routeList">${COURSES.map((t) => {
       const rec = p.records[t.id];
       return `<button data-action="route" class="routeItem ${p.track === t.id ? 'chosen' : ''}" data-value="${t.id}">${mapSVG(t)}
         <span class="routeInfo"><b>${t.name}</b><small>${distance(t)} · ${t.grade}</small></span>
@@ -408,6 +408,7 @@ export function cabinSettings(p, view) {
     `
    <div class="options">
     <div><label>Камера</label>${tabs('cab-camera', ['Сзади', 'Сверху', 'Капот', 'Салон'], view ?? s.camera)}</div>
+    ${toggle('pairZoom', 'Отдалять камеру рядом с соперником')}
     ${toggle('hands', 'Руки пилота')}${toggle('motion', 'Покачивание головы')}
    </div>
    <p class="helpText">В салоне проведи пальцем по стеклу, чтобы посмотреть в сторону. Для одного взмаха нажми на щётки, B или RB. Посадка, подсветка и автодворники — в гараже.</p>

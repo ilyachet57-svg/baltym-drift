@@ -70,9 +70,9 @@ export class DriveAnalysis {
       if (Math.abs(input.steer) > 0.05 && input.steer * c.beta < 0) this.counter += dt;
       if (r.mode !== 'solo' && r.partner && r.pairGap <= 1.75) this.close += dt;
     }
-    // Entering a spin is one event, even when the slip oscillates near 80°.
+    // Count actual spin events, even when the slip oscillates at the limit.
     if (r.angle < 55 && c.u > 0) this.spinning = false;
-    if (r.angle > 80 && c.speed >= 4.6 && c.gear > 0 && !this.spinning) {
+    if (r.spinout && c.speed >= 4.6 && c.gear > 0 && !this.spinning) {
       this.spinning = true;
       if (this.active - this.lastSpin > 0.85) {
         this.spins++;

@@ -10,7 +10,7 @@ export function motionStatus(network, now) {
     silent = false;
   const retries = [];
   for (const [slot, link] of links) {
-    if (!link?.open) continue;
+    if (!link?.open || link.spectator) continue;
     count++;
     const fast = link.drive;
     const active = fast?.active && now - fast.lastPong < 490;

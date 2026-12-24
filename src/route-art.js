@@ -235,7 +235,7 @@ export function course(t, maps, theme = t.theme) {
         p = at(s, side);
       row.push({ ...p, rx: side * Math.cos(p.yaw), rz: side * Math.sin(p.yaw), s });
     }
-    drift(hills, row, rand, 1.1);
+    drift(hills, row, rand, 1.1, 1, t.compactDebris);
     for (let i = 0; i < Math.ceil(t.length / 10); i++) {
       const s = (i * t.length) / Math.ceil(t.length / 10);
       if (s < 6 || s > t.length - 5) continue;
