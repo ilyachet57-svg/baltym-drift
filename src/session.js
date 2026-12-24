@@ -349,6 +349,7 @@ export class Coach {
     // Match the player's power and grip on pace runs. A stock car should
     // be able to follow a leader without either car needing a speed override.
     const setsTempo = this.tactics?.leadPace && !pursuing;
+    this.tireStage = clamp(Math.round(setup.tires || 0), 0, 3);
     this.car = new Car({
       model: 1,
       tires: setsTempo ? setup.tires : setup.tires >= 2 ? 3 : 2,

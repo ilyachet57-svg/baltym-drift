@@ -30,7 +30,7 @@ test('A short projection plateau on a bend preserves existing slip, without payi
   run.drifting = false;
   for (let i = 0; i < 6; i++) {
     run.time += STEP;
-    run.flow.step(run, 0, STEP);
+    run.flow.step(run, i % 2 ? 5.684341886080802e-14 : 0, STEP);
   }
   assert.equal(run.pending, earned);
   assert.equal(run.flow.held, held);

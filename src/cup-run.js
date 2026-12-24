@@ -11,7 +11,7 @@ const GAP = 6.9;
 // differ in how tightly they close up and how early they read a transition.
 const pursuit = [
   { aim: 6.95, preview: 0.74 },
-  { aim: 5.9, preview: 0.77 },
+  { aim: 5.16, preview: 0.8 },
   { aim: 5.05, preview: 0.81 },
 ];
 

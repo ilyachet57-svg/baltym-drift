@@ -1,5 +1,6 @@
 import { clamp, damp, DEG, mix, wrap, smooth } from './math.js';
 
+import { rotorLines } from './rotor-lines.js';
 import { clearance } from './contact.js';
 export { clearance, bodyGap } from './contact.js';
 
@@ -33,33 +34,48 @@ function arcInput(bot, error, threshold, release, trim) {
 // Approach the outside marker before the apex. The aim is a point down
 // the road, not the car's desired centre. The turn-in lets the tail sweep
 // across the hatch while the nose is already heading for the exit.
-function carryArc(bot, pace) {
+function carryArc(bot, pace, gap, forward) {
   const c = bot.car, t = bot.track, v = c.speed;
   const wide = smooth(43, 55, c.spec.lock);
-  const margin = mix(1.42, 1.067, wide);
+  const notes = bot.tactics.sweepGuard ? rotorLines[bot.tireStage][t.id] : null;
+  const baseAdvance = mix(10, 13, wide), baseMargin = mix(1.42, 1.067, wide);
   const look = clamp(v * 1.3, 9, 30);
-  const begin = mix(56, 43, wide);
-  const end = mix(29, 49, wide);
-  const advance = mix(10, 13, wide);
-  const entry = mix(16, 18, wide), finish = mix(3, 4, wide);
-  let line = bot.offset, side = 0, approach = 0;
-  for (const z of t.clips) {
-    const d = t.delta(z.s, bot.near.s), g = d - look - advance;
-    approach = Math.max(approach, d > 0 ? smooth(35, 19, d) : smooth(-21, -5, d));
+  const begin = mix(56, 43, wide), end = mix(29, 49, wide);
+  let line = bot.offset, side = 0, approach = 0, entryTrim = 0, exitTrim = 0;
+  for (let i = 0; i < t.clips.length; i++) {
+    const z = t.clips[i], d = t.delta(z.s, bot.near.s);
+    if (d > 100 || d < -50) continue;
+    const note = notes?.[i];
+    const prepare = note ? smooth(72, 48, d) : 0;
+    const advance = note ? baseAdvance + (note[1] - baseAdvance) * prepare : baseAdvance;
+    const margin = note ? baseMargin + (note[2] - baseMargin) * prepare : baseMargin;
+    const g = d - look - advance;
     const intensity = g > 0 ? smooth(begin, 5, g) : smooth(-end, -5, g);
     line += intensity * (z.side * (t.half - margin) - line);
-    if (d < entry && d > -finish) side = -z.side;
+    const commit = d > 0 ? smooth(35, 19, d) : smooth(-21, -5, d);
+    approach = Math.max(approach, commit);
+    if (d < (note?.[0] ?? mix(16, 18, wide)) && d > -mix(3, 4, wide)) side = -z.side;
+    if (note) {
+      entryTrim += note[3] * prepare * smooth(-2, 14, d);
+      exitTrim += note[4] * smooth(12, 1, d) * smooth(-42, -22, d);
+    }
   }
   const aim = t.at(bot.near.s + look, line);
   const error = wrap(Math.atan2(aim.x - c.x, c.z - aim.z) - c.yaw + c.beta);
-  const speed = bot.desiredSpeed * mix(0.988, 1.059, wide) + mix(0.59, 0.771, wide);
+  let speed = bot.desiredSpeed * mix(0.988, 1.059, wide) + mix(0.59, 0.771, wide);
+  if (notes) {
+    // Keep the entry predictable. On exit, let a moving chaser come back
+    // to the rear quarter without waiting for a stalled or spun-out car.
+    const follow = smooth(6, 10, forward) * smooth(26, 14, gap) * (1 - approach);
+    const correction = clamp((4.6 - gap) * 0.6 + (forward - v) * 0.75, -1.45, 0.25);
+    speed = speed + correction * follow + (entryTrim + exitTrim);
+  }
   bot.gas = clamp(1 - 0.18 * Math.max(v - speed, 0));
   bot.brake = clamp((v - speed) * 0.28);
   if (side) return side * mix(1, 0.94, wide);
   // Dampen the corrections using acceleration normal to the travel vector.
   const accel = c.ay * Math.cos(c.beta) + c.ax * Math.sin(c.beta);
   const steer = clamp(error * mix(5.709, 5.483, wide) * (v / 14) - mix(0.06, 0.094, wide) * accel, -1, 1);
-  // The slower pro carries more lock between outside zones.
   const weight = bot.tactics.lift ? 2.5 * smooth(0.85, 0.87, pace) * (1 - approach) : 0;
   return clamp(steer * (1 + weight * (1 - Math.abs(steer))), -1, 1);
 }
@@ -127,7 +143,7 @@ export function leadLap(bot, run, dt) {
   }
   const traffic = Number.isFinite(cap);
   if (traffic) bot.arcSide = 0;
-  const intent = traffic ? clamp(bot.steer * 1.13, -1, 1) : carryArc(bot, pace);
+  const intent = traffic ? clamp(bot.steer * 1.13, -1, 1) : carryArc(bot, pace, gap, forward);
   bot.steer = damp(last, intent, 12, dt);
 
   // The collision cue only informs the player's existing assisted pedals.
@@ -152,6 +168,7 @@ export function pacePartner(bot, run, dt) {
     v = c.speed;
   const style = bot.tactics;
   const tandem = !!style && run.mode === 'pair';
+  const rotor = tandem && run.lead && style.sweepGuard;
   const chasing = run.lead || bot.passed,
     role = chasing ? -1 : 1;
   const gap = bot.dist - run.distance;
@@ -168,7 +185,11 @@ export function pacePartner(bot, run, dt) {
     c.beta * p.beta > 0 ? smooth(0.2, 0.54, Math.min(Math.abs(c.beta), Math.abs(p.beta))) * parallel : 0;
   // Let the bumper sweep past before closing on a leader on the outer arc.
   const outer = tandem && chasing ? smooth(3.5, 5.5, Math.abs(run.near.offset)) : 0;
-  const target = 1.1 * outer +
+  // Close the gap on a steady arc. Leave space when one tail starts
+  // swinging across the other's path, before the headings diverge.
+  const sweep = rotor ? smooth(4, 11, v) *
+    (-0.39 + 0.2 * smooth(0.14, 0.74, Math.abs(p.r - c.r))) : 0;
+  const target = 1.1 * outer + sweep +
     mix(tuning.nose, tuning.tail, clamp(sliding * (style?.turn ?? tuning.turn))) +
     (chasing ? (style?.trail ?? 0) - 0.36 : (style?.room ?? 0) + (tandem ? 0.38 : 0));
   const delta = role * target - mix(gap, course, close);
@@ -185,8 +206,8 @@ export function pacePartner(bot, run, dt) {
   const acceleration = clamp(
     attack +
       weight * 0.85 * playerAccel +
-      1.48 * delta +
-      2.55 * dv +
+      (rotor ? 2.06 : 1.48) * delta +
+      (rotor ? 3.08 : 2.55) * dv +
       (chasing ? mix(tuning.fast, 0.82, grip) : tuning.slow),
     -6,
     4
@@ -201,7 +222,8 @@ export function pacePartner(bot, run, dt) {
   const wobble = !style ? 0 : (1-style.mirror)*Math.sin(bot.dist*0.068+style.number)*
     smooth(0.003,0.022,Math.abs(mid.k))*smooth(6,11,v);
   const room = bot.track.half - 3.2;
-  const path = clamp(run.near.offset * (chasing ? (style?.line ?? 0.32) : 0.18) + bias + apex + wobble, -3.7, 3.7);
+  const lineShare = rotor ? 0.74 : chasing ? (style?.line ?? 0.32) : 0.18;
+  const path = clamp(run.near.offset * lineShare + bias + apex + wobble, -3.7, 3.7);
   // Predict the leader's lateral motion 400 ms ahead to stay on the arc
   // while the leader clips the edge.
   const route = outer ? clamp(run.near.offset + bias +
@@ -222,7 +244,9 @@ export function pacePartner(bot, run, dt) {
   const command = (((2 * Math.sin(err)) / look) * Math.max(40, v * v)) / 4.6;
   const aimSteer = clamp(mix(bot.steer, command, 0.18), -1, 1);
   const travelError = wrap(travel - (p.yaw - p.beta) - mid.k * clamp(course, -7, 7));
-  const adjust = -off * 0.075 - travelError * 1.9;
+  const adjust = rotor
+    ? -off * 0.08 - travelError * 3.41
+    : -off * 0.075 - travelError * 1.9;
   // Estimate the other car's next attitude from its travel direction and
   // yaw velocity. The same pilot works with recorded poses and no pedals.
   const wide = smooth(43, 55, p.spec.lock);
@@ -263,7 +287,7 @@ export function pacePartner(bot, run, dt) {
   // Use spare power to close a gap. Fade the correction out at the door.
   const push = tandem && run.lead ? smooth(2.5, 6, -gap) * smooth(6, 12, p.speed) : 0;
   const demand = Math.min(
-    acceleration + (0.42 + 0.38 * grip) * push,
+    acceleration + ((rotor ? mix(0.68, 0.81, grip * grip) : 0.42) + 0.38 * grip) * push,
     (bot.desiredSpeed + 1.62 + push * 1.15 - v) * 2
   );
   const traction = smooth(-3.4,-1.7,playerAccel);
@@ -280,6 +304,15 @@ export function pacePartner(bot, run, dt) {
   if (playerAccel>0.1 && p.u>=0 && p.speed < 4 && role * gap > 0 && (gap < 6.6 || chasing)) {
     bot.gas = 1;
     bot.brake = 0;
+  }
+  // Check both sweeping bumpers before committing to the next transition.
+  // Pedals remain independent. Do not constrain positions or clear contacts.
+  if (rotor && course < -1 && course > -10 && v > 4) {
+    const space = Math.min(clearance(c, p), clearance(c, p, 0.22), clearance(c, p, 0.4));
+    const limit = mix(0.53, 0.57, Math.sqrt(grip));
+    const pressure = smooth(limit, limit - 0.5, space) * 0.63;
+    bot.brake = Math.max(bot.brake, pressure);
+    bot.gas *= 1 - pressure;
   }
   // Closing speed and braking distance also work when the leader is coasting.
   if (chasing && course < 0 && course > -7 && v > 0.5) {

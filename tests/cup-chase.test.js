@@ -5,6 +5,10 @@ import { CUP_TRACKS } from '../src/cup-course.js';
 import { BUTTON_DEMOS, CUP_PILOTS, DEMOS, STOCK } from '../src/cup-drivers.js';
 import { CupRun } from '../src/cup-run.js';
 
+function leadersFor(id) {
+  return [DEMOS[id], BUTTON_DEMOS[id], ...CUP_PILOTS.flatMap((p) => p.runs[id])];
+}
+
 test('Cup pursuit works with motion only, without reading the leader’s controls', () => {
   const track = CUP_TRACKS[1];
   const run = new CupRun(track, STOCK, { type: 'battle', lead: true, rival: 2 });
@@ -43,7 +47,7 @@ test('Cup chase control runs against every pilot, demo and button-only leader', 
   const rows = [];
   for (const track of CUP_TRACKS) {
     const id = track.id;
-    const leaders = [DEMOS[id], BUTTON_DEMOS[id], ...CUP_PILOTS.flatMap((p) => p.runs[id])];
+    const leaders = leadersFor(id);
     for (const [index, controls] of leaders.entries()) {
       for (const [skill, pilot] of CUP_PILOTS.entries()) {
         const run = recordedPass(track, controls, skill);
@@ -72,4 +76,39 @@ test('Cup chase control runs against every pilot, demo and button-only leader', 
   const hits = rows.reduce((sum, r) => sum + r.hits, 0);
   t.diagnostic(rows.length + ' heats · ' + mean(rows, 'score').toFixed(2) + ' points · ' + hits + ' bank taps');
   assert.ok(hits <= 8);
+});
+
+test('Rotor stays close in a matched slide without compromising the lead line', (t) => {
+  let runs = 0, distance = 0, close = 0, sync = 0, zones = 0;
+  for (const track of CUP_TRACKS) {
+    for (const [index, controls] of leadersFor(track.id).entries()) {
+      const run = new CupRun(track, STOCK, { type: 'battle', lead: true, rival: 1 });
+      let gaps = 0, samples = 0;
+      for (let step = 0; step < 120 * 91 && !run.done; step++) {
+        run.step(controls(run.distance - track.cup.spawn));
+        if (run.distance >= track.cup.start) {
+          gaps += run.chaseJudge.gap;
+          samples++;
+        }
+      }
+      const tag = track.cup.label + ' / ' + index;
+      const { self, other } = run.result();
+      assert.ok(run.done && samples > 0 && !run.touches, tag);
+      assert.equal(self.fills.length, track.cup.zones.length, tag);
+      assert.ok(self.fills.every((fill) => fill > 0), tag);
+      assert.deepEqual(self.fills, recordedPass(track, controls).result().self.fills, tag);
+      assert.ok(other.close > 0, tag);
+      // Equal weight per heat. A long track mustn't mask a weak short one.
+      distance += gaps / samples;
+      close += other.close;
+      sync += other.parts[1];
+      zones += self.fills.length;
+      runs++;
+    }
+  }
+  t.diagnostic('Ротор · ' + runs + ' heats · ' + zones + ' lead zones · ' +
+    (distance / runs).toFixed(3) + ' m gap · ' + (close / runs).toFixed(2) + ' s close');
+  assert.ok(distance / runs < 2);
+  assert.ok(close / runs > 7);
+  assert.ok(sync / runs > 21.5);
 });

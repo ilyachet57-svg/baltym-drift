@@ -33,7 +33,9 @@ export class DriftScore {
     // Outside a bend, a segment projection can stay pinned to a vertex
     // for a few physics ticks. Preserve existing slip through that gap.
     // Award no distance, time, clip or points until progress actually resumes.
-    if (advance > 0) this.lastAdvance = run.time;
+    // Loop wrap can turn a zero delta into a few ulps (e.g. 5.7e-14 m
+    // on Snake). Use the same minimum progress as Run.drifting.
+    if (advance > 0.001) this.lastAdvance = run.time;
     else if (this.held > 0 && run.time - this.lastAdvance < 0.1 &&
       Math.abs(near.s - Math.round(near.s / track.ds) * track.ds) < 1e-6 &&
       !track.arena && !track.cup && !track.school && !run.onEdge &&

@@ -21,6 +21,7 @@ export function driveLine(track, level, setup = {}, moving = true) {
     return penetration;
   };
   const input = { gas: 1, steer: 0 };
+  let close = 0, streak = 0, best = 0;
   let tick = 0, edge = 0, spins = 0, angle = 0, samples = 0;
   while (bot.dist < track.length && shadow.time < 400) {
     // Same four steering decisions per second as the button-only pair test.
@@ -33,6 +34,13 @@ export function driveLine(track, level, setup = {}, moving = true) {
     bot.tandem(player);
     const contacts = player.touches;
     if (moving) player.step(input, 2, [car]);
+    // Use the genuine bumper-to-body gap with both cars already in
+    // synchronized drift. A transition breaks a continuous close run.
+    if (player.pair > 0 && player.pairGap <= 1.75 && !player.contact && !shadow.onEdge) {
+      close += STEP;
+      streak += STEP;
+      best = Math.max(best, streak);
+    } else streak = 0;
     shadow.time += STEP;
     if (player.touches !== contacts) shadow.hardTouch = shadow.time;
     const n = shadow.near = bot.near;
@@ -56,6 +64,7 @@ export function driveLine(track, level, setup = {}, moving = true) {
     pilot: PARTNERS[level].name, track: track.name, finished: bot.dist >= track.length,
     zones: track.clips.length, clips: shadow.clipCount, angle: +(angle / samples).toFixed(1),
     spinTicks: spins, snowSec: +edge.toFixed(2), contacts: player.touches,
+    closeSec: +close.toFixed(2), longestSec: +best.toFixed(2),
     pairSec: +player.pairTime.toFixed(1), time: +shadow.time.toFixed(1),
   };
 }

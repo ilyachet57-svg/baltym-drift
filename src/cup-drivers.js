@@ -73,20 +73,20 @@ export const CUP_PILOTS = [
     paint: 4,
     runs: [
       [
-        tape(6, '003416b0244a8aaa84bi6686i32i8p88ak1246ak86a8aa64'),
+        tape(6, '003416b02466aaaa84bi6684i32i8pdpaa0248a88a8p6884'),
         tape(6, '003416b02466aaaa84bi4686i32k8pdpaa124aap88apaa64'),
       ],
       [
         tape(6, '002022822aa8aaa8pa88af2jheblm9oo77779595gged6i88bgpaaaa88ao'),
-        tape(6, '00202082afaa86paddaa84gj90bh77ee99992h799e10aaa4aaa8a8a8a80'),
+        tape(6, '00202082afaa86paddaa84gj90bh77ej99992h799e10aa8488888ffaa8h'),
       ],
       [
-        tape(6, '0000000665bfaffa64apa8daagfk86ia620i688a8aaaa447egj799979979999ehb1997979995'),
-        tape(6, '0000000425bfaffa64ana8faagfk86ia620i688a8aaaa449egj999979979999ehb1977779995'),
+        tape(6, '0000000665bfaffa64apa8daagfk88ia220i6a888a8aa847egj737799o77999chb1979999975'),
+        tape(6, '0000000425bfaffa64ana8faagfk86ia620i688a8aaaa449egj999977779999ehb19777o7o77'),
       ],
       [
-        tape(6, '02102402gc99777eeh931h5f6agaa6a8k8f8kkb6aa8869999ee799b15148a8aiaaaaaaaai0'),
-        tape(6, '02102402gc99993ech931h5k8agaa6akkff6ikb6aa866799eee579b15148aaaaaa88aaaak0'),
+        tape(6, '02102402gc97777eeh931h5f6agaa6a8k8f8kkb6aa8869999ee799b15148aaai8aakaaaai1'),
+        tape(6, '02102402gc99993ech931h5k8agaa6akkff6kkb6aaa66779eee599b15146aaaaaaaaaaaak0'),
       ],
     ],
   },
