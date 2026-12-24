@@ -2,6 +2,7 @@ import { printBoards, trophy, winterMeet } from './winter-meet.js';
 import { markSchool } from './school-marks.js';
 import { markCup } from './cup-marks.js';
 import { meetingGround } from './plaza-art.js';
+import { festiveFir } from './festive-fir.js';
 import * as T from 'three';
 import { castSun } from './sun-shadow.js';
 import { markOuter } from './clip-guide.js';
@@ -262,7 +263,10 @@ function setup(maps, theme, track) {
 export function course(t, maps, theme = t.theme) {
   const art = setup(maps, theme, t);
   winterMeet(t, art, theme);
-  if (t.arena) return meetingGround(t, art, maps);
+  if (t.arena) {
+    festiveFir(art, maps.ice.clock, theme);
+    return meetingGround(t, art, maps);
+  }
   const { plain, lit, banner, flag, stake, lamp, hills } = art;
   const rand = random(136 + t.id);
   const at = (s, side, d = 0) => t.at(s, side * (t.half + d));

@@ -5,6 +5,9 @@ import { clearance } from './contact.js';
 export const PLAZA_SIZE = 20;
 export const VOICES = 4;
 export const LOT_ID = 4;
+// Only the padded base is solid. The lowest branches clear the cars
+// and leave the two centre lanes open for a straight launch.
+export const FESTIVE_FIR = { x: 0, z: 0, r: 1.22 };
 export const RINGS = [
   { x: -116, z: -1, r: 32 },
   { x: 116, z: -1, r: 32 },
@@ -47,6 +50,7 @@ export function parkingSpot(slot, spec, others = []) {
   return best;
 }
 export function areaName(x, z) {
+  if (Math.hypot(x - FESTIVE_FIR.x, z - FESTIVE_FIR.z) < 20) return 'У ёлки';
   if (Math.abs(x) < 57 && z > 101) return 'Стоянка';
   if (z < -69 && Math.abs(x) < 106) return 'Змейка';
   for (const p of RINGS)
@@ -163,7 +167,7 @@ export const GATE_POSTS = [-1, 1].flatMap((s) => [
   { x: s * GATE_X, z: GATE_Z, r: 0.82 },
   { x: s * 52, z: GATE_Z + 2, r: 0.83 },
 ]);
-export const ISLANDS = [...GATE_POSTS, ...RINGS.map((p) => ({ x: p.x, z: p.z, r: 1.37 }))];
+export const ISLANDS = [...GATE_POSTS, ...RINGS.map((p) => ({ x: p.x, z: p.z, r: 1.37 })), FESTIVE_FIR];
 
 // Nearest point on a turned car against the tyre stacks protecting the supports.
 // The hit transfers yaw at the actual contact point instead of reversing the car.

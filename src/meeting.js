@@ -109,12 +109,17 @@ export class Meeting {
      <div class="meetIntro">
        <div class="lotCard">
          <div><b>400 × 280 м</b><span>${icon('users')} До ${PLAZA_SIZE} машин</span></div>
-         <svg viewBox="0 0 400 280" role="img" aria-label="Схема площадки">
+         <svg viewBox="0 0 400 280" role="img" aria-label="Схема площадки с новогодней ёлкой в центре">
           <rect x="3" y="3" width="394" height="274" rx="44" stroke-width="5" />
           <g stroke-width="3" stroke-dasharray="7 5"><circle cx="84" cy="139" r="33"/><circle cx="316" cy="139" r="33"/>
             <path d="M82 50 q14 -26 29 0t29 0t29 0t29 0t29 0t29 0t29 0t29 0"/></g>
           <path stroke="#ff6527" stroke-width="10" stroke-dasharray="4 3" d="M137 253q63 17 126 0"/>
-          <g class="lotText"><text x="200" y="30">ЗМЕЙКА</text><text x="200" y="118">СВОБОДНЫЙ</text><text x="200" y="147">ЛЁД</text><text x="200" y="236">СТОЯНКА</text></g>
+          <g class="lotText"><text x="200" y="30">ЗМЕЙКА</text><text x="200" y="95">СВОБОДНЫЙ ЛЁД</text><text x="200" y="236">СТОЯНКА</text></g>
+          <g transform="translate(200 139)" stroke-linejoin="round">
+            <path fill="#146656" stroke="#97f8df" stroke-width="2.5" d="M0-24l-14 18h7l-13 16h9l-14 15h50L11 10h9L7-6h7Z"/>
+            <path stroke="#ffcc58" stroke-width="3" d="M-11-2Q0 5 11-2M-16 12Q0 21 16 12"/>
+            <path stroke="none" fill="#ffcb51" d="M0-36l3 7 7 1-6 5 2 7-6-4-6 4 2-7-6-5 7-1Z"/>
+          </g>
           <g class="lotPins"><circle cx="84" cy="139" r="7"/><circle cx="316" cy="139" r="7"/><path d="M200 174l13 23 -13 -6 -13 6z"/></g>
          </svg>
        </div>

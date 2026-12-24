@@ -235,7 +235,8 @@ export class World {
     this.flakes.snow.visible = false;
     this.driftSnow.mesh.visible = false;
     this.sunShadow.disable();
-    capture.position.set(0, 1.12, 0);
+    // Keep the environment probe outside the tree trunk at the lake centre.
+    capture.position.set(0, 1.12, !show && track.arena ? 32 : 0);
     capture.update(this.renderer, this.scene);
     this.flakes.snow.visible = true;
     this.driftSnow.mesh.visible = true;
@@ -660,6 +661,7 @@ export class World {
     if (!this.show) {
       this.route.userData.cones?.sync();
       this.route.userData.signal?.(state.signal || 0);
+      this.route.userData.firView?.(cam.position, state, mode);
     }
     const arena = this.track?.arena,
       visible = this.visitors;

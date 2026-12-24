@@ -1,4 +1,5 @@
-import { BAYS, GATE_POSTS, RINGS, SLALOM, PLAZA } from './plaza.js';
+import { BAYS, GATE_POSTS, RINGS, SLALOM, PLAZA, FESTIVE_FIR } from './plaza.js';
+import { firPin } from './fir-symbol.js';
 import { PAINT } from './specs.js';
 
 const TAU = Math.PI * 2;
@@ -124,7 +125,11 @@ export class VenueMap {
       label('На лёд ↑', 0, 86, 25);
       label('Стартовая арка', 0, 101, 18);
       label('Кафе и тёплый бокс', 0, 135, 22);
-    } else label('Стоянка', 0, 82);
+    } else {
+      firPin(g, FESTIVE_FIR.x, FESTIVE_FIR.z, 40 * k);
+      label('Ёлка', FESTIVE_FIR.x, FESTIVE_FIR.z + 21);
+      label('Стоянка', 0, 82);
+    }
     g.restore();
   }
   point(c) {

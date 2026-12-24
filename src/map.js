@@ -1,5 +1,6 @@
 import { sampleCourse, sectorProjection } from './cup-guide.js';
-import { BAYS, RINGS, SLALOM } from './plaza.js';
+import { BAYS, RINGS, SLALOM, FESTIVE_FIR } from './plaza.js';
+import { firPin } from './fir-symbol.js';
 import { number } from './math.js';
 import { ZONE_HALF } from './clip-guide.js';
 
@@ -99,6 +100,7 @@ export class MiniMap {
       g.stroke();
     };
     if (this.track.arena) {
+      firPin(g, ...this.pos(FESTIVE_FIR), 20);
       for (const p of RINGS) {
         const [x, z] = this.pos(p);
         const r = this.pos({ x: p.x + p.r, z: p.z })[0] - x;

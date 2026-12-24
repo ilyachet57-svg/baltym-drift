@@ -7,7 +7,8 @@ import { PAINT } from './specs.js';
 import { ParkingView } from './parking-view.js';
 import { FilmCamera } from './film.js';
 import { WiperMotor } from './wiper.js';
-import { BAYS, RINGS, ISLANDS, GATE_Z, GATE_X } from './plaza.js';
+import { BAYS, RINGS, ISLANDS, GATE_Z, GATE_X, FESTIVE_FIR } from './plaza.js';
+import { drawFir } from './fir-symbol.js';
 import { clamp, wrap } from './math.js';
 import { wheelTrack } from './fitment.js';
 import { strapColor, strapX, sunstrip } from './winter-trim.js';
@@ -163,6 +164,7 @@ function field(g, arena, light, signal) {
   }
   g.setLineDash([]);
   for (const p of ISLANDS) {
+    if (p === FESTIVE_FIR) continue;
     disc(g, p.x, p.z, p.r, '#11253d');
     disc(g, p.x, p.z, p.r * 0.71, signal === 5 ? '#55fbb0' : signal ? '#fb3a21' : '#ebfaff');
     disc(g, p.x, p.z, p.r * 0.46, '#21364a');
@@ -466,7 +468,8 @@ export class LightWorld {
       }
     }
     // World-anchored scratches provide a sense of speed on open ice.
-    const distance = Math.min(130, Math.hypot(w, h) / zoom);
+    const viewRange = Math.hypot(w, h) / zoom;
+    const distance = Math.min(130, viewRange);
     g.strokeStyle = dark ? '#d3f0ff1b' : '#ffffff45';
     g.lineWidth = 0.05;
     g.beginPath();
@@ -481,7 +484,10 @@ export class LightWorld {
     g.stroke();
     this.marks(g, car);
     for (const c of others) this.marks(g, c);
-    drawCones(g, this.route.userData.cones, car, Math.hypot(w, h) / zoom);
+    drawCones(g, this.route.userData.cones, car, viewRange);
+    // Draw the canopy behind every car, including the vehicle we follow.
+    if (arena && Math.hypot(car.x - FESTIVE_FIR.x, car.z - FESTIVE_FIR.z) <= viewRange * 0.6 + 22)
+      drawFir(g, this.angle);
     for (const c of others) {
       const v = this.foes.get(c.id);
       if (v) vehicle(g, c, v.cfg, '#10233354', dark, zoom < 6);

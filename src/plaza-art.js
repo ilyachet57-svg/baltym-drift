@@ -78,17 +78,18 @@ function tags(art) {
   return { text, number, finish: () => labels.finish(art.root) };
 }
 
-// All 20 lenses use one mesh. Change the per-vertex colour only when
+// All 24 lenses use one mesh. Change the per-vertex colour only when
 // the timed sequence advances. The covers and support plates stay static.
 function startingLights(art) {
   const { plain, root } = art;
   const face = new Batch(flat({ toneMapped: false }));
   const lenses = [];
-  for (const x of [0, -13, 13, -51.4, 51.4]) {
+  for (const x of [-7.65, 7.65, -13, 13, -51.4, 51.4]) {
     const outside = Math.abs(x) > 25;
     const y = outside ? 4.52 : 5.28,
       z = GATE_Z + (outside ? 2 : 0) + 0.4;
-    if (x === 0) for (const s of [-1, 1]) plain.box(s * 1.24, 5.79, z - 0.22, 0.125, 0.72, 0.12, grey);
+    if (Math.abs(x) < 10)
+      for (const s of [-1, 1]) plain.box(x + s * 1.24, 5.84, z - 0.22, 0.125, 0.86, 0.12, grey);
     plain.box(x, y, z, 3.98, 1.02, 0.29, ink, null, 0.094);
     plain.box(x, y + 0.53, z, 4.04, 0.084, 0.58, snow);
     for (let k = 0; k < 4; k++) {
@@ -148,25 +149,22 @@ function decoratePit(art, signs) {
       lit.box(x, 6.18, z + 0.38 * d, 0.833, 0.206, 0.257, cream);
     }
   }
-  for (const s of [-1, 1]) {
-    plain.pipe([-13.48, 6.54, GATE_Z + s * 0.28], [13.48, 6.54, GATE_Z + s * 0.28], 0.126, grey);
-    plain.pipe([-13.48, 7.48, GATE_Z + s * 0.28], [13.48, 7.48, GATE_Z + s * 0.28], 0.093, grey);
-    for (let i = 0; i < 26; i++) {
-      plain.pipe(
-        [-13 + i, 6.58 + 0.9 * (i % 2), GATE_Z + s * 0.28],
-        [-12 + i, 7.48 - 0.9 * (i % 2), GATE_Z + s * 0.28],
-        0.048,
-        grey,
-        5
-      );
-    }
-    signs.text(s > 0 ? 0 : 1, 0, 6.95, GATE_Z + s * 0.425, 15.9, 2.07, s);
-    for (const k of [-1, 1])
+  // Cantilever the signs over each lane. The middle stays open so the
+  // star and garland are visible from the leading bays before launch.
+  for (const side of [-1, 1]) {
+    const centre = side * 9.74;
+    for (const s of [-1, 1]) {
+      const z = GATE_Z + s * 0.28;
+      for (const h of [6.54, 7.48])
+        plain.pipe([side * 5.16, h, z], [side * 14.32, h, z], 0.108, grey);
+      plain.pipe([side * 12.95, 4.42, z], [side * 9.9, 6.54, z], 0.095, navy);
+      signs.text(s > 0 ? (side < 0 ? 0 : 5) : 1, centre, 6.95, GATE_Z + s * 0.425, 9.24, 1.39, s);
       for (let j = 0; j < 4; j++)
-        lit.box(k * (8.58 + 0.55 * j), 6.49, GATE_Z + s * 0.318, 0.34, 0.18, 0.18, s > 0 ? teal : cream);
+        lit.box(side * (10.17 + 0.55 * j), 6.08, GATE_Z + s * 0.318, 0.34, 0.18, 0.18, s > 0 ? teal : cream);
+    }
+    plain.box(centre, 6.95, GATE_Z, 9.38, 1.51, 0.8, navy);
+    plain.box(centre, 7.75, GATE_Z, 9.44, 0.115, 0.858, snow);
   }
-  plain.box(0, 6.95, GATE_Z, 16.03, 2.142, 0.8, navy);
-  plain.box(0, 8.04, GATE_Z, 16.06, 0.115, 0.858, snow);
   // Strings of incandescent bulbs sag between the masts, clear of the cars.
   const string = (x, z, X, Z, y) => {
     const pieces = Math.ceil(Math.hypot(X - x, Z - z) / 1.06);

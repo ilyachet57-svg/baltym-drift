@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLACES, TRACKS } from '../src/tracks.js';
 import { STEP, Car } from '../src/physics.js';
+import { CARS } from '../src/specs.js';
 import { Run } from '../src/session.js';
 import { clearance, collide } from '../src/contact.js';
 import { Statistics, snapshot } from '../src/stats.js';
 import { newProfile, reward } from '../src/profile.js';
 import { Tape } from '../src/motion.js';
 import { validRoster, CODE, RemoteDriver } from '../src/netcode.js';
-import { BAYS, PARKING, PLAZA, PLAZA_SIZE, LOT_ID, ISLANDS, areaName, pressPost } from '../src/plaza.js';
+import { BAYS, PARKING, PLAZA, PLAZA_SIZE, LOT_ID, ISLANDS, FESTIVE_FIR, areaName, pressPost } from '../src/plaza.js';
 import { MeetRelay, lotPacket, lotState, PUBLIC_CODE, sanitizeTalk } from '../src/meetnet.js';
 
 const still = { gas: 0, brake: 0, hand: 0, steer: 0 };
@@ -40,7 +41,11 @@ test('free ice is a separate venue with a continuous rounded snow bank, no inner
   assert.equal(areaName(20, -92), 'Змейка');
   assert.equal(areaName(-144, 5), 'Западный круг');
   assert.equal(areaName(117, 20), 'Восточный круг');
-  assert.equal(areaName(0, 0), 'Свободный лёд');
+  assert.equal(areaName(0, 0), 'У ёлки');
+  assert.equal(areaName(8, -9), 'У ёлки');
+  assert.equal(areaName(0, -28), 'Свободный лёд');
+  assert.ok(ISLANDS.includes(FESTIVE_FIR));
+  assert.deepEqual([FESTIVE_FIR.x, FESTIVE_FIR.z], [PLAZA.cx, PLAZA.cz]);
 });
 test('twenty arrivals on the same tick occupy independent spaces; blocked bay assigned to a safe reserve', () => {
   const relay = new MeetRelay(),
@@ -91,6 +96,20 @@ test('all twenty bays have a straight exit, even when the entire parking lot lau
         assert.ok(clearance(convoy[a].car, convoy[b].car) > 0.45, 'converging lanes ' + a + ' ' + b);
   }
   assert.ok(convoy.every((r) => r.car.z < -85 && r.touches === 0));
+});
+test('all car bodies pass on either side of the fir from both rows of centre bays', () => {
+  for (const slot of [0, 1, PLAZA_SIZE, PLAZA_SIZE + 1]) {
+    for (const model of CARS.keys()) {
+      const run = new Run(PLAZA, { model }, slot % PLAZA_SIZE, 'online');
+      run.car.reset(PARKING[slot]);
+      run.car.parked = true;
+      for (let i = 0; i < 1800 && run.car.z > -15; i++) {
+        run.step({ ...still, gas: 1 });
+        assert.ok(!run.onEdge);
+      }
+      assert.ok(run.car.z <= -15 && run.touches === 0, 'bay ' + slot + ', model ' + model);
+    }
+  }
 });
 test('both directions earn for the first arc, but holding lock cannot farm the plaza or repeat payouts', () => {
   for (const steer of [-1, 1]) {
