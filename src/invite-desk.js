@@ -53,7 +53,7 @@ class InviteDesk {
     this.relay = true;
     if (!globalThis.crypto?.subtle || typeof WebSocket !== 'function') return this.error('unsupported');
     this.show('<p>Тестовый режим для двоих. Работает и без прямой связи. Есть чат, микрофон выключен.</p>' +
-      '<small>При создании или входе игра подключится к тестовому серверу Mosquitto или EMQX. Он увидит IP и объём трафика. Игра шифрует заезд и чат до отправки.</small>' +
+      '<small>При создании или входе игра проверит два тестовых сервера, Mosquitto и EMQX. Они увидят IP и объём трафика. Игра шифрует заезд и чат до отправки.</small>' +
       button('host', 'Создать приглашение', 'primary') +
       input('Или вставь приглашение друга', 'PAIR1') + button('accept', 'Войти в пару') +
       '<small>В приглашении ключ пары. Отправляй его только напарнику. Работа тестовых серверов не гарантирована.</small>');
@@ -64,10 +64,10 @@ class InviteDesk {
     noteNetwork(this.relay ? 'mqtt' : 'invite', reason === 'unsupported' ? (this.relay ? 'unavailable' : 'browser-incompatible') : reason);
     const message = reason === 'unsupported' ? (this.relay ? 'Этот браузер не поддерживает защищённую пару.' : unsupported) :
       reason === 'expired' ? 'Время вышло. Создайте новое приглашение.' :
-      this.relay ? 'Нет связи с парой. Ведущий может создать новое приглашение на другом сервере.' :
+      this.relay ? 'Нет связи с парой. Проверьте, что у ведущего открыта игра, и создайте новое приглашение.' :
       'Прямая связь не установлена. Сеть может не пропускать соединения между телефонами.';
     this.show('<p class="warning">' + message + '</p>' +
-      (this.relay && reason === 'unsupported' ? '' : button('relay', this.relay ? 'Поменять сервер' : 'Пара через MQTT')) +
+      (this.relay && reason === 'unsupported' ? '' : button('relay', this.relay ? 'Повторить подключение' : 'Пара через MQTT')) +
       (reason === 'unsupported' ? '' : button('invite', 'Начать заново')) + networkReport());
   }
   note(text, warning = false) {
@@ -115,10 +115,7 @@ class InviteDesk {
       const Transport = this.relay ? PairRelay : DirectInvite;
       const session = this.session = new Transport({
         first: this.first || 0,
-        onAttempt: i => {
-          this.first = (i + 1) % pairBrokers.length;
-          this.note('Подключение · ' + new URL(pairBrokers[i]).hostname);
-        },
+        onAttempt: () => this.note('Проверяем оба сервера…'),
         onOpen: conn => this.opened(conn, host),
         onError: reason => this.error(reason),
       });
@@ -127,10 +124,11 @@ class InviteDesk {
       this.until = Date.now() + lifetime;
       this.timer = setTimeout(() => this.error('expired'), lifetime);
       if (this.relay) {
+        this.first = (session.broker + 1) % pairBrokers.length;
         this.show(host
           ? '<p>Отправь другу в личку. Он выбирает «Пара через MQTT» и вставляет приглашение. На вход 4 минуты.</p>' +
             output('Скопировать приглашение') + '<strong>Ждём напарника…</strong>' +
-            button('relay', 'Сменить сервер и начать заново', 'textButton')
+            button('relay', 'Создать другое приглашение', 'textButton')
           : '<strong>Ждём ведущего…</strong>');
         if (host) $('directOut').value = text;
         return;

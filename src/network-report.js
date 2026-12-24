@@ -43,7 +43,7 @@ function advice() {
   if (values.every(healthy)) return 'Последние проверки прошли успешно.';
   if (values.includes('offline')) return 'Подключись к интернету и повтори попытку.';
   if (latest.has('mqtt') && !healthy(latest.get('mqtt')))
-    return 'Попроси ведущего сменить сервер и прислать новое приглашение. Предыдущее перестанет работать.';
+    return 'Оба сервера проверяются автоматически. Попроси ведущего открыть игру и прислать новое приглашение.';
   const noList = unreachable(rooms);
   if (unreachable(cloud) && (noList || unreachable(latest.get('relay'))))
     return (noList ? 'Нет ответа от облака и списка комнат.' : 'Нет ответа от облака и сервера комнат.') +

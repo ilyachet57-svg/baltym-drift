@@ -3,7 +3,8 @@ import { roomCode } from './netcode.js';
 import { PUBLIC_CODE } from './meetnet.js';
 
 // Voluntary test mode only. No account, voice, cloud or directory traffic.
-// Each invitation pins the broker. Both ends must join the SAME broker.
+// The digit is a preference, not proof that both networks reach that broker.
+// Only an authenticated exchange between these two pilots selects a route.
 export const pairBrokers = [
   'wss://test.mosquitto.org:8081/mqtt',
   'wss://broker.emqx.io:8084/mqtt',
@@ -35,6 +36,7 @@ export class PairRelay {
     this.sequence = this.received = this.pending = this.outgoing = 0;
     this.inbox = this.outbox = Promise.resolve();
     this.listeners = new Map();
+    this.links = new Map();
     this.nextPose = 0;
   }
   async offer() {
@@ -49,8 +51,10 @@ export class PairRelay {
     if (token(key) !== m[2]) throw invalid();
     await this.connect(key, false, +m[1]);
     // The host subscribed before issuing the invitation.
-    this.post({ hello: this.id });
-    this.hello = setInterval(() => this.post({ hello: this.id }), 2100);
+    this.post({ hello: this.id }, this.link);
+    this.hello = setInterval(() => {
+      for (const link of this.links.keys()) this.post({ hello: this.id }, link);
+    }, 1400);
     this.deadline = setTimeout(() => this.close('timeout'), 13000);
   }
   async connect(secret, host, first) {
@@ -65,31 +69,46 @@ export class PairRelay {
     const send = prefix + (host ? 'h' : 'g'), listen = prefix + (host ? 'g' : 'h');
     this.aad = bytes.encode(send);
     this.remoteAAD = bytes.encode(listen);
-    for (let i = 0; i < (host ? pairBrokers.length : 1); i++) {
-      if (this.phase === 'closed') throw Error('cancelled');
+    if (this.phase === 'closed') { this.key = null; throw Error('cancelled'); }
+    await Promise.all(pairBrokers.map(async (_, i) => {
       const broker = (first + i) % pairBrokers.length;
       this.onAttempt?.(broker);
-      const link = this.link = new MqttLink({
-        onData: data => { if (this.link === link) this.receive(data); },
-        onClose: () => { if (this.link === link && this.phase !== 'connecting') this.close('network'); },
+      const link = new MqttLink({
+        onData: data => { if (this.links.has(link) && this.phase !== 'connecting') this.receive(data, link); },
+        onClose: () => {
+          if (!this.links.delete(link) || this.phase === 'connecting') return;
+          if (!this.links.size) return this.close('network');
+          if (this.link === link) this.link = this.links.keys().next().value;
+        },
       });
+      this.links.set(link, broker);
+      let timer;
       try {
         const timeout = new Promise((_, reject) => {
-          this.deadline = setTimeout(() => reject(Error('timeout')), 4700);
+          timer = setTimeout(() => reject(Error('timeout')), 4700);
         });
         await Promise.race([link.open(pairBrokers[broker], listen, send), timeout]);
-        if (this.phase === 'closed') throw Error('cancelled');
-        this.phase = 'waiting';
-        this.broker = broker;
-        return;
       } catch {
+        this.links.delete(link);
         link.close();
-        if (this.phase === 'closed') throw Error('cancelled');
-      } finally { clearTimeout(this.deadline); }
-    }
-    throw Error('network');
+      } finally { clearTimeout(timer); }
+    }));
+    if (this.phase === 'closed') throw Error('cancelled');
+    if (!this.links.size) throw Error('network');
+    this.link = this.links.keys().next().value;
+    this.broker = this.links.get(this.link);
+    this.phase = 'waiting';
   }
-  post(content) {
+  choose(link) {
+    this.link = link;
+    this.broker = this.links.get(link);
+    for (const other of this.links.keys()) {
+      if (other === link) continue;
+      this.links.delete(other);
+      other.close();
+    }
+  }
+  post(content, link = this.link) {
     if (this.phase === 'closed' || this.closing) return false;
     if (this.outgoing > 20) {
       this.close('network');
@@ -104,11 +123,12 @@ export class PairRelay {
       const frame = new Uint8Array(12 + data.byteLength);
       frame.set(iv);
       frame.set(new Uint8Array(data), 12);
-      if (this.phase !== 'closed' && !this.link.send(frame)) this.close('network');
+      if (!this.links.has(link)) return;
+      if (!link.send(frame) && this.links.has(link)) this.close('network');
     }).catch(() => this.close('failed')).finally(() => this.outgoing--);
     return true;
   }
-  receive(frame) {
+  receive(frame, link) {
     if (this.pending >= 24 || frame.length < 29 || frame.length > 16384 || this.phase === 'closed') return;
     this.pending++;
     this.inbox = this.inbox.then(async () => {
@@ -120,15 +140,17 @@ export class PairRelay {
         }, this.key, frame.slice(12));
         envelope = JSON.parse(utf8.decode(data));
       } catch { return; }
-      if (this.phase === 'closed' || !Array.isArray(envelope)) return;
+      if (!this.links.has(link) || !Array.isArray(envelope)) return;
       const [seq, content] = envelope;
       if (!Number.isSafeInteger(seq) || seq <= this.received || !content) return;
       if (this.host && isPeer(content.hello) && (!this.peer || this.peer === content.hello)) {
+        this.choose(link);
         this.received = seq;
         this.post({ accept: content.hello, from: this.id, code: this.code });
         if (this.phase === 'waiting') this.opened(content.hello);
       } else if (!this.host && this.phase === 'waiting' && content.accept === this.id &&
         isPeer(content.from) && /^[A-Z2-9]{6}$/.test(content.code) && content.code !== PUBLIC_CODE) {
+        this.choose(link);
         this.received = seq;
         this.code = content.code;
         this.opened(content.from);
@@ -180,7 +202,8 @@ export class PairRelay {
     this.phase = 'closed';
     clearInterval(this.hello);
     clearTimeout(this.deadline);
-    this.link?.close();
+    for (const link of this.links.keys()) link.close();
+    this.links.clear();
     this.key = null;
     if (previous === 'open') this.emit('close');
     else if (reason) this.onError?.(reason);

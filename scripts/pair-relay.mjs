@@ -1,5 +1,6 @@
 // From the game root: node scripts/pair-relay.mjs [--webkit] [--fallback]
-// Two independent browsers. The MQTT broker only exists here, in memory.
+// Two independent browsers. Both MQTT brokers exist only here, in memory.
+// --fallback rejects the advertised broker for the guest only.
 // Browser traffic cannot leave localhost. No session, chat or wire data is logged.
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,8 @@ import { createServer } from 'vite';
 
 const guestEngine = process.argv.includes('--webkit') ? webkit : chromium;
 const fallback = process.argv.includes('--fallback');
-let unavailable = 0;
+const expectedPaths = fallback ? 1 : 2;
+let unavailable = 0, selected;
 const server = await createServer({
   cacheDir: join(tmpdir(), 'baltym-pair-relay-vite'),
   server: { host: '127.0.0.1', port: 5687, strictPort: false, hmr: false, open: false, watch: null },
@@ -17,7 +19,7 @@ const server = await createServer({
 const brokers = ['wss://test.mosquitto.org:8081/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 const names = ['Север710', 'Метель923'];
 const chat = ['На вторую дугу вместе?', 'Держу дверь справа'];
-const pilots = [], clients = [], errors = [], wire = [];
+const pilots = [], clients = [], errors = [], wire = [], hellos = new Map();
 let base, phase = 'start';
 const tap = (page, action) => page.locator('[data-action="' + action + '"]:visible').first().tap();
 
@@ -30,8 +32,45 @@ function readTopic(data, pos) {
   return { topic, end };
 }
 
+async function until(predicate) {
+  for (let i = 0; i < 80 && !predicate(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+  assert.ok(predicate());
+}
+
+function deliver(sender, topic, frame) {
+  for (const dest of clients) {
+    if (dest.closed || dest.url !== sender.url || !dest.topics.has(topic)) continue;
+    assert.ok(dest.pilot !== sender.pilot);
+    dest.delivered++;
+    dest.ws.send(frame);
+  }
+}
+
+// Hold the first greeting just long enough for both guest subscriptions
+// to publish. Deliver the two greetings concurrently to exercise the race.
+// The first host reply selects the broker. Keep all payloads opaque.
+function publish(c, frame, topic) {
+  c.published++;
+  if (!selected && c.pilot.guest) {
+    // The guest may repeat a greeting on its preferred broker while waiting.
+    // There are no game packets until the first acceptance is delivered.
+    c.greetings++;
+    if (hellos.has(c.url)) return;
+    hellos.set(c.url, { c, frame, topic });
+    if (hellos.size === expectedPaths) {
+      for (const hello of hellos.values()) deliver(hello.c, hello.topic, hello.frame);
+    }
+    return;
+  }
+  if (!selected) {
+    assert.ok(!c.pilot.guest && hellos.size === expectedPaths && hellos.has(c.url));
+    selected = c.url;
+  }
+  assert.ok(c.url === selected, 'unexpected PUBLISH on the spare socket');
+  deliver(c, topic, frame);
+}
+
 // Accept MQTT 3.1.1 clean connections, exact subscriptions and QoS 0.
-// Forward the original PUBLISH packet without unpacking the game payload.
 function packet(c, frame, data) {
   const op = frame[0];
   if (op === 0x10) {
@@ -55,11 +94,7 @@ function packet(c, frame, data) {
   if (op === 0x30) {
     const { topic, end } = readTopic(data, 0);
     assert.ok(data.length > end);
-    c.published++;
-    for (const dest of clients) {
-      if (!dest.closed && dest.url === c.url && dest.topics.has(topic)) dest.ws.send(frame);
-    }
-    return;
+    return publish(c, frame, topic);
   }
   if (op === 0xc0 && !data.length) return c.ws.send(Buffer.from([0xd0, 0]));
   assert.ok(op === 0xe0 && !data.length);
@@ -88,17 +123,19 @@ function consume(c, bytes) {
 
 function mockSocket(ws, pilot) {
   const url = new URL(ws.url());
-  if (url.origin === base.replace('http:', 'ws:')) return ws.close(); // Vite development socket
+  // Vite may also try its preferred port when the chosen port differs.
+  if (url.protocol === 'ws:' && url.hostname === '127.0.0.1' && url.pathname === '/') return ws.close();
   if (!pilot.allowed || !brokers.includes(ws.url())) {
     errors.push(brokers.includes(ws.url()) ? 'early broker request' : 'unexpected socket');
     return ws.close();
   }
-  if (fallback && ws.url() === brokers[0]) {
+  pilot.attempts.push(ws.url());
+  if (pilot.guest && fallback && ws.url() === pilot.advertised) {
     unavailable++;
     return ws.close();
   }
   const client = {
-    ws, url: ws.url(), pilot, topics: new Set(), pending: Buffer.alloc(0), published: 0,
+    ws, url: ws.url(), pilot, topics: new Set(), pending: Buffer.alloc(0), published: 0, delivered: 0, greetings: 0,
   };
   clients.push(client);
   ws.onClose(() => { client.closed = true; return ws.close(); });
@@ -116,7 +153,7 @@ async function pilot(engine, i) {
     args: ['--mute-audio', '--disable-background-networking', '--disable-background-timer-throttling',
       '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   } : {});
-  const user = { browser, allowed: false };
+  const user = { browser, guest: i === 1, allowed: false, attempts: [] };
   pilots.push(user);
   const page = user.page = await browser.newPage({
     locale: 'ru-RU', viewport: i ? { width: 390, height: 844 } : { width: 844, height: 390 },
@@ -179,8 +216,10 @@ function checkWire(code, room) {
   for (const frame of wire) {
     for (const marker of forbidden) assert.ok(!frame.includes(marker), 'private data in MQTT');
   }
-  assert.equal(clients.length, 2);
-  assert.ok(clients.every(c => c.connected && c.subscribed && c.published && !c.pending.length));
+  assert.equal(clients.length, 2 + expectedPaths);
+  assert.ok(clients.every(c => c.connected && c.subscribed && !c.pending.length));
+  for (const other of clients.filter(c => c.url !== selected))
+    assert.equal(other.published, other.greetings);
 }
 
 try {
@@ -200,11 +239,13 @@ try {
   await host.page.waitForFunction(() => document.querySelector('#directOut')?.value?.trim());
   const invite = (await host.page.locator('#directOut').inputValue()).trim();
   assert.ok(/^PAIR1-[01]-[\w-]{43}$/.test(invite));
-  assert.equal(Number(invite[6]), Number(fallback));
+  guest.advertised = brokers[Number(invite[6])];
+  await until(() => clients.length === 2 && clients.every(c => c.subscribed && !c.closed));
+  assert.deepEqual([...host.attempts].sort(), [...brokers].sort());
+  assert.ok(clients.every(c => c.pilot === host && !c.published));
   phase = 'guest accepts';
   await guest.page.locator('#directIn').fill(invite);
-  assert.equal(clients.length, 1);
-  assert.ok(clients[0].pilot === host && clients[0].url === brokers[Number(invite[6])]);
+  assert.equal(guest.attempts.length, 0);
   guest.allowed = true;
   await tap(guest.page, 'direct-accept');
   const pages = [host.page, guest.page];
@@ -217,6 +258,15 @@ try {
   }
   const room = await host.page.evaluate(() => window.baltym.network.code);
   assert.ok(/^[A-Z2-9]{6}$/.test(room) && room === await guest.page.evaluate(() => window.baltym.network.code));
+  phase = 'one shared broker and no spare sockets';
+  assert.deepEqual([...guest.attempts].sort(), [...brokers].sort());
+  assert.equal(hellos.size, expectedPaths);
+  if (fallback) assert.notEqual(selected, guest.advertised);
+  await until(() => clients.filter(c => !c.closed).length === 2);
+  const playing = clients.filter(c => !c.closed);
+  assert.ok(playing.every(c => c.url === selected && c.subscribed && c.published && c.delivered));
+  assert.notEqual(playing[0].pilot, playing[1].pilot);
+  const before = playing.map(c => c.delivered);
   phase = 'encrypted chat';
   for (const page of pages) await tap(page, 'race-chat');
   await say(host.page, guest.page, chat[0]);
@@ -233,6 +283,7 @@ try {
       Math.hypot(state[4], state[5]) > 200 && +document.getElementById('kmh')?.textContent > 8;
   })));
   for (const page of pages) await page.keyboard.up('w');
+  assert.ok(playing.every((c, i) => !c.closed && c.delivered > before[i] + 4));
   phase = 'exit';
   await tap(guest.page, 'exit');
   await tap(guest.page, 'leave');
@@ -241,12 +292,12 @@ try {
     assert.deepEqual(await page.evaluate(() => [window.rtcCalls, window.mediaCalls]), [0, 0]);
   }
   phase = 'check socket shutdown and privacy';
-  for (let i = 0; i < 30 && clients.some(c => !c.closed); i++) await new Promise(resolve => setTimeout(resolve, 50));
-  assert.ok(clients.every(c => c.closed));
+  await until(() => clients.every(c => c.closed));
   assert.equal(unavailable, Number(fallback));
   checkWire(invite, room);
   assert.deepEqual(errors, []);
-  console.log('Chromium +', guestEngine.name(), 'OK: opt-in, lobby, chat, motion, exit,',
+  console.log('Chromium +', guestEngine.name(), fallback ? 'guest fallback' : 'parallel hello',
+    'OK: opt-in, spare sockets closed, one game route, lobby, chat, motion, exit,',
     wire.length, 'local MQTT packets, no plain nicknames, chat or invitation secret, no WebRTC or mic');
 } catch (e) {
   // Avoid Playwright traces, application text, MQTT payloads or invite material in logs.
