@@ -103,6 +103,7 @@ function readWallet(w) {
 }
 const wallOwner='baltym-cup-profile-v1';
 const guestItems='baltym-guest-parts-v25';
+const beforeSwitch='baltym-local-before-switch-v1';
 function unpack(data, token) {
   const base = normalizeProgress(data?.snapshot);
   if (!data || !/^[0-9A-Z]{16}$/.test(data.id) || !/^[0-9A-Z]{48}$/.test(token) ||
@@ -165,6 +166,75 @@ export class Cloud {
     } catch {
       this.setStatus('Нет доступа к памяти устройства');
     }
+  }
+  localCopy() {
+    try { return normalizeProgress(JSON.parse(this.store.getItem(beforeSwitch))); }
+    catch { return null; }
+  }
+  restoreLocal() {
+    const backup = this.localCopy();
+    if (!backup || this.account || this.store.getItem(marker)) throw Error('invalid');
+    if (!applyProgress(backup, this.profile, this.store, this.stats)) throw Error('storage');
+    this.store.removeItem(beforeSwitch);
+    this.store.removeItem(wallOwner);
+    this.store.removeItem(guestItems);
+    this.setStatus('');
+    return backup.profile;
+  }
+  // A conflict is a switch, never a merge. Require the previous garage to
+  // have reached the cloud first. Preserve a local guest for later recovery.
+  switchReady() {
+    const a = this.account;
+    if (!a) return !this.store?.getItem(marker);
+    return this.active() && !this.busy && !this.joining && !this.deferred &&
+      !!this.verifiedAt && !!a.rev && same(a.base, this.read());
+  }
+  async openLinked(data) {
+    const target = unpack(data, data.token);
+    if (!target.telegram || !this.store) throw Error('invalid');
+    if (!this.switchReady()) throw Error('pending-switch');
+    if (!target.base) {
+      if (this.account || this.store.getItem(wallOwner)) throw Error('empty-switch');
+      return this.connect(data);
+    }
+    const previous = this.account, local = this.read();
+    const oldMarker = this.store.getItem(marker), oldOwner = this.store.getItem(wallOwner);
+    const rollback = (key,value) => value == null ? this.store.removeItem(key) : this.store.setItem(key,value);
+    try {
+      if (local && !previous && !oldOwner && !this.localCopy())
+        this.store.setItem(beforeSwitch,JSON.stringify(local));
+      await this.device(target.id,target);
+      if (!this.switchReady() || this.account !== previous || !same(local,this.read()) ||
+          this.store.getItem(marker) !== oldMarker) throw Error('pending-switch');
+      if (this.profile.enrolled) {
+        try {
+          this.store.setItem(marker,target.id);
+          this.store.setItem(wallOwner,target.id);
+          if (!applyProgress(target.base,this.profile,this.store,this.stats)) throw Error('storage');
+        } catch (e) {
+          rollback(marker,oldMarker);
+          rollback(wallOwner,oldOwner);
+          throw e;
+        }
+      }
+    } catch (e) {
+      if (e.message === 'pending-switch') throw e;
+      throw Error('storage');
+    }
+    clearTimeout(this.timer);
+    this.account = target;
+    this.joining = !this.profile.enrolled;
+    this.pending = this.joining ? target.base : null;
+    this.verifiedAt = Date.now();
+    this.again = this.pull = this.deferred = false;
+    this.syncFailure = null;
+    this.retry = 0;
+    if (previous && previous.id !== target.id) {
+      this.device(previous.id,null).catch(() => {});
+      this.request('logout',{token:previous.token}).catch(() => {});
+    }
+    this.setStatus(this.joining ? 'Подключено' : 'Сохранено в облаке');
+    return target.base.profile;
   }
   async connect(data) {
     const a = unpack(data, data.token);

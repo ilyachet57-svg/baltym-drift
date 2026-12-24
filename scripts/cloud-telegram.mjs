@@ -78,7 +78,7 @@ async function exercise(engine) {
     }
     if (p.action === 'telegram') {
       const fault = faults[auth++];
-      if (Object.keys(p).sort().join() !== 'action,idToken,nonce' || p.idToken !== 'fixture-token-' + auth ||
+      if (p.allowChoice !== true || Object.keys(p).sort().join() !== 'action,allowChoice,idToken,nonce' || p.idToken !== 'fixture-token-' + auth ||
           p.nonce !== nonce || submitted.has(p.nonce)) violations.push('stale or unexpected login request');
       submitted.add(p.nonce);
       return fault ? reply({ ok: false }, fault[0], {

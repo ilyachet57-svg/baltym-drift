@@ -14,6 +14,8 @@ export const cloudField = () => `<button type="button" id="cloudOpen" aria-contr
   <small id="cloudDetail">Прогресс только на устройстве</small></span><strong id="cloudAction">Войти</strong></button>
   <section id="cloudPanel" aria-label="Облачное сохранение" hidden></section>`;
 const message = (e, restoring) => {
+  if (e?.message === 'pending-switch') return 'Сначала дождись сохранения текущего гаража в облаке. Затем повтори вход.';
+  if (e?.message === 'empty-switch') return 'В этом профиле пока нет сохранения. Текущий гараж остался на месте.';
   if (telegramIssue(e?.loginReason)) return telegramIssue(e.loginReason);
   if (e?.message === 'storage') return 'Разреши хранение данных на этом устройстве и попробуй снова.';
   if (e?.message === 'timeout') return 'Telegram не подтвердил вход вовремя. Повтори вход.';
@@ -263,6 +265,23 @@ export class CloudPanel {
       if (a.telegram) return;
     } else {
       $('cloudEnter').onclick = () => this.enter();
+      const backup = cloud.localCopy();
+      if (backup && !cloud.account && cloud.profile.enrolled) {
+        $('cloudEnter').insertAdjacentHTML('beforebegin', action('LocalCopy','Вернуть гостевой гараж'));
+        $('cloudLocalCopy').onclick = () => {
+          this.draw('Гостевой гараж', '<b id="cloudGuestName"></b><p>Откроем копию с этого устройства. Облачные профили останутся без изменений.</p>' +
+            action('LocalRestore','Вернуть гостевой гараж','primary') + action('Done','Отмена'));
+          $('cloudGuestName').textContent = backup.profile.name + ' · Круги ' + backup.profile.laps;
+          $('cloudDone').onclick = () => this.menu();
+          $('cloudLocalRestore').onclick = e => this.task(e.currentTarget, () => {
+            const profile = cloud.restoreLocal();
+            $('nickname').value = profile.name;
+            $('pilotCountry').value = profile.country || 'skip';
+            chooseAvatar('avatar',profile.avatar);
+            this.close();
+          });
+        };
+      }
       $('cloudCreate').onclick = (e) => this.task(e.currentTarget, async (t) => {
         const result = await cloudRequest('create');
         if (this.current(t)) this.created(result);
@@ -349,8 +368,9 @@ export class CloudPanel {
       }, turn.popup.signal);
       if (!this.current(turn)) return;
       button.textContent = 'Проверяем вход…';
-      const result = await cloudRequest('telegram', {idToken:data.id_token, nonce, token:account?.token});
+      const result = await cloudRequest('telegram', {idToken:data.id_token, nonce, token:account?.token, allowChoice:true});
       if (!this.current(turn)) return;
+      if (result?.profiles) return this.linkedProfiles(result);
       if (account) {
         await this.cloud.sync(true);
         if (this.current(turn)) this.menu();
@@ -358,6 +378,49 @@ export class CloudPanel {
       else await this.accept(result);
     }).finally(() => {
       if (this.current(turn)) this.prepareTelegram(turn, account);
+    });
+  }
+  linkedProfiles({pick,profiles}) {
+    if (!/^[0-9A-Z]{48}$/.test(pick) || !Array.isArray(profiles) ||
+        ![1,2].includes(profiles.length) || !profiles.every(p => /^[0-9A-Z]{16}$/.test(p?.id))) throw Error('invalid');
+    const multiple = profiles.length > 1;
+    const title = multiple ? 'Выбери гараж' : 'Профиль найден';
+    const hint = multiple ? 'У этого Telegram два сохранения. Выбери, с какого продолжить.' :
+      'Этот Telegram уже привязан к профилю. Войти в него?';
+    const turn = this.draw(title, '<p>' + hint + '</p><div class="cloudChoices"></div>' +
+      '<small>Гаражи, Шипы и покупки останутся раздельными.' +
+      (this.cloud.active() ? ' Для возврата в текущий профиль понадобится прежний способ входа.' : '') +
+      '</small>' + action('CancelPick','Отмена'));
+    const group = $('cloudPanel').querySelector('.cloudChoices');
+    $('cloudCancelPick').onclick = () => this.menu();
+    profiles.forEach((p,index) => {
+      const card = document.createElement('div');
+      card.className = 'cloudChoice';
+      card.innerHTML = '<div><strong></strong><small></small></div>' +
+        action('Pick' + index, multiple ? 'Войти' : 'Войти в привязанный профиль','chooseLinked');
+      group.append(card);
+      card.querySelector('strong').textContent = p.name || 'Профиль без заездов';
+      const source = p.source === 'web' ? 'Браузер' : p.source === 'mini' ? 'Mini App' : 'Telegram';
+      const last = p.updated ? new Date(p.updated).toLocaleDateString('ru-RU',{day:'numeric', month:'short'}) : '';
+      card.querySelector('small').textContent = [source, 'Круги ' + p.laps, last, '№…' + p.id.slice(-4)].filter(Boolean).join(' · ');
+      const button = $('cloudPick' + index);
+      button.setAttribute('aria-label', button.textContent + ' · ' + (p.name || source));
+      button.onclick = () => this.task(button, async () => {
+        if (!this.cloud.switchReady()) throw Error('pending-switch');
+        $('cloudBack').disabled = $('cloudCancelPick').disabled = true;
+        try {
+          const result = await cloudRequest('chooseTelegram',{pick,id:p.id});
+          if (!this.current(turn)) return;
+          if (result?.id !== p.id || !result.telegram) throw Error('invalid');
+          await this.accept(result,true);
+        } catch (e) {
+          if (!this.current(turn)) return;
+          this.menu();
+          this.error(e.status === 401 ? 'Выбор профиля истёк. Подтверди вход через Telegram ещё раз.' : message(e));
+        } finally {
+          if (this.current(turn)) $('cloudBack').disabled = $('cloudCancelPick').disabled = false;
+        }
+      });
     });
   }
   created(result) {
@@ -414,10 +477,10 @@ export class CloudPanel {
     $('cloudName').textContent = data.profile.name;
     $('cloudConfirm').onclick = e => this.task(e.currentTarget, () => this.accept(result));
   }
-  async accept(result) {
+  async accept(result, separate = false) {
     const turn = this.turn;
     $('cloudBack').disabled = true;
-    const profile = await this.cloud.connect(result).finally(() => {
+    const profile = await (separate ? this.cloud.openLinked(result) : this.cloud.connect(result)).finally(() => {
       if (this.current(turn)) $('cloudBack').disabled = false;
     });
     if (!this.current(turn)) return;

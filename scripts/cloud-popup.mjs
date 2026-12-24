@@ -66,7 +66,7 @@ async function exercise(browser, scenario) {
     if (p.action === 'telegram') {
       auth++;
       if (auth !== 1 || !expected || p.nonce !== nonce || p.idToken !== expected ||
-          Object.keys(p).sort().join() !== 'action,idToken,nonce') {
+          p.allowChoice !== true || Object.keys(p).sort().join() !== 'action,allowChoice,idToken,nonce') {
         errors.push('untrusted or duplicate result');
         return reply({ok:false}, 401);
       }

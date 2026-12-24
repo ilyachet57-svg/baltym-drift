@@ -126,6 +126,22 @@
 }
 #cloudPanel button:not(.primary) {background:#29425a}
 #cloudPanel button:disabled {opacity:.67}
+#cloudPanel .cloudChoices {display:grid;gap:9px;min-width:0}
+#cloudPanel .cloudChoice {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px;border:1px solid #5997bd80;border-radius:12px;
+  background:linear-gradient(110deg,#133450,#10263c);
+}
+#cloudPanel .cloudChoice:only-child {display:grid;grid-template-columns:1fr}
+#cloudPanel .cloudChoice strong {display:block;overflow-wrap:anywhere;font-size:18px}
+#cloudPanel .cloudChoice small {display:block;color:#b8d5e8;margin-top:3px;line-height:1.35}
+#cloudPanel .chooseLinked {background:#0873ac;min-width:84px;white-space:normal;line-height:1.2}
+#cloudPanel .chooseLinked:active {background:#0e92c7}
+@media(max-height:460px){
+  #cloudPanel .cloudChoice {padding:6px 9px;gap:6px}
+  #cloudPanel .cloudChoices {gap:5px}
+  #cloudPanel .cloudChoice strong {font-size:15px}
+}
 #cloudPanel #cloudBack {
   background:transparent;
   padding:4px;

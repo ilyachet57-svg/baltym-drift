@@ -86,6 +86,41 @@ function browser(p = pilot()) {
   return view;
 }
 
+test('choosing a linked garage keeps guest progress recoverable and never combines scores', async t => {
+  const api = service(t, saved('Облако'));
+  const {cloud} = browser({...pilot('Гость'),laps:345,credits:30000});
+  await cloud.openLinked({...api.read(),telegram:true});
+  assert.equal(cloud.profile.name,'Облако');
+  assert.equal(cloud.profile.laps,api.snapshot.profile.laps);
+  assert.equal(cloud.profile.credits,api.snapshot.profile.credits);
+  assert.equal(cloud.localCopy().profile.name,'Гость');
+  assert.throws(()=>cloud.restoreLocal());
+  await cloud.leave();
+  cloud.restoreLocal();
+  assert.equal(cloud.profile.name,'Гость');
+  assert.equal(cloud.profile.laps,345);
+  assert.equal(cloud.localCopy(),null);
+  assert.equal(api.calls.some(c=>c.action==='save'),false);
+});
+
+test('switching from an active cloud garage requires saved progress and isolates both profiles', async t => {
+  const api = service(t, saved('Облако'));
+  const {cloud,store} = browser();
+  await cloud.connect(api.read());
+  await api.tick();
+  const target = { ...api.read(second), id:'X'.repeat(16), snapshot:saved('Второй'), telegram:true };
+  cloud.profile.laps = 277;
+  await assert.rejects(cloud.openLinked(target), /pending-switch/);
+  assert.equal(cloud.account.id,id);
+  await cloud.sync();
+  await cloud.openLinked(target);
+  assert.equal(cloud.profile.name,'Второй');
+  assert.equal(cloud.profile.laps,target.snapshot.profile.laps);
+  assert.equal(store.getItem('baltym-cloud-v1'),target.id);
+  assert.equal(api.snapshot.profile.laps,277);
+  assert.equal(cloud.localCopy(),null);
+});
+
 test('profile status follows verified cloud writes, offline retries and expired sessions', async (t) => {
   const api = service(t);
   const { cloud, store, open } = browser();
