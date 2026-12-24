@@ -1,4 +1,5 @@
 import { iconButton as button } from './icons.js';
+import { chatButton } from './battle-desk.js';
 import './spectator.css';
 
 // The viewer never constructs a Run. Only remote motion can drive this screen.
@@ -12,6 +13,7 @@ export class Spectator {
     this.root.className = 'spectator';
     this.root.innerHTML = `<div class="viewHeader">
       <div><b>ЗРИТЕЛЬ</b><span></span></div>
+      ${net.pairBattle ? chatButton() : ''}
       ${button('camera', 'watch-camera', 'Сменить камеру')}
       ${button('home', 'watch-exit', 'Выйти из просмотра')}
     </div>
@@ -25,9 +27,10 @@ export class Spectator {
     this.data = this.root.querySelector('small');
     this.buttons = this.root.querySelectorAll('.viewSelect button');
     this.poses = [];
+    this.choices = [];
     ui.append(this.root);
     this.keys = (e) => {
-      if (e.repeat || ui.inert || !this.root.isConnected) return;
+      if (e.repeat || e.target?.matches?.("input, textarea") || ui.inert || !this.root.isConnected) return;
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         e.preventDefault();
         this.step(e.code === 'ArrowLeft' ? -1 : 1);
@@ -40,10 +43,14 @@ export class Spectator {
     this.root.remove();
   }
   step(delta) {
-    const n = this.poses.length;
-    if (n < 2) return;
-    const index = this.poses.findIndex(p => p.id === this.id);
-    this.follow(this.poses[(Math.max(index, 0) + delta + n) % n]);
+    const list = this.choices;
+    if (list.length < 2) return;
+    const index = list.findIndex(p => p.id === this.id);
+    const next = index < 0 ? (delta > 0 ? 0 : list.length - 1)
+      : (index + delta + list.length) % list.length;
+    this.follow(list[next]);
+    // Start a fresh grace period for this car, even during shader warmup.
+    this.lastSeen = performance.now();
   }
   follow(pose) {
     const driver = [...this.net.drivers.values()].find(d => d.id === pose.id);
@@ -60,10 +67,19 @@ export class Spectator {
   }
   render(dt, now) {
     this.poses = this.net.opponents(now);
-    for (const btn of this.buttons) btn.disabled = this.poses.length < 2;
+    // Select by entry, not by the packets available this frame. A late
+    // snapshot between pointerdown and pointerup must not swallow a tap.
+    this.choices.length = 0;
+    for (const d of this.net.drivers.values())
+      if (!d.done && !this.net.finished.has(d.slot)) this.choices.push(d);
+    for (const btn of this.buttons) {
+      const disabled = this.choices.length < 2;
+      if (btn.disabled !== disabled) btn.disabled = disabled;
+    }
     let focus = this.poses.find(p => p.id === this.id);
     if (!focus && this.poses.length && (!this.id || this.driver.done ||
-        this.net.finished.has(this.driver.slot) || now - this.lastSeen > 1100)) {
+        this.net.finished.has(this.driver.slot) || !this.net.drivers.has(this.driver.slot) ||
+        now - this.lastSeen > 3000)) {
       focus = this.poses[0];
       this.follow(focus);
     }

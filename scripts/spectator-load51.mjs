@@ -1,5 +1,6 @@
 // Node 24+. Run with a checkout of the matching game server:
 // node scripts/spectator-load51.mjs path/to/.sites-checkout
+// Append --battle for two pilots, eight viewers and rotating teams.
 // Full Multiplayer clients on loopback HTTP and SQLite, no WebGL or WebRTC.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -95,7 +96,68 @@ async function wait(condition, stage, timeout = 14500) {
     pilots: all[0].roster.length, viewers: all[0].spectators, slots: all.map(n => n.slot)}));
 }
 let drive;
-try {
+async function battle() {
+  const host = create(), code = 'RACER3';
+  await host.connect(true, code, false, false, null, true, '', null,
+    { pairBattle: 'score', allowSpectators: true, spectatorLimit: 8 });
+  assert.ok(host.ready && host.pairBattle);
+  const guests = Array.from({ length: 9 }, () => create());
+  const comments = new Map(), inputs = new Map(), received = new Map(), exits = [];
+  host.h.battleInput = (slot, raw) => inputs.set(slot, raw);
+  host.h.battleDNF = slot => exits.push(slot);
+  for (const n of all) {
+    n.h.viewerMessage = msg => comments.set(n, msg);
+    n.h.battleResult = data => received.set(n, data);
+  }
+  await Promise.all(guests.map(n => n.connect(false, code, false, false, null, true)));
+  await wait(() => all.every(n => n.ready && n.roster.length === 2 && n.viewers.length === 8), 'private pair');
+  assert.equal(await listingRoom(), undefined);
+  const challenger = guests.find(n => !n.spectator);
+  const [a, b] = guests.filter(n => n.spectator);
+  assert.ok(host.swap(host.slot, a.slot));
+  assert.ok(host.swap(challenger.slot, b.slot));
+  await wait(() => all.every(n => n.rotation === 2) && ![...host.connections.values()].some(c => c.roleWaiting), 'swap seats');
+  assert.ok(host.spectator && challenger.spectator && !a.spectator && !b.spectator);
+  assert.deepEqual(host.roster.map(p => p.roomMemberId), [b.roomMemberId, a.roomMemberId]);
+  assert.ok(challenger.viewerChat('Смена'));
+  await wait(() => comments.size === 8, 'viewer chat');
+  assert.ok(!comments.has(a) && !comments.has(b));
+  host.launch();
+  await wait(() => all.every(n => n.live && n.racing), 'pair launch');
+  drive = setInterval(() => {
+    for (const n of [a, b]) {
+      n.run.car.vx = 6;
+      n.run.car.x += 0.2;
+      n.publish(n.run, performance.now());
+    }
+  }, 33);
+  await wait(() => all.every(n => n.opponents(performance.now()).length === (n.spectator ? 2 : 1)), 'pair poses');
+  assert.equal(peakSeats, 2);
+  clearInterval(drive);
+  assert.ok(a.submitBattle({ done:true, score:450, value:450, time:101040 }));
+  assert.ok(b.submitBattle({ done:true, score:123, value:123, time:100920 }));
+  await wait(() => inputs.size === 2, 'results');
+  const data = { round:1, drivers:host.roster.map(p => ({ id:p.roomMemberId, name:p.name })),
+    results:host.roster.map(p => inputs.get(p.slot)), series:[[a.roomMemberId,a.p.name,1,1]] };
+  assert.ok(host.publishBattle(data));
+  a.returnToLobby();
+  b.returnToLobby();
+  await wait(() => all.every(n => !n.live && !n.racing && received.has(n)), 'watchers return');
+  assert.ok(!exits.length);
+  for (const n of all) assert.deepEqual(received.get(n), data);
+  assert.ok(host.swap(a.slot, host.slot));
+  await wait(() => all.every(n => n.rotation === 3 && n.roster[0].slot === 0), 'owner return');
+  assert.ok(!host.spectator && a.spectator);
+  host.launch();
+  await wait(() => all.every(n => n.raceNo === 2 && n.live), 'next heat');
+  host.returnToLobby();
+  b.returnToLobby();
+  await wait(() => all.every(n => !n.live && !n.racing), 'next finish');
+  assert.equal(exits.length, 2);
+  console.log({ pair:true, count:all.length, db:await counts(), comments:comments.size,
+    received:received.size, peak, compact, peakSeats, requests, errors });
+}
+async function race() {
   const host = create(), code = 'RACER3';
   await host.connect(true, code, false, false, null, true, 'host', null, { allowSpectators: true });
   assert.ok(host.ready && host.radio.compact);
@@ -147,6 +209,10 @@ try {
   assert.ok(compact > 0);
   assert.ok(peak <= 160 * 1024);
   console.log({ pilots: pilots.length, viewers: viewers.length, db, visible, peak, compact, peakSeats, requests, errors });
+}
+try {
+  if (process.argv.includes('--battle')) await battle();
+  else await race();
 } finally {
   clearInterval(drive);
   for (const n of all.reverse()) n.leave();

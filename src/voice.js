@@ -36,9 +36,14 @@ export class RoomVoice {
   }
   attach(peer) {
     this.peer = peer;
+    // A room owner may return behind the wheel several times on this peer.
+    this.attached ??= new WeakSet();
+    if (this.attached.has(peer)) return;
+    this.attached.add(peer);
     peer.on('call', (call) => {
       if (
         peer !== this.peer ||
+        this.net.spectator ||
         !this.net.ready ||
         call.metadata?.kind !== 'baltym-audio' ||
         call.metadata?.room !== this.net.code ||

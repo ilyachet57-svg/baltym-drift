@@ -1,0 +1,84 @@
+.duelDesk {
+  grid-column:1/-1;
+  min-width:0;
+  display:grid;
+  gap:9px;
+  border:1px solid #4eafda50;
+  border-radius:16px;
+  background:linear-gradient(120deg,#13426778,#091d337d);
+  padding:12px;
+  font-size:13px;
+}
+.duelDesk p {font-size:13px;line-height:1.35;color:#c6dced;margin:0}
+.duelTitle,.duelActions,.duelDesk button,.standTalk header,.standTalk form,.standTalk button {
+  display:flex;align-items:center;gap:7px;
+}
+.duelTitle {flex-wrap:wrap;color:#e2f6ff;font-size:14px}
+.duelTitle svg {color:#ff7a42;width:19px;height:19px}
+.duelTitle span {margin-left:auto;color:#82defd;font-size:12px;font-variant-numeric:tabular-nums}
+.duelOrder,.duelPicks,.duelFans {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.duelOrder span,.duelFans span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duelOrder span {padding-left:8px;border-left:2px solid #ff712e;font-weight:700}
+.duelOrder span+span {border-color:#71dafe}
+.duelOrder small {display:block;color:#a3bfd4;font-weight:500}
+.duelActions {flex-wrap:wrap}
+.duelActions button {flex:auto}
+.duelDesk button,.standTalk button {
+  border-radius:11px;min-height:44px;min-width:0;
+  padding:7px;background:#284864;justify-content:center;
+  line-height:1.17;font-size:13px;font-weight:700;color:white;overflow-wrap:anywhere;
+}
+.duelDesk button svg,.standTalk button svg {flex:none;width:18px;height:18px}
+.duelDesk button:disabled {opacity:.51}
+.duelDesk button:active,.standTalk button:active {background:#246893}
+.duelDesk button[aria-pressed=true] {background:#d74a15;box-shadow:inset 0 0 0 1px #ffb482}
+.duelDesk button small {font-variant-numeric:tabular-nums;color:#aceaff;font-size:12px}
+.duelSeats {display:grid;gap:8px;min-width:0}
+.duelFans {max-height:194px;overflow-y:auto;touch-action:pan-y}
+.duelFans button {justify-content:space-between;color:#a8eeff;background:#123753}
+.duelFans span {background:#061a2f80;border-radius:9px;padding:8px}
+.viewHeader button[data-action=duel-chat] {width:auto;display:flex;gap:5px;padding:0 10px;font-size:13px;align-items:center}
+[data-action=duel-chat] {position:relative}
+[data-stand-count]:empty {display:none}
+[data-stand-count] {background:#de4718;color:white;position:absolute;right:-4px;top:-4px;font:bold 12px/20px sans-serif;min-width:20px;border-radius:20px}
+.standTalk {position:fixed;inset:0;z-index:300;pointer-events:none;display:flex;align-items:center;padding:var(--t) var(--r) var(--b) var(--l)}
+.standTalk section {
+  display:flex;flex-direction:column;gap:9px;pointer-events:auto;
+  width:min(100%,330px);height:min(100%,350px);min-height:0;
+  background:#081b30f7;border:1px solid #5b92b9a6;border-radius:16px;
+  padding:10px;color:white;box-shadow:0 10px 32px #040b164d;
+}
+.standTalk header {justify-content:space-between}
+.standTalk header b {text-transform:uppercase;font:17px var(--display);letter-spacing:.04em}
+.standTalk small {font-size:12px;display:block;color:#abe2f7;margin-top:2px}
+.standTalk [role=log] {flex:1;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:4px;touch-action:pan-y}
+.standTalk [role=log]:empty::before {content:attr(data-empty);font-size:14px;color:#a2bace}
+.standTalk p {font-size:14px;line-height:1.35;margin:0 0 6px;overflow-wrap:anywhere;white-space:pre-wrap}
+.standTalk p b {color:#86e7ff;margin-right:3px}
+.standTalk button {flex:none;width:44px;height:44px}
+.standTalk form button {background:#087fb5}
+.standTalk input {background:#071323;border:1px solid #3e698c;color:white;flex:1;min-width:0;font:inherit;font-size:16px;border-radius:11px;padding:0 9px;height:44px;user-select:text;-webkit-user-select:text}
+#battleStatus {display:block;color:#92f0ff;font-size:clamp(11px,1.7vh,13px);font-weight:700;line-height:1.2;margin-top:4px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #031626}
+@media(max-height:490px) and (min-width:600px){
+  .window.online.lobby:has(.duelDesk){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .window.lobby:has(.duelDesk) .drivers {grid-row:2/4}
+  .window.lobby:has(.duelDesk) .primary {grid-row:4}
+  .window.lobby:has(.duelDesk) .radioBar {grid-column:1;grid-row:6}
+  .window.lobby:has(.duelDesk) .lobbyNote {grid-column:1/-1;grid-row:7}
+  .lobby .duelDesk{grid-row:5;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:9px 12px}
+  .duelDesk .duelTitle,.duelDesk p,.duelDesk .duelOrder{grid-column:1}
+  .duelActions{grid-column:2;grid-row:1/4;flex-direction:column;align-items:stretch;align-self:start}
+  .duelDesk .duelOrder {grid-row:2}
+  .duelDesk > p {font-size:12px;grid-row:3}
+  .duelSeats,.duelDesk .battlePanel{grid-column:1/-1}
+  .duelFans{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:640px) and (orientation:landscape){
+  .standTalk section {width:clamp(255px,35vw,330px)}
+  body:has(.standTalk) .spectator .viewSelect {align-self:flex-end;width:min(46vw,352px)}
+  body:has(.standTalk) .spectator .viewHeader>div {visibility:hidden}
+}
+@media(max-width:390px){
+  .viewHeader button[data-action=duel-chat] span{display:none}
+  .duelDesk{padding:9px}
+}

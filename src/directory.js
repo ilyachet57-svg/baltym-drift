@@ -4,8 +4,10 @@ import { CODE, ROOM_SIZE, SPECTATOR_LIMIT, roomCode } from './netcode.js';
 import { PUBLIC_CODE } from './meetnet.js';
 import { nickname } from './profile.js';
 import { PLAZA_SIZE, LOT_ID, PLAZA } from './plaza.js';
-import { COURSE_BY_ID as TRACKS, COURSES } from './tracks.js';
-import { LIGHTS, LAPS, lapLimit, lapName, themeFor } from './rules.js';
+import { COURSE_BY_ID as TRACKS } from './tracks.js';
+import { LIGHTS, lapLimit, lapName, themeFor } from './rules.js';
+import { roomFields, bindRoomFields, roomOptions, roomLight } from './room-setup.js';
+import { mapSVG } from './map.js';
 import { radioEndpoint } from './radio.js';
 import { networkReport, noteNetwork } from './network-report.js';
 import './directory.css';
@@ -30,17 +32,8 @@ function reportList(detail, failed) {
     };
   } else box.innerHTML = networkReport();
 }
-const limit = (meet) => (meet ? PLAZA_SIZE : ROOM_SIZE);
-const options = (values, selected) =>
-  values
-    .map(
-      ([key, name]) =>
-        '<option value="' + key + '"' + (key === selected ? ' selected' : '') + '>' + name + '</option>'
-    )
-    .join('');
-const formatField = (track, selected) => track.sprint
-  ? 'Формат<output id="openSprint" for="openTrack">Спринт · А → Б</output>'
-  : `Круги<select id="openLaps">${options(LAPS.map((l) => [l, lapName(l)]), selected)}</select>`;
+const validCapacity = n => Number.isInteger(n) && n >= 2 && n <= ROOM_SIZE;
+const driveSeats = r => r.track === LOT_ID ? PLAZA_SIZE : validCapacity(r.driverLimit) ? r.driverLimit : ROOM_SIZE;
 
 // The directory is a separate opt-in. An invite URL or successful relay
 // connection must never be taken as consent to advertise a private room.
@@ -52,8 +45,9 @@ export function invitation(net) {
     !net.isHost ||
     !net.ready ||
     !net.discoverable ||
+    net.pairBattle ||
     !net.roster.length ||
-    ((!net.meet && net.live) || net.roster.length >= limit(net.meet)) && !watching
+    ((!net.meet && net.live) || net.roster.length >= driveSeats(net)) && !watching
   )
     return null;
   return {
@@ -63,6 +57,7 @@ export function invitation(net) {
     light: themeFor(net.meet ? PLAZA : TRACKS[net.track], net.rules.daylight),
     laps: net.meet ? 0 : lapLimit(net.rules.lapLimit, TRACKS[net.track]),
     direct: !net.radioOnly,
+    ...(!net.meet && driveSeats(net) !== ROOM_SIZE ? { driverLimit: net.driverLimit } : {}),
     ...(broadcast ? { allowSpectators: true, spectators: viewers, live: !!net.live } : {}),
   };
 }
@@ -85,22 +80,29 @@ export function validListing(x) {
     if (x.track === LOT_ID || !Number.isInteger(x.spectators) || x.spectators < 0 ||
         x.spectators > SPECTATOR_LIMIT || typeof x.live !== 'boolean') return false;
   } else if (x.allowSpectators !== undefined || x.spectators !== undefined || x.live !== undefined) return false;
-  if (x.track === LOT_ID) return x.laps === 0 && x.seats < PLAZA_SIZE;
-  return !!TRACKS[x.track] && x.seats <= ROOM_SIZE && lapLimit(x.laps, TRACKS[x.track]) === x.laps &&
+  if (x.track === LOT_ID) return x.driverLimit === undefined && x.laps === 0 && x.seats < PLAZA_SIZE;
+  if (x.driverLimit !== undefined && !validCapacity(x.driverLimit)) return false;
+  return !!TRACKS[x.track] && x.seats <= driveSeats(x) && lapLimit(x.laps, TRACKS[x.track]) === x.laps &&
     x.code !== PUBLIC_CODE && (canDrive(x) || canWatch(x));
 }
 
 const canWatch = (r) => r.allowSpectators && r.spectators < SPECTATOR_LIMIT;
-const canDrive = (r) => !r.live && r.seats < limit(r.track === LOT_ID);
-function roomRow(r) {
+const canDrive = (r) => !r.live && r.seats < driveSeats(r);
+const miniMaps = new Map();
+function badge(r) {
+  if (r.track === LOT_ID) return `<i>${icon('chat')}</i>`;
+  if (!miniMaps.has(r.track)) miniMaps.set(r.track, mapSVG(TRACKS[r.track], 170, 130));
+  return `<i class="rowRouteMap">${miniMaps.get(r.track)}</i>`;
+}
+export function roomRow(r) {
   const meet = r.track === LOT_ID;
   const desc = meet ? (r.code === PUBLIC_CODE ? 'Общий лёд' : 'Встреча') : TRACKS[r.track].name;
   const format = lapName(r.laps, TRACKS[r.track]);
   if (r.allowSpectators) {
     const status = r.live ? (TRACKS[r.track]?.sprint ? 'Спринт · Идёт заезд' : 'Идёт заезд') : format;
-    return `<div class="openRow openBroadcast">
+    return `<div class="openRow openBroadcast">${badge(r)}
       <span><b>${desc}</b><small>${r.host} · ${status} · ${LIGHTS[r.light]}</small></span>
-      <em>${icon('users')}${r.seats} / ${ROOM_SIZE}</em>
+      <em>${icon('users')}${r.seats} / ${driveSeats(r)}</em>
       <div class="openChoices">
         ${canDrive(r) ? `<button data-action="join-open" data-value="${r.code}">За руль</button>` : ''}
         ${canWatch(r) ? `<button data-action="watch-open" data-value="${r.code}">${icon('camera')} Смотреть · ${r.spectators}/${SPECTATOR_LIMIT}</button>` : ''}
@@ -108,9 +110,9 @@ function roomRow(r) {
     </div>`;
   }
   return `<button class="openRow" data-action="join-open" data-value="${r.code}" aria-label="Войти · ${desc} · ${r.host}">
-    <i>${icon(meet ? 'chat' : 'flag')}</i>
+    ${badge(r)}
     <span><b>${desc}</b><small>${r.host} · ${LIGHTS[r.light]}${meet ? '' : ' · ' + format}</small></span>
-    <em>${icon('users')}${r.seats} / ${limit(meet)}</em>${icon('next')}
+    <em>${icon('users')}${r.seats} / ${driveSeats(r)}</em>${icon('next')}
   </button>`;
 }
 
@@ -271,50 +273,27 @@ export class Directory {
       p = n.p;
     this.stop();
     this.meet = meet;
-    const t = meet ? PLAZA : TRACKS[p.track];
-    const light = meet ? (n.meeting.theme ?? themeFor(t, p.daylight)) : themeFor(t, p.daylight);
+    const dedicated = false;
+    const light = n.meeting?.theme ?? themeFor(PLAZA, p.daylight);
+    const kind = dedicated ? 'Заезд · ' + ROOM_SIZE : 'Заезд · 2–' + ROOM_SIZE;
     n.h.openDialog(
       'roomSetup',
-      panel(
-        'Создать комнату',
-        `
-     ${tabs('open-type', ['Заезд · ' + ROOM_SIZE, 'Встреча · ' + PLAZA_SIZE], Number(meet))}
-     <div class="openFields">
-      ${
-        meet
-          ? `<div class="roomLot">${icon('chat')}<span><b>Большой лёд</b><small>Свободная езда и общение</small></span></div>`
-          : `
-        <label>Трасса<select id="openTrack">${options(
-          COURSES.map((t) => [t.id, t.name]),
-          p.track
-        )}</select></label>
-        <label id="openFormat">${formatField(t, p.lapLimit)}</label>`
-      }
-      <label>Время суток<select id="openLight">${options(
-        LIGHTS.map((x, i) => [i, x]),
-        light
-      )}</select></label>
-     </div>
-     ${meet ? '' : `<label class="admitViewers"><input id="openSpectators" type="checkbox"> Пускать зрителей · до ${SPECTATOR_LIMIT}</label>`}
-     <p class="helpText">Все увидят твою комнату и ник <b>${p.name}</b>. Держи игру открытой. ${meet ? 'Пилоты смогут присоединяться прямо на льду.' : 'Когда присоединится второй пилот, можно будет дать старт.'}</p>
-     ${action('host-open', 'Открыть для всех', 'go')}
-    `,
-        'directory setupOpen',
+      panel('Создать комнату', `
+        ${tabs('open-type', [kind, 'Встреча · ' + PLAZA_SIZE], Number(meet))}
+        ${meet ? `<div class="openFields">
+          <div class="roomLot">${icon('chat')}<span><b>Большой лёд</b><small>Свободная езда и общение</small></span></div>
+          ${roomLight(light)}
+        </div>` : roomFields(p, false, dedicated)}
+        <div class="raceSubmit">
+          <p>Комнату и ник <b>${p.name}</b> увидят все. Держи игру открытой.
+          ${meet ? 'Пилоты могут присоединиться прямо на льду.' : 'Для старта нужно два пилота.'}</p>
+          ${action('host-open', 'Открыть для всех', 'go')}
+        </div>`,
+        'directory setupOpen roomBuild' + (meet ? ' roomMeet' : ''),
         'rooms-back'
       )
     );
-    // Replace just the format field. Changing route must preserve the other
-    // controls and the last circuit selection, even before saving the form.
-    if (!meet) {
-      let draft = p.lapLimit;
-      $('openTrack')?.addEventListener('change', (event) => {
-        const next = TRACKS[event.target.value];
-        if (!next) return;
-        const laps = $('openLaps');
-        if (laps) draft = lapLimit(Number(laps.value));
-        $('openFormat').innerHTML = formatField(next, draft);
-      });
-    }
+    if (!meet) bindRoomFields(p);
   }
   handle(id, value) {
     const n = this.net;
@@ -326,13 +305,13 @@ export class Directory {
       this.stop();
       n.open();
     } else if (id === 'rooms-retry' && this.retry) {
-      const { host, code, meet, only, spectator, allowSpectators } = this.retry;
+      const { host, code, meet, only, spectator, allowSpectators, driverLimit, spectatorLimit } = this.retry;
       this.retry = null;
       const available = this.current.find((item) => item.code === code);
       let next = host ? roomCode() : code;
       if (host && next === PUBLIC_CODE) next = 'Q' + next.slice(1);
       n.connect(host, next, meet, false, null, available ? !available.direct : only, host ? 'host' : 'join',
-        null, { spectator, allowSpectators });
+        null, { spectator, allowSpectators, driverLimit, spectatorLimit });
     } else if (id === 'rooms-reload') this.load(true);
     else if (id === 'rooms-next' || id === 'rooms-prev') {
       this.stop();
@@ -349,21 +328,12 @@ export class Directory {
         if (r && canWatch(r)) n.watch(r.code, 'join', !r.direct);
       } else if (r && canDrive(r)) n.connect(false, r.code, r.track === LOT_ID, false, null, !r.direct, 'join');
     } else if (id === 'host-open' && $('openLight')) {
-      const light = Number($('openLight').value);
-      if (this.meet) n.meeting.theme = light;
-      else {
-        const track = TRACKS[$('openTrack').value];
-        if (!track) return false;
-        n.p.track = track.id;
-        if (!track.sprint && $('openLaps')) n.p.lapLimit = lapLimit(Number($('openLaps').value));
-        n.p.daylight = light;
-        n.h.save();
-        n.h.drawSetup();
-      }
+      if (!this.meet && !TRACKS[$('openTrack')?.value]) return false;
+      if (this.meet) n.meeting.theme = Number($('openLight').value);
+      const options = this.meet ? {} : roomOptions(n);
       let code = roomCode();
       if (code === PUBLIC_CODE) code = 'Q' + code.slice(1);
-      n.connect(true, code, this.meet, false, null, false, 'host', null,
-        { allowSpectators: !this.meet && !!$('openSpectators')?.checked });
+      n.connect(true, code, this.meet, false, null, false, 'host', null, options);
     } else return false;
     return true;
   }

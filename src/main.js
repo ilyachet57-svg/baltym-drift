@@ -71,6 +71,10 @@ import {
 import { STYLES, CARS } from './specs.js';
 import { COURSE_BY_ID as TRACKS, PLACE_BY_ID as PLACES, ICE_PASS } from './tracks.js';
 import { Spectator } from './spectator.js';
+import { BattleDesk } from './battle-desk.js';
+import { battleStep, battleHint } from './battle.js';
+import './battle.css';
+import './battle-desk.css';
 import { PAIR_ROUTES, PLAYBACK_PLACES } from './pair-routes.js';
 import { LOT_ID } from './plaza.js';
 import { Convoy } from './convoy.js';
@@ -205,7 +209,7 @@ const driverOptions = new DriverOptions({
     else drawSetup();
   },
 });
-let spectator;
+let spectator, battleDesk;
 const network = new Multiplayer({
   p,
   overlay,
@@ -234,7 +238,16 @@ const network = new Multiplayer({
   remove: (id) => world.remove(id),
   isRacing: () => screen === 'drive' || screen === 'watch',
   isLobby: () => popup === 'lobby',
+  battleClear: () => battleDesk?.clear(),
+  battleStart: () => battleDesk.start(),
+  battleInput: (slot, data) => battleDesk.input(slot, data),
+  battleDNF: (slot) => battleDesk.dnf(slot),
+  battleResult: (data) => battleDesk.receive(data),
+  battleLobby: () => battleDesk.lobby(),
+  viewerClear: () => battleDesk?.clearChat(),
+  viewerMessage: (msg) => battleDesk.message(msg),
 });
+battleDesk = new BattleDesk(network, toast);
 const friends=new Friends({cloud,net:network,qual,profile:()=>dialog('profile'),idle:()=>screen==='home'&&popup!=='welcome'});
 const configs=new Configs(p,openDialog,()=>driverOptions.show('setup'),toast,()=>cloud.schedule());
 const road=new Roadbook({cloud,open:openDialog,p,save,toast,net:network,group:friends});
@@ -261,6 +274,7 @@ function vibrate(ms) {
   }
 }
 function changeScreen(next) {
+  if (screen !== next) battleDesk?.closeChat();
   if (spectator) {
     spectator.destroy();
     spectator = null;
@@ -296,6 +310,7 @@ function changeScreen(next) {
 }
 let stopReadout;
 function openDialog(kind, html) {
+  if (popup === 'lobby' && kind !== 'lobby') battleDesk?.closeChat();
   if (kind) iceChat.close();
   if (kind !== 'clips' && gallery.shown) gallery.close();
   if (popup === 'directory' && kind !== 'directory') network.directory.stop();
@@ -690,6 +705,14 @@ function start(
       mode === 'practice'
         ? new Lesson(track, localConfig(), p.settings.assist)
         : new Run(track, localConfig(), slot, mode, course.lead, course.lapLimit);
+  if (mode === 'online' && network.pairBattle) {
+    // Preserve the network identity when the organizer takes a seat in the stands.
+    run.lead = network.gridSlot(slot) === 0;
+    run.distance = run.lead ? -11 : -17;
+    run.car.reset(track.at(run.distance));
+    run.near = track.nearest(run.car.x, run.car.z);
+    if (network.pairBattle === 'task') run.battleText = battleHint(run, network);
+  }
   run.car.noDamage = mode === 'practice' || !!run.practice66 || !!run.cup;
   road.start(run);
   run.model = run.demo ? STOCK.model : p.model;
@@ -797,7 +820,10 @@ function finish() {
   sound.ping(551, 3);
   vibrate([27, 40, 38]);
   resultWindow();
-  if (run.mode === 'online') network.finish(run);
+  if (run.mode === 'online') {
+    battleDesk.finish(run);
+    network.finish(run);
+  }
 }
 function resultWindow() {
   if (run?.school) return openDialog('result', schoolResult(run, p));
@@ -885,6 +911,7 @@ async function fullscreen() {
   }
 }
 function dispatch(id, value) {
+  if (battleDesk?.handle(id, value)) return;
   if(friends.panel.open)return;
   if(id==='friends')return friends.open();
   if(popup==='configCards')return configs.handle(id,value);
@@ -1587,6 +1614,7 @@ function tick(dt, now, draw) {
     run.convoy?.step(run.car, inputs);
     run.car.assistPercent=p.settings.assistPercent;
     run.step(inputs, p.settings.assist, others);
+    if (online && network.pairBattle) battleStep(run, network, STEP);
     if(online&&run.partner)road.onIce(run,STEP);
     if (stats.state.analysis) stats.sample(run,inputs,controls,STEP);
     if (run.track.arena && run.view === 7 && (!run.car.parked || inputs.gas || inputs.brake)) {
@@ -1637,6 +1665,10 @@ function tick(dt, now, draw) {
     run.view ?? p.settings.camera
   );
   if (recorder.active) recorder.frame(now, run);
+  if (online && run.battleText && (!run.nextHint || run.time >= run.nextHint || run.done)) {
+    run.battleText = battleHint(run, network);
+    run.nextHint = run.time + 0.1;
+  }
   hud.update(
     run,
     others,

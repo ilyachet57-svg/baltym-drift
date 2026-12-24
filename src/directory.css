@@ -186,6 +186,19 @@
   height: 38px;
   flex: none;
 }
+.openRow i.rowRouteMap {
+  display: grid;
+  width: clamp(39px, 11.5vw, 64px);
+  height: 44px;
+  color: #99e5fa;
+  border: 1px solid #89c6e530;
+}
+.openRow .rowRouteMap svg { width: 94%; height: 100%; max-height: 40px }
+.openBroadcast .openChoices button { line-height: 1.15; min-width: 0; padding: 5px 9px }
+@media (max-width: 365px) {
+  .openBroadcast .openChoices button { font-size: 12px; padding-inline: 5px }
+  .openBroadcast .openChoices .icon { display: none }
+}
 .openRow span,
 .roomLot span {
   display: grid;

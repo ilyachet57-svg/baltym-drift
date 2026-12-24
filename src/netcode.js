@@ -11,8 +11,8 @@ export function roomCode() {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return [...crypto.getRandomValues(new Uint8Array(6))].map((v) => abc[v % abc.length]).join('');
 }
-export function validRoster(data, capacity = ROOM_SIZE) {
-  if (!Array.isArray(data) || !data.length || data.length > capacity) return null;
+export function validRoster(data, capacity = ROOM_SIZE, allowEmpty = false) {
+  if (!Array.isArray(data) || (!allowEmpty && !data.length) || data.length > capacity) return null;
   const set = new Set(),
     players = [];
   for (const q of data) {
@@ -31,6 +31,7 @@ export function validRoster(data, capacity = ROOM_SIZE) {
     if (capacity > ROOM_SIZE && (!voicePeer || players.some((p) => p.voicePeer === voicePeer))) return null;
     players.push({
       slot: q.slot,
+      ...(Number.isSafeInteger(q.roomMemberId) && q.roomMemberId > 0 ? { roomMemberId: q.roomMemberId } : {}),
       name: nickname(q.name),
       cfg: cleanConfig(q.cfg),
       dents: cleanDents(q.dents),

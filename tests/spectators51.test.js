@@ -6,6 +6,7 @@ import { ROOM_SIZE, SPECTATOR_LIMIT, packet } from '../src/netcode.js';
 import { COURSE_BY_ID } from '../src/tracks.js';
 import { courseRules } from '../src/rules.js';
 import { Run } from '../src/session.js';
+import { roomOptions } from '../src/room-roles.js';
 
 // Load the actual protocol without Vite or an external signalling service.
 const hooks = registerHooks({
@@ -27,7 +28,7 @@ globalThis.document = {
 };
 globalThis.location = new URL('http://localhost/');
 
-function session(t, enabled = true) {
+function session(t, enabled = true, options = {}) {
   let seq = 0;
   const clients = [], queue = [];
   function pump() {
@@ -43,6 +44,7 @@ function session(t, enabled = true) {
     const net = new Multiplayer({
       p, toast() {}, remove() {}, introduce() {}, save() {}, drawSetup() {},
       home() { net.onTrack = false; },
+      battleResult(data) { net.receivedBattle = data; },
       startRace(track, slot, start) {
         net.onTrack = true;
         net.starts.push({ track, slot, start });
@@ -59,7 +61,8 @@ function session(t, enabled = true) {
     return net;
   }
   const host = create();
-  Object.assign(host, { isHost: true, slot: 0, allowSpectators: enabled });
+  Object.assign(host, { isHost: true, slot: 0 }, roomOptions({ allowSpectators: enabled, ...options }, true));
+  host.rules = host.raceRules(host.p);
   host.enterHost();
   t.after(() => { for (const n of clients) n.leave(); });
   function join(spectator, previous, overrideLaps) {
@@ -274,4 +277,158 @@ test('viewing is opt-in and a reserved viewer cannot block launch or become a dr
   pump();
   assert.equal(host.spectators, 0);
   assert.ok(host.live && pilot.live);
+});
+
+test('driver limits keep spectator seats separate from an ordinary grid', t => {
+  for (const driverLimit of [2, 3, 5, 8]) {
+    const { host, join } = session(t, true, { driverLimit, spectatorLimit: 2 });
+    const pilots = Array.from({ length: driverLimit - 1 }, () => join(false));
+    assert.equal(host.roster.length, driverLimit);
+    assert.equal(pilots.at(-1).driverLimit, driverLimit);
+    assert.equal(host.lobby().match(/class="roomRow"/g).length, driverLimit);
+    assert.match(join(false).dialog.html, /места пилотов заняты/);
+    assert.ok(join(true).spectator);
+    assert.equal(join(true).spectatorLimit, 2);
+    assert.match(join(true).dialog.html, /места зрителей заняты/);
+    assert.equal(host.swap(0, 8), false);
+    assert.equal(pilots[0].viewerChat('нет'), false);
+  }
+});
+
+test('closed score heats rotate both drivers and the owner, preserving identities and chat isolation', t => {
+  const { host, join, pump } = session(t, true, { pairBattle: 'score', spectatorLimit: 2 });
+  const a = join(false), b = join(false), c = join(true);
+  const all = [host, a, b, c];
+  assert.ok(!a.spectator && b.spectator && c.spectator);
+  assert.match(join(false).dialog.html, /места зрителей заняты/);
+  const identities = all.map(n => n.roomMemberId);
+  assert.equal(new Set(identities).size, 4);
+  for (const n of all) {
+    n.p.model = n === c ? 1 : 0;
+    n.comments = []; n.outputs = []; n.clears = 0;
+    n.h.viewerMessage = message => n.comments.push(message);
+    n.h.viewerClear = () => n.clears++;
+    n.h.battleResult = data => n.outputs.push(data);
+    n.h.battleStart = () => { n.activeHeat = n.raceNo; };
+    assert.equal(n.driverLimit, 2);
+    assert.equal(n.pairBattle, 'score');
+    assert.equal(n.viewers.length, 2);
+    assert.equal(n.spectatorLimit, 2);
+    assert.equal(n.swap(0, 8, 99, 88), false);
+  }
+  assert.ok(b.viewerChat('Трибуна'));
+  assert.equal(b.viewerChat('повтор'), false);
+  pump();
+  assert.deepEqual(all.map(n => n.comments.length), [0, 0, 1, 1]);
+  assert.equal(c.comments[0].name, b.p.name);
+  assert.ok(host.swap(0, b.slot, host.roomMemberId, b.roomMemberId));
+  assert.ok(host.swap(a.slot, c.slot, a.roomMemberId, c.roomMemberId));
+  host.launch();
+  assert.ok(!host.live, 'wait for the promoted drivers to confirm their cars');
+  pump();
+  assert.deepEqual(all.map(n => n.roomMemberId), identities);
+  assert.deepEqual(all.map(n => n.spectator), [true, true, false, false]);
+  assert.deepEqual(all.map(n => n.clears), [1, 1, 1, 1]);
+  for (const n of all) {
+    assert.deepEqual(n.roster.map(p => p.roomMemberId), [c.roomMemberId, b.roomMemberId]);
+    assert.deepEqual(n.viewers.map(p => p.roomMemberId), [host.roomMemberId, a.roomMemberId]);
+    assert.equal(n.roster[0].cfg.model, 1);
+    assert.equal(n.gridSlot(c.slot), 0);
+    assert.equal(n.gridSlot(b.slot), 1);
+  }
+  assert.ok(!a.swap(c.slot, a.slot));
+  assert.ok(!host.swap(c.slot, a.slot, a.roomMemberId, c.roomMemberId));
+  a.hostConn.send({ op:'talk', text:'голос пилота из прошлого', rotation:0 });
+  c.hostConn.send({ op:'car', cfg:{model:0}, race:0, rotation:0 });
+  c.hostConn.send({ op:'talk', text:'чужой зритель', viewer:true, rotation:c.rotation });
+  assert.ok(host.viewerChat('Смена'));
+  pump();
+  assert.equal(host.roster[0].cfg.model, 1);
+  assert.equal(host.meeting.log.length, 0);
+  assert.deepEqual(all.map(n => n.comments.length), [1, 1, 1, 1]);
+  host.launch();
+  pump();
+  for (const n of all) assert.ok(n.live && n.activeHeat === 1);
+  assert.equal(host.swap(c.slot, 0), false);
+  const inputs = [], dnf = [];
+  host.h.battleInput = (slot, data) => inputs.push([slot, data]);
+  host.h.battleDNF = slot => dnf.push(slot);
+  const result = { done:true, score:450, value:450, time:90422 };
+  assert.equal(a.submitBattle(result), false);
+  assert.equal(host.submitBattle(result), false);
+  a.hostConn.send({ op:'ready', battleInput:result, slot:1, race:1, rotation:a.rotation });
+  b.hostConn.send({ op:'ready', battleInput:result, race:0, rotation:b.rotation });
+  b.hostConn.send({ op:'ready', battleInput:{...result, value:1234}, race:1, rotation:b.rotation });
+  pump();
+  assert.equal(inputs.length, 0);
+  assert.ok(b.submitBattle(result));
+  b.submitBattle(result);
+  c.returnToLobby();
+  b.returnToLobby();
+  pump();
+  assert.deepEqual(inputs, [[b.slot, result]]);
+  assert.deepEqual(dnf, [c.slot]);
+  for (const n of all) assert.ok(!n.live && n.dialog.id === 'lobby');
+  const summary = {round:1, drivers:[], series:[[b.roomMemberId, b.p.name, 1, 1]]};
+  assert.ok(host.publishBattle(summary));
+  pump();
+  for (const n of all) assert.deepEqual(n.outputs, [summary]);
+  assert.ok(host.swap(c.slot, 0));
+  pump();
+  assert.ok(!host.spectator && c.spectator && host.isHost);
+  assert.equal(host.roster[0].roomMemberId, identities[0]);
+  host.launch();
+  pump();
+  assert.ok(host.submitBattle(result));
+  assert.deepEqual(inputs.at(-1), [0, result]);
+  b.leave();
+  pump();
+  assert.deepEqual(dnf, [1, 2]);
+  assert.ok(host.live);
+  host.returnToLobby();
+  pump();
+  assert.ok(!host.live);
+  assert.ok(host.swap(-1, a.slot));
+  pump();
+  assert.ok(!a.spectator && host.roster.length === 2);
+});
+
+test('a watcher can recover by ticket across a task battle, see the latest result and fill an empty seat', t => {
+  const { host, join, pump } = session(t, true, { pairBattle:'task', taskId:'angle', spectatorLimit:8 });
+  const a=join(false), b=join(false);
+  const id=b.roomMemberId;
+  assert.equal(b.taskId,'angle');
+  host.launch();
+  pump();
+  const original=host.connections.get(b.slot);
+  original.close();
+  b.tryResume=()=>{};
+  assert.ok(b.resumeGuest());
+  join(true,b);
+  assert.equal(b.roomMemberId,id);
+  assert.equal(b.viewers[0].roomMemberId,id);
+  const data={round:1,results:[null,null],series:[]};
+  assert.ok(host.publishBattle(data));
+  pump();
+  const late=join(false);
+  assert.ok(late.live && late.spectator);
+  assert.equal(late.viewers.length,2);
+  assert.equal(late.pairBattle,'task');
+  assert.deepEqual(late.receivedBattle,data);
+  host.returnToLobby();
+  a.returnToLobby();
+  pump();
+  assert.ok(host.swap(0,b.slot));
+  pump();
+  assert.ok(host.spectator && !b.spectator);
+  a.leave(); b.leave(); pump();
+  assert.equal(host.roster.length,0);
+  assert.equal(late.roster.length,0);
+  assert.ok(host.swap(-1,0));
+  pump();
+  assert.equal(host.roster[0].slot,0);
+  assert.ok(host.swap(-1,late.slot));
+  pump();
+  assert.equal(host.viewers.length,0);
+  assert.ok(!late.spectator);
 });

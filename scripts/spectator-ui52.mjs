@@ -85,9 +85,13 @@ try {
   assert.equal(await host.locator('#openLaps').count(),0);
   await host.locator('#openSprint').waitFor();
   assert.equal(await host.locator('#openSpectators').isChecked(),false);
+  assert.equal(await host.locator('#openDriverLimit').inputValue(),'8');
+  await host.locator('#openDriverLimit').selectOption('2');
   await host.locator('#openSpectators').check();
   await action(host,'host-open');
   await host.locator('.lobby').waitFor();
+  assert.equal(await host.locator('.lobby .duelDesk').count(),0);
+  await host.locator('.roomSetup span').filter({hasText:/1\s*\/\s*2/}).first().waitFor();
   console.log('host ready');
   const pilot=await create('Урал');
   await action(pilot,'join-open');

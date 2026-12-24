@@ -71,6 +71,7 @@ export class Hud {
               <i id="closeFill"></i></div>`
                 : ''
             }
+            ${run.battleText ? '<small id="battleStatus"></small>' : ''}
           </div>
         </div>
         <div class="mapBox"><canvas id="map" width="240" height="194"></canvas>${meet ? '<button class="openRadar" data-action="meet-list" aria-label="Карта и участники"></button>' : ''}</div>
@@ -255,6 +256,7 @@ export class Hud {
       setText(el.progress, pct + '%');
       el.lapFill.style.transform = 'scaleX(' + run.fraction + ')';
     }
+    if (el.battleStatus) setText(el.battleStatus, run.battleText);
     if (!run.cup) setText(el.total, number(run.total));
     el.total.classList.toggle('large', run.total >= 1000000);
     setText(el.kmh, Math.round(c.speed * 3.6));
