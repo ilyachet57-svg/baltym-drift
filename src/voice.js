@@ -288,6 +288,7 @@ export class RoomVoice {
     this.peer = null;
   }
   action(id) {
+    if (this.net.manual && (id === 'mic' || id === 'listen')) return true;
     if (id === 'mic') {
       this.toggle();
       return true;
@@ -322,6 +323,7 @@ export class RoomVoice {
         : 'Включить микрофон';
   }
   markup(compact = false) {
+    if (this.net.manual) return '';
     const mic = btn(this.stream ? 'mic' : 'micOff', 'mic', this.label);
     if (compact) return mic;
     if (this.unavailable)

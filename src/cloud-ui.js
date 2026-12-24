@@ -1,4 +1,5 @@
-import { checkIssuedCode, cloudRequest, cloudUrl } from './cloud.js';
+import { checkIssuedCode, cloudFailure, cloudRequest, cloudUrl } from './cloud.js';
+import { networkReport, noteNetwork } from './network-report.js';
 import { accessProblem, prepareAccess, transient } from './cloud-access.js';
 import { cloudBadge } from './cloud-badge.js';
 import { icon } from './icons.js';
@@ -103,6 +104,10 @@ export class CloudPanel {
     write('cloudDetail', detail);
     write('cloudAction', state === 'check' ? '' : linked ? 'Открыть' : 'Войти');
     write('cloudStatus', title + ' · ' + detail);
+    if ($('cloudStatus') && linked) {
+      if (state === 'offline' && cloud.syncFailure) this.diagnostic('sync', cloud.syncFailure);
+      else if (state === 'saved') this.diagnostic('sync');
+    }
     if ($('cloudIssue')) $('cloudIssue').hidden = !(linked && state === 'saved' && cloud.account.canIssueCode);
     if (!linked && $('cloudStatus')) this.close();
     const submit = document.querySelector('.welcome #pilotForm [type="submit"] span');
@@ -135,11 +140,30 @@ export class CloudPanel {
     pane.hidden = false;
     pane.innerHTML = `<div class="cloudHead">${action('Back', icon('prev') + 'Назад')}<b>${title}</b></div>
       ${html}<p id="cloudError" role="alert" hidden></p>
-      <a id="cloudDiagnostic" href="./connect.html" rel="noopener noreferrer" target="_blank" hidden>Проверить облако и комнаты ↗</a>`;
+      <div id="cloudDiagnostic" hidden></div>`;
     pane.closest('.window').scrollTop = 0;
     $('cloudBack').onclick = () => this.close();
     this.turn = {};
     return this.turn;
+  }
+  diagnostic(source, detail) {
+    const box = $('cloudDiagnostic');
+    if (!box) return;
+    if (!detail) {
+      if (box.dataset.source !== source) return;
+      box.hidden = true;
+      box.replaceChildren();
+      delete box.dataset.source;
+      return;
+    }
+    // A public options prefetch can complete while the failed save is on screen.
+    // Render the status of the request the player is actually asking about.
+    noteNetwork('cloud', detail);
+    const open = box.querySelector('details')?.open;
+    box.dataset.source = source;
+    box.innerHTML = networkReport();
+    box.hidden = false;
+    if (open) box.querySelector('details').open = true;
   }
   error(value) {
     const out = $('cloudError');
@@ -155,6 +179,7 @@ export class CloudPanel {
     turn.busy = true;
     button.disabled = true;
     $('cloudError').hidden = true;
+    this.diagnostic('task');
     let label = button.textContent;
     button.textContent = 'Подождите…';
     try {
@@ -167,8 +192,9 @@ export class CloudPanel {
           this.error('Код уже был выдан. Для входа используй прежний код или Telegram.');
           return;
         }
-        if (transient(e) || e.status >= 500 || e.status === 403 || e.message === 'format')
-          $('cloudDiagnostic').hidden = false;
+        if (transient(e) || e.status >= 500 || e.status === 403 || e.status === 429 ||
+            e.message === 'format' || e.message === 'offline' || e.name === 'SecurityError')
+          this.diagnostic('task', cloudFailure(e));
         if (creating) label = 'Повторить запрос кода';
         const detail = message(e, button.id === 'cloudRestore');
         const duplicate = $('cloudTelegramSlot')?.firstElementChild?.textContent === detail;
@@ -232,6 +258,7 @@ export class CloudPanel {
     if (!this.current(turn)) return;
     const slot = $('cloudTelegramSlot');
     turn.retry = null;
+    this.diagnostic('access');
     slot.textContent = 'Проверяем связь с облаком…';
     try {
       const options = await this.getOptions();
@@ -264,8 +291,8 @@ export class CloudPanel {
       slot.firstChild.textContent = sdk
         ? 'Облако ответило. Вход через Telegram не загрузился. Можно использовать личный код.'
         : accessProblem(e);
+      if (!sdk) this.diagnostic('access', cloudFailure(e));
       if (e?.status === 429) return;
-      if (!sdk) $('cloudDiagnostic').hidden = false;
       slot.insertAdjacentHTML('beforeend', action('Retry', sdk ? 'Загрузить Telegram ещё раз' : 'Проверить связь'));
       const retry = () => {
         if (!this.current(turn) || turn.busy || !$('cloudRetry')) return;

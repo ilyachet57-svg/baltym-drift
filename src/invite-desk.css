@@ -1,0 +1,42 @@
+.online .directEntry {
+  width: 100%;
+  margin: 8px 0 0;
+  min-height: 44px;
+  padding: 8px;
+  font-size: 14px;
+  color: #8deaff;
+  border: 1px solid #6bdfff66;
+  border-radius: 10px;
+  background: #24597b55;
+}
+.directSteps { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); }
+.directSteps p, .directSteps label, .directSteps small { margin: 0; font-size: 14px; line-height: 1.35; }
+.directSteps small { font-size: 12px; color: #b7cde0; }
+.directSteps strong { text-align: center; color: #89ecfc; }
+.directSteps button { min-height: 42px; justify-content: center; }
+.directSteps button:disabled { opacity: .6; }
+.directSteps textarea {
+  display:block;
+  width:100%;
+  margin-top:5px;
+  height:56px;
+  resize:none;
+  padding:7px 10px;
+  color:#edfbff;
+  background:#061624;
+  border:1px solid #547791;
+  border-radius:8px;
+  font:16px/1.2 monospace;
+  -webkit-user-select:text;
+  user-select:text;
+  -webkit-touch-callout:default;
+  touch-action:manipulation;
+  overflow-wrap:anywhere;
+}
+.directSteps textarea:focus { outline:2px solid #68dfff; }
+.directSteps textarea[readonly] { color:#82e8ff; }
+.directSteps [hidden] {display:none;}
+@media (max-height:480px) {
+  .directSteps { gap:6px; }
+  .directSteps textarea { height:39px; }
+}

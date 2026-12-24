@@ -7,6 +7,7 @@ import { VenueMap, radarHTML } from './meeting-map.js';
 import { roomCode, CODE } from './netcode.js';
 import { CARS, PAINT } from './specs.js';
 import { Departure, LIGHT_DELAY } from './departure.js';
+import { networkReport, noteNetwork } from './network-report.js';
 import './meeting.css';
 
 const $ = (id) => document.getElementById(id);
@@ -66,7 +67,11 @@ export class Meeting {
     return !p || this.silent.has(p.voicePeer) || this.quietNames.has(p.name);
   }
   invite(code, message = '') {
-    if (!CODE.test(code)) return this.open();
+    if (!CODE.test(code)) {
+      noteNetwork('invite', 'invalid');
+      return this.open('Проверь код встречи или попроси ведущего прислать приглашение ещё раз.', true);
+    }
+    if (message && navigator.onLine === false) noteNetwork('invite', 'offline');
     const n = this.net;
     n.configuring = false;
     n.h.openDialog(
@@ -81,12 +86,14 @@ export class Meeting {
         <button type="submit" class="primary skew"><span>Войти на лёд</span>${icon('go')}</button>
       </form>
       ${n.handoff(code, true)}
+      ${message ? networkReport() : ''}
     `,
         'meetJoin short inviteMeet'
       )
     );
   }
-  open(message = '') {
+  open(message = '', showReport = false) {
+    if (showReport && navigator.onLine === false) noteNetwork('signal', 'offline');
     const n = this.net,
       p = n.p;
     this.theme ??= themeFor(PLAZA, p.daylight);
@@ -97,6 +104,7 @@ export class Meeting {
         'Большой лёд',
         `
     ${message ? `<p class="warning">${message}</p>` : ''}
+    ${showReport ? networkReport() : ''}
     <div class="meetGrid">
      <div class="meetIntro">
        <div class="lotCard">

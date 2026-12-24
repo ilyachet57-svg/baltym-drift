@@ -4,6 +4,7 @@ import { PLAZA_SIZE } from './plaza.js';
 
 // Re-evaluate on click. A seat can fill or Q1 can start with the dialog still open.
 export function inviteDestination(net, qual) {
+  if (net.manual) return '';
   if (net.ready && cleanCode(net.code) && (net.meet || !net.live) &&
       net.roster?.length < (net.meet ? PLAZA_SIZE : ROOM_SIZE)) {
     return (net.meet ? 'm' : 'r') + net.code;

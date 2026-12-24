@@ -50,6 +50,61 @@
   scrollbar-width: thin;
   touch-action: pan-y;
 }
+#openList[data-failed] {
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+}
+.roomFallback {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  padding: 12px;
+  gap: 5px 12px;
+  border: 1px solid #78d7ff47;
+  border-radius: 13px;
+  background: #071829b0;
+}
+.roomFallback b, .roomFallback p {
+  grid-column: 1/-1;
+}
+.roomFallback b {
+  font-size: 15px;
+}
+.roomFallback p {
+  color: #bcd2e6;
+  font-size: 13px;
+  line-height: 1.35;
+  margin-bottom: 4px;
+}
+.roomFallback .primary {
+  min-height: 44px;
+  padding-inline: 12px;
+  font-size: clamp(13px,3.8vw,16px);
+  color: #062437;
+  gap: 6px;
+  justify-content: center;
+}
+.roomFallback .primary:before {
+  background: #83e7fa;
+  box-shadow: inset 0 1px #ffffff4a, 0 4px 14px #2abad32b;
+}
+.roomFallback .textButton {
+  min-height: 44px;
+  font-size: 14px;
+}
+@media (max-width: 380px) {
+  .roomFallback {
+    padding: 10px;
+    column-gap: 8px;
+  }
+  .roomFallback .primary {
+    padding-inline: 5px;
+  }
+  .roomFallback .icon {
+    display: none;
+  }
+}
 #openList > p,
 .roomsEmpty {
   padding: 24px 10px;
@@ -142,6 +197,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+  padding-inline: 4px;
 }
 .openFoot,
 .setupOpen .helpText {

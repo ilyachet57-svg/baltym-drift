@@ -1,6 +1,7 @@
 import { setCollection, saveProfile } from './profile.js';
 import { ownedList } from './spikes.js';
 import { RESULTS_SITE, sameService } from './hosts.js';
+import { noteNetwork } from './network-report.js';
 import { applyProgress, mergeProgress, normalizeProgress, snapshotProgress } from './cloud-progress.js';
 
 const marker = 'baltym-cloud-v1';
@@ -10,9 +11,26 @@ export function cloudUrl() {
   return sameService(location.origin) ? RESULTS_SITE + '/api/cloud' : '';
 }
 
+// Capture only the kind of failure, never account data or the error text.
+export function cloudFailure(e) {
+  if (Number.isInteger(e?.status) && e.status >= 400 && e.status <= 599) return e.status;
+  if (e?.message === 'format' || e?.message === 'invalid') return 'format';
+  if (globalThis.navigator?.onLine === false) return 'offline';
+  if (e?.name === 'AbortError' || e?.name === 'TimeoutError') return 'timeout';
+  if (e?.name === 'SecurityError') return 'security';
+  if (e?.message === 'offline') return 'unavailable';
+  return 'network';
+}
+
 export async function cloudRequest(action, data = {}, keepalive = false) {
   const url = cloudUrl();
-  if (!url) throw new Error('offline');
+  // Background tasks such as friends, mileage and sign-out must not
+  // overwrite the result of the last sign-in or sync.
+  const report = ['options', 'challenge', 'telegram', 'miniapp', 'create', 'issueCode', 'restore', 'load', 'save'].includes(action);
+  if (!url) {
+    if (report) noteNetwork('cloud', 'unavailable');
+    throw new Error('offline');
+  }
   const controller = new AbortController();
   const preparing = action === 'options' || action === 'challenge';
   const timer = setTimeout(() => controller.abort(), preparing ? 6000 : 12000);
@@ -31,11 +49,16 @@ export async function cloudRequest(action, data = {}, keepalive = false) {
     if (!response.ok && !(action === 'save' && response.status === 409))
       throw Object.assign(new Error('cloud'), { status: response.status });
     try {
-      return await response.json();
+      const result = await response.json();
+      if (report) noteNetwork('cloud', response.status);
+      return result;
     } catch (e) {
       if (e?.name === 'SyntaxError') throw new Error('format');
       throw e;
     }
+  } catch (e) {
+    if (report) noteNetwork('cloud', cloudFailure(e));
+    throw e;
   } finally {
     clearTimeout(timer);
   }
@@ -212,6 +235,7 @@ export class Cloud {
       }
     }
     this.joining = this.again = this.pull = false;
+    this.syncFailure = null;
     this.verifiedAt = 0;
     this.account = this.pending = null;
     this.deferred = false;
@@ -274,10 +298,12 @@ export class Cloud {
     if (this.deferred && !this.idle()) return;
     const local = this.read();
     if (!local) {
+      this.syncFailure = null;
       this.setStatus('На устройстве · повторим позже');
       return;
     }
     if (!this.pull && !this.deferred && this.verifiedAt && same(a.base, local)) {
+      this.syncFailure = null;
       this.setStatus('Сохранено в облаке');
       return;
     }
@@ -292,6 +318,7 @@ export class Cloud {
       const remote = unpack(result, a.token);
       if (remote.id !== a.id || remote.rev < a.rev) throw new Error('invalid');
       if (a.wallet && !remote.wallet) throw new Error('invalid');
+      this.syncFailure = null;
       this.verifiedAt = Date.now();
       if (a.wallet && a.wallet.count>remote.wallet.count) {
         this.pull=this.again=true;
@@ -326,6 +353,7 @@ export class Cloud {
         await this.leave();
         this.setStatus('Войди снова');
       } else {
+        this.syncFailure = this.account !== a || e.message === 'storage' ? null : cloudFailure(e);
         this.setStatus('На устройстве · повторим позже');
         this.pull = true;
         this.retry = Math.min(120000, (this.retry || 2500) * 2);

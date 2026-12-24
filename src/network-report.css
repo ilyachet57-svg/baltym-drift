@@ -1,0 +1,73 @@
+details.netReport {
+  grid-column:1/-1;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  border:1px solid #70d7ff45;
+  border-radius:12px;
+  padding:0 12px;
+  background:#0a1c30;
+  text-align:left;
+  color:#e7f5ff;
+  font:500 14px/1.35 "Golos Text Variable",system-ui,sans-serif;
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
+.netReport summary {
+  padding:13px 0;
+  cursor:pointer;
+  font-weight:750;
+  color:#96eaff;
+}
+.netReport dl, .netReport dd { margin:0 }
+.netReport .netRow {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:2px 8px;
+  padding:7px 0;
+  border-top:1px solid #c7e4ff24;
+}
+.netReport dt { color:#bad5e8 }
+.netReport dd { color:#ffb595; font-weight:700 }
+.netReport .netOk dd, .netReport [role="status"] { color:#83f4d0 }
+.netReport .netHint { padding:7px 0 10px }
+.netReport .netActions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:2px 8px;
+  padding-bottom:8px;
+}
+.netReport .netActions :is(a,button), #cloudPanel .netReport .netActions button:not(.primary) {
+  flex:1 1 auto;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  padding:6px;
+  color:#9cecff;
+  font:inherit;
+  font-weight:700;
+  letter-spacing:normal;
+  text-transform:none;
+  text-align:center;
+}
+.netReport .netActions button, #cloudPanel .netReport .netActions button:not(.primary) {
+  background:#17425d;
+  border-radius:9px;
+  border:1px solid #78d7ff66;
+  color:#e4faff;
+}
+.netReport [role="status"]:not(:empty) { padding-bottom:10px }
+.netReport textarea:not([hidden]) {
+  box-sizing:border-box;
+  width:100%;
+  margin-bottom:10px;
+  background:#102a40;
+  color:#e7f5ff;
+  font-size:16px;
+  -webkit-user-select:text;
+  user-select:text;
+}

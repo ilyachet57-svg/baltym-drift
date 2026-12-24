@@ -7,11 +7,29 @@ import { PLAZA_SIZE, LOT_ID, PLAZA } from './plaza.js';
 import { TRACKS } from './tracks.js';
 import { LIGHTS, LAPS, lapName, themeFor } from './rules.js';
 import { radioEndpoint } from './radio.js';
+import { networkReport, noteNetwork } from './network-report.js';
 import './directory.css';
 
 const kinds = ['all', 'race', 'meet'];
 const allNames = ['Все', 'Заезды', 'Встречи'];
 const $ = (id) => document.getElementById(id);
+function reportList(detail, failed) {
+  noteNetwork('rooms', detail);
+  const box = $('directoryReport');
+  // A working list doesn't mean the previous attempt to join a room worked.
+  box.hidden = !failed && !box.hasAttribute('data-join-error');
+  if (box.hidden) {
+    box.replaceChildren();
+    return;
+  }
+  const previous = box.firstElementChild;
+  if (previous?.open || box.contains(document.activeElement)) {
+    // Keep an expanded report (including a manual copy selection) stable.
+    previous.ontoggle = () => {
+      if (!previous.open && previous.isConnected) box.innerHTML = networkReport();
+    };
+  } else box.innerHTML = networkReport();
+}
 const limit = (meet) => (meet ? PLAZA_SIZE : ROOM_SIZE);
 const options = (values, selected) =>
   values
@@ -94,6 +112,15 @@ export class Directory {
   show(filter = 0, message = '', retry = null) {
     const n = this.net;
     if (n.active || n.h.isRacing()) return;
+    if (!message && location.hash === '#rooms' && !this.openedPairTest) {
+      const url = new URL(location.href);
+      if (url.searchParams.get('pairtest') === '1') {
+        this.openedPairTest = true;
+        url.searchParams.delete('pairtest');
+        try { history.replaceState(history.state, '', url.href); } catch {}
+        return n.handle('direct-test');
+      }
+    }
     this.stop();
     this.filter = kinds[filter] ? filter : 0;
     this.pages = [''];
@@ -111,6 +138,7 @@ export class Directory {
       <div id="openList"><p class="helpText" role="status">Ищем свободные места…</p></div>
       <div class="openPages" id="openPages" hidden>${btn('prev', 'rooms-prev', 'Предыдущая страница')}<span></span>${btn('next', 'rooms-next', 'Следующая страница')}</div>
       <div class="openActions">${action('rooms-create', 'Создать', 'users')}${action('online-code', 'По коду', 'share', 'secondary')}</div>
+      <div id="directoryReport" ${message ? 'data-join-error' : 'hidden'}>${message ? networkReport() : ''}</div>
       <p class="helpText openFoot">В открытой комнате участники видят твой ник. Для игры с друзьями выбери «По коду».</p>
     `,
         'directory'
@@ -143,6 +171,8 @@ export class Directory {
       if (!Array.isArray(data.rooms)) throw Error('missing rooms');
       if (this.request !== abort || !target.isConnected) return;
       this.lastCheck = { available: true, until: performance.now() + 15000 };
+      delete target.dataset.failed;
+      reportList(status, false);
       const rooms = data.rooms.slice(0, 24).filter(validListing);
       const totals = $('roomTotals');
       totals.hidden = !Number.isSafeInteger(data.online) || !Number.isSafeInteger(data.available)
@@ -179,14 +209,26 @@ export class Directory {
       if (this.request !== abort || !target.isConnected) return;
       failed = true;
       this.lastCheck = { available: false, until: performance.now() + 15000 };
+      const detail = navigator.onLine === false ? 'offline' : abort.signal.aborted ? 'timeout' :
+        status >= 200 && status < 300 ? 'format' : status || 'network';
+      reportList(detail, true);
       $('roomTotals').hidden = true;
       retry = attempt < 2 && navigator.onLine !== false &&
         (!status || status === 200 || status === 408 || status === 429 || status >= 500);
       this.current = [];
       delete target.dataset.keys;
-      target.innerHTML = retry
-        ? '<p class="helpText" role="status">Восстанавливаем список комнат…</p>'
-        : '<div class="roomsEmpty"><b>Список временно недоступен</b><span>Попробуйте «По коду». Ведущий создаёт закрытую комнату и остаётся в игре, друг вводит 6 знаков.</span><button class="textButton" data-action="rooms-reload">Повторить</button></div>';
+      if (!target.dataset.failed) {
+        target.dataset.failed = '1';
+        target.innerHTML = `<div class="roomFallback">
+          <b role="status"></b>
+          <p>Если «По коду» не сработало, попробуйте вдвоём обменяться приглашением и ответом.</p>
+          ${action('direct-invite', 'Прямая пара', 'users')}
+          <button type="button" class="textButton" data-action="rooms-reload">Повторить</button>
+        </div>`;
+      }
+      const label = target.querySelector('[role="status"]');
+      const title = retry ? 'Восстанавливаем список комнат…' : 'Список временно недоступен';
+      if (label.textContent !== title) label.textContent = title;
       $('openPages').hidden = true;
     } finally {
       clearTimeout(cancel);

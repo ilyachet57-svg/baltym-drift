@@ -8,6 +8,10 @@ import { panel, action } from './menu.js';
 import { icon } from './icons.js';
 import { number } from './math.js';
 import './online.css';
+import './network-report.css';
+import './invite-desk.css';
+import { startDirect } from './invite-desk.js';
+import { noteNetwork, clearRoomReport, networkReport } from './network-report.js';
 import { audioPacket } from './meet-voice.js';
 import { RoomVoice } from './voice.js';
 import { DriveLink } from './drive-link.js';
@@ -172,6 +176,8 @@ export class Multiplayer {
        ${action('host', 'Создать закрытую', 'users', 'primary').replace('<button ', '<button type="button" ')}`
        }
       </form>${code ? this.handoff(code, false) : ''}
+      <button class="directEntry" data-action="direct-invite">Прямая пара · без сервера комнат</button>
+      ${message ? networkReport() : ''}
       <p class="helpText fine">Ведущий должен держать игру открытой.</p>`,
         'online'
       )
@@ -196,6 +202,14 @@ export class Multiplayer {
     this.connect(false, code, meet || !!document.querySelector('.meetJoin'));
   }
   handle(id, value) {
+    if (id === 'direct-invite' || id === 'direct-test') {
+      startDirect(this, id === 'direct-test');
+      return true;
+    }
+    if (this.manual && id.startsWith('direct-')) {
+      this.manual.handle(id);
+      return true;
+    }
     if (this.directory.handle(id, value)) return true;
     if (this.meeting.handle(id, value)) return true;
     if (this.voice.action(id)) return true;
@@ -357,7 +371,7 @@ export class Multiplayer {
       dents: this.p.dents[this.p.model],
       bodyEvents: true,
       voicePeer: this.peerID || this.peer?.id || '',
-      voiceWire: bridgeAvailable(),
+      voiceWire: !this.manual && bridgeAvailable(),
       fastPose: bridgeAvailable(),
       talk: !!this.voice.stream,
     };
@@ -507,6 +521,7 @@ export class Multiplayer {
     const back = this.resuming ? { ticket: this.ticket, race: this.raceNo, slot: this.slot } : undefined;
     const failure = await (warm?.result ?? radio.begin(isHost ? null : { op: 'hi', ...this.assign(-1), back }, !only));
     if (epoch !== this.epoch || radio !== this.radio) return;
+    noteNetwork('relay', failure ? (radio.lastStatus >= 400 ? radio.lastStatus : failure) : 'connected');
     if (failure) {
       if (!isHost && failure === 'network') this.preferDirectUntil = performance.now() + 30000;
       if (isHost && this.discoverable) this.setListed(false);
@@ -558,12 +573,14 @@ export class Multiplayer {
     };
   }
   async connect(isHost, code, meet = false, retried = false, carry = null, only = false, access = '', opening = null) {
+    if (!retried && !carry) clearRoomReport();
     if (navigator.onLine === false) {
+      noteNetwork('signal', 'offline');
       opening?.room.close();
       if (access) return this.directory.show(meet ? 2 : 1, failText.network);
       if (meet && !isHost && !carry && code !== PUBLIC_CODE)
         return this.meeting.invite(code, 'Нет интернета. Проверь сеть и нажми «Войти на лёд».');
-      if (meet) return this.meeting.open('Без сети можно выехать на лёд одному.');
+      if (meet) return this.meeting.open('Без сети можно выехать на лёд одному.', true);
       this.open(
         isHost ? '' : code,
         'Для сетевой комнаты нужен интернет. Без сети доступны «Соло» и «В паре».'
@@ -625,6 +642,7 @@ export class Multiplayer {
     // every seated driver still have working peer-to-peer connections.
     const attemptFailed = (reason) => {
       if (epoch !== this.epoch) return;
+      noteNetwork(this.peerID ? 'direct' : 'signal', reason === 'failed' ? 'timeout' : reason);
       if (this.ready && !isHost && this.resumeGuest()) return;
       if (!this.ready && backup && reason !== 'unavailable-id' && navigator.onLine !== false) {
         const warm = this.opening;
@@ -726,6 +744,7 @@ export class Multiplayer {
       peer.on('open', (id) => {
         if (epoch !== this.epoch) return;
         this.peerID = id;
+        noteNetwork('signal', 'open');
         if (this.ready) {
           this.voice.sync();
           return;
@@ -748,7 +767,11 @@ export class Multiplayer {
             serialization: 'json',
             label: 'baltym-v1',
           }));
-          conn.on('open', () => send(conn, { op: 'hi', ...this.assign(-1), recoverable: backup }));
+          conn.on('open', () => {
+            if (epoch !== this.epoch) return;
+            noteNetwork('direct', 'connected');
+            send(conn, { op: 'hi', ...this.assign(-1), recoverable: backup });
+          });
           conn.on('data', (msg) => {
             if (this.epoch === epoch) this.fromHost(msg);
           });
@@ -772,6 +795,7 @@ export class Multiplayer {
     }
   }
   resumeGuest() {
+    if (this.manual) return false;
     if (this.resuming) return true;
     if (!this.ready || this.isHost || this.radioOnly || !validTicket(this.ticket) || !radioEndpoint()) return false;
     // Invalidate PeerJS callbacks before closing the dead connection. The
@@ -828,6 +852,7 @@ export class Multiplayer {
       this.awaitingHost?.delete(conn);
       clearTimeout(hold);
       conn.drive?.close();
+      if (this.manual) return this.fail('closed');
       if (!admitted || this.connections.get(slot) !== conn) return;
       if (conn.ticket && !conn.departed && this.ready) {
         conn.expireSeat = expire;
@@ -1411,7 +1436,7 @@ export class Multiplayer {
     const t = TRACKS[this.track],
       rows = [];
     const recovering = this.isHost && [...this.connections.values()].some(c => c.expireSeat);
-    for (let i = 0; i < ROOM_SIZE; i++) {
+    for (let i = 0; i < (this.manual ? 2 : ROOM_SIZE); i++) {
       const user = this.roster.find((q) => q.slot === i);
       const row = user
         ? `<i style="background:${playerColor(user.cfg)}"></i>
@@ -1439,14 +1464,14 @@ export class Multiplayer {
       'Комната',
       `
       <div class="codeBar">
-       <button data-action="copy-code" aria-label="Скопировать код" class="bigCode">${this.code} ${icon('copy')}</button>
+       ${this.manual ? (this.manual.relay ? '<b>Пара · MQTT</b>' : '<b>Прямая пара</b>') : `<button data-action="copy-code" aria-label="Скопировать код" class="bigCode">${this.code} ${icon('copy')}</button>`}
        <button class="textButton roomChatBtn" data-action="race-chat" aria-label="Чат комнаты">${icon('chat')}<span id="roomUnread">${this.meeting.unread || ''}</span></button>
-       <button class="textButton" data-action="invite">Пригласить ${icon('users')}</button>
+       ${this.manual ? '' : `<button class="textButton" data-action="invite">Пригласить ${icon('users')}</button>`}
       </div>
       <div class="line roomSetup">
         ${this.isHost && !this.live ? '<button data-action="lobby-course" aria-label="Сменить трассу">' + t.name + icon('next') + '</button>' : '<b>' + t.name + '</b>'}
         <button data-action="lobby-car" aria-label="Сменить мою машину" ${this.live ? 'disabled' : ''}>ВАЗ-${CARS[this.p.model].id}${icon('next')}</button>
-        <span>${this.roster.length} / 4</span>
+        <span>${this.roster.length} / ${this.manual ? 2 : ROOM_SIZE}</span>
       </div>
       <div class="line roomSetup roomRules">
         <button data-action="lobby-laps" aria-label="Сменить число кругов" ${!this.isHost || this.live ? 'disabled' : ''}>${icon('flag')}${lapName(this.rules.lapLimit)}${this.isHost && !this.live ? icon('next') : ''}</button>
@@ -1506,7 +1531,7 @@ export class Multiplayer {
   addDriver(q) {
     const d = new RemoteDriver(q, PLACES[this.track]);
     d.meet = this.meet;
-    d.viaServer = this.radioOnly || viaRadio(q.voicePeer);
+    d.viaServer = !!this.manual?.relay || this.radioOnly || viaRadio(q.voicePeer);
     this.drivers.set(q.slot, d);
     this.h.introduce(d.id, q.cfg);
   }
@@ -1663,6 +1688,12 @@ export class Multiplayer {
     await this.copy(url);
   }
   fail(reason) {
+    if (this.manual) {
+      noteNetwork(this.manual.relay ? 'mqtt' : 'invite', reason);
+      this.leave();
+      this.h.home();
+      return this.open('', 'Связь с напарником прервалась. Создайте новое приглашение для пары.');
+    }
     this.hops = (this.hops || []).filter((t) => performance.now() - t < 60000);
     if (
       this.ready &&
@@ -1687,7 +1718,7 @@ export class Multiplayer {
     if (browse) return this.directory.show(filter, failText[reason] || failText.failed, retry);
     if (meet && code && code !== PUBLIC_CODE && !['excluded', 'closed'].includes(reason))
       this.meeting.invite(code, failText[reason] || failText.failed);
-    else if (meet) this.meeting.open(failText[reason] || failText.failed);
+    else if (meet) this.meeting.open(failText[reason] || failText.failed, true);
     else this.open(code, failText[reason] || failText.failed);
   }
   leave() {
@@ -1708,6 +1739,8 @@ export class Multiplayer {
     this.plazaStart = this.plazaAnchor = this.hostStart = undefined;
     this.serverEpoch = false;
     this.epoch++;
+    const manual = this.manual;
+    this.manual = null;
     clearTimeout(this.grace);
     this.guestWindow?.close();
     this.guestWindow = null;
@@ -1719,6 +1752,7 @@ export class Multiplayer {
     clearInterval(this.interval);
     if (this.isHost) this.broadcast({ op: 'stop' });
     else send(this.hostConn, { op: 'leave' });
+    manual?.close(true);
     this.hostConn?.drive?.close();
     for (const conn of this.connections.values()) {
       clearTimeout(conn.reservation);
