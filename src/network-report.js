@@ -21,6 +21,11 @@ const messages = new Map(Object.entries({
 }));
 const latest = new Map();
 const loginIssues = new Map(Object.entries({
+  telegram_return: 'TG-RETURN · Подтверждение не вернулось в игру. Повтори вход и дождись ответа, не закрывая окно Telegram вручную.',
+  telegram_popup: 'TG-POPUP · Браузер заблокировал окно Telegram. Разреши всплывающие окна для игры и повтори вход.',
+  telegram_timeout: 'TG-WAIT · Время ожидания Telegram истекло. Начни вход заново.',
+  telegram_cancel: 'TG-CANCEL · Вход отменён в Telegram. Можно повторить вход.',
+  telegram_sdk: 'TG-OPEN · Не удалось запустить вход через Telegram. Обнови страницу и попробуй снова.',
   telegram_challenge: 'TG-RENEW · Запрос уже использован или истёк. Нажми «Войти через Telegram» ещё раз.',
   telegram_time: 'TG-TIME · Срок действия ответа Telegram истёк. Начни вход заново.',
   telegram_nonce: 'TG-MATCH · Ответ относится к другому запросу. Закрой старое окно Telegram и повтори вход.',

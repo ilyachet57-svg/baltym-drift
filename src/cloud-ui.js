@@ -1,5 +1,6 @@
 import { checkIssuedCode, cloudFailure, cloudRequest, cloudUrl } from './cloud.js';
 import { networkReport, noteNetwork, telegramIssue } from './network-report.js';
+import { telegramPopup } from './telegram-login.js';
 import { accessProblem, prepareAccess, transient } from './cloud-access.js';
 import { cloudBadge } from './cloud-badge.js';
 import { icon } from './icons.js';
@@ -128,6 +129,8 @@ export class CloudPanel {
     if (!turn) return;
     clearTimeout(turn.renewTimer);
     turn.renew = null;
+    turn.popup?.abort();
+    turn.popup = null;
   }
   close() {
     const pane = $('cloudPanel');
@@ -198,6 +201,7 @@ export class CloudPanel {
       await work(turn);
     } catch (e) {
       if (this.current(turn)) {
+        if (e.popupError) return this.error(message(e));
         const creating = button.id === 'cloudCreate' || button.id === 'cloudIssue';
         if (button.id === 'cloudIssue' && e.status === 409) {
           button.hidden = true;
@@ -336,21 +340,15 @@ export class CloudPanel {
     }
   }
   telegramLogin(turn, button, challenge, account) {
-    const { clientId, nonce } = challenge;
+    const { nonce } = challenge;
     // Open synchronously from a tap so iOS Safari can show the popup.
     this.task(button, async () => {
-      const data = await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          reject(new Error('timeout'));
-          if (this.current(turn)) window.Telegram.Login.close?.();
-        }, 90000);
-        window.Telegram.Login.auth({client_id:Number(clientId), lang:'ru', scope:['profile'], nonce}, (res) => {
-          clearTimeout(timer);
-          resolve(res);
-        });
-      });
+      turn.popup = new AbortController();
+      const data = await telegramPopup(challenge, () => {
+        if (this.current(turn)) button.textContent = 'Ждём ответ Telegram…';
+      }, turn.popup.signal);
       if (!this.current(turn)) return;
-      if (!data?.id_token) return this.error('Вход отменён. Если окно не открылось, попробуй в Safari или Chrome.');
+      button.textContent = 'Проверяем вход…';
       const result = await cloudRequest('telegram', {idToken:data.id_token, nonce, token:account?.token});
       if (!this.current(turn)) return;
       if (account) {
