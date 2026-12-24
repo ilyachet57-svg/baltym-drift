@@ -117,6 +117,55 @@ self.addEventListener('activate', (event) => {
     })()
   );
 });
+// Notifications can supply text, never an asset or a navigation target.
+function pushText(value, limit, fallback) {
+  if (typeof value !== 'string') return fallback;
+  const text = value.replace(/[\s\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim();
+  return [...text].slice(0, limit).join('') || fallback;
+}
+
+self.addEventListener('push', (event) => {
+  let payload;
+  try {
+    payload = event.data?.json();
+  } catch {
+    // Invalid and empty pushes must still produce a visible notification.
+  }
+  const title = pushText(payload?.title, 80, 'Балтым Дрифт');
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: pushText(payload?.body, 240, 'Открой игру, чтобы посмотреть новости.'),
+      icon: new URL('icon-192.png', self.registration.scope).href,
+      tag: prefix + pushText(payload?.tag, 64, 'news'),
+    })
+  );
+});
+
+async function focusGame() {
+  const scope = self.registration.scope;
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
+  // Clients are ordered by recent focus. Preserve any race, room code and
+  // current screen. Other games and the statistics page can share this origin.
+  for (const client of windows) {
+    if (client.frameType === 'nested') continue;
+    try {
+      const url = new URL(client.url);
+      url.search = url.hash = '';
+      if (url.href !== scope && url.href !== index) continue;
+      await client.focus();
+      return;
+    } catch {
+      // The window may have closed while we were looking it up.
+    }
+  }
+  await self.clients.openWindow?.(scope);
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(focusGame());
+});
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;

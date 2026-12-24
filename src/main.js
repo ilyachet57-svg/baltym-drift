@@ -8,6 +8,7 @@ import './pilot.css';
 import './cloud.css';
 import { Cloud } from './cloud.js';
 import { CloudPanel } from './cloud-ui.js';
+import { PushNews } from './push-ui.js';
 import './repairs.css';
 import './graphics.css';
 import './tilt.css';
@@ -109,6 +110,7 @@ const music = new Music();
 const stats = new Statistics(p);
 const cloud = new Cloud(p, stats, () => screen === 'home' && !popup && !network.active, drawSetup);
 const cloudPanel = new CloudPanel(cloud);
+const pushNews = new PushNews(openDialog);
 function orderDraft() {
   const link = $('shopTelegram');
   if (!link || popup !== 'shop') return;
@@ -302,6 +304,7 @@ function openDialog(kind, html) {
   overlay.innerHTML = html || '';
   if(kind)ui.querySelector('.firstRoad')?.remove();
   friends.decorate(overlay,kind);
+  if (kind === 'settings') pushNews.settings(overlay);
   if (kind === 'shop') orderDraft();
   if (kind === 'welcome' || kind === 'profile') cloudPanel.mount();
   else if (!kind && screen === 'home' && cloud.deferred) cloud.schedule(50);
@@ -337,6 +340,7 @@ function drawSetup() {
   }
   ui.innerHTML = screen === 'garage' ? menu.garage(p, style, preview, world.repairSpot?.index) : menu.home(p, mileage.view().data);
   friends.badge();
+  if (screen === 'home' && p.enrolled && tourStep < 0) pushNews.home(ui);
   if(tourStep>=0&&screen==='home'&&!popup)ui.insertAdjacentHTML('beforeend',introduction(tourStep));
   if (screen === 'garage' && style === 'inside' && !world.lite) {
     world.garageSeat = true;
@@ -462,6 +466,7 @@ function closeDialog() {
   if (popup === 'graphics' && location.hash === '#graphics')
     history.replaceState(null, '', location.pathname + location.search);
   if (popup === 'controller' || popup === 'cabin' || popup === 'graphics') return dialog('settings');
+  if (popup === 'push' && pushNews.fromSettings) return dialog('settings');
   if (popup === 'pause') return resume();
   if (popup === 'exit' || popup === 'meetChat' || popup === 'meetPeople') return network.resume();
   if (popup === 'meetJoin') network.clearHash();
@@ -843,6 +848,7 @@ function dispatch(id, value) {
   if ((id === 'avatars' || id === 'avatar') && (popup === 'welcome' || popup === 'profile'))
     return chooseAvatar(id, Number(value));
   if (screen === 'boot' || popup === 'welcome') return;
+  if (id === 'push-news') return pushNews.open(popup === 'settings');
   if(id==='tour'||id==='tour-next'||id==='tour-skip'){
     if(screen!=='home')switchMenu();
     openDialog('','');
@@ -1731,6 +1737,7 @@ async function boot() {
   if (world.lite && !fitting && !popup) toast('Лёгкий режим · Вид сверху');
   window.addEventListener('hashchange', () => openAddress(manualInvite));
   requestAnimationFrame(frame);
+  pushNews.client.check(false);
   if (import.meta.env.PROD) {
     try {
       navigator.serviceWorker
