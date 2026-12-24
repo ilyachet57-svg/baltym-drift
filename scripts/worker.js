@@ -8,6 +8,7 @@ const sizeByURL = new Map(files.map((file, i) => [new URL(file, self.registratio
 const immutable = (url) => /\/assets\/[\w.-]+-[\w-]{8}\.(?:js|css|bin|woff2?)$/.test(url);
 const urls = new Set(files.map((path) => new URL(path, self.registration.scope).href));
 const index = new URL('index.html', self.registration.scope).href;
+const diagnostics = new URL('connect.html', self.registration.scope).href;
 // Detailed under-bonnet geometry is requested only by the showroom.
 const kitBytes = Number('KIT_BYTES');
 const panelBytes = Number('PANEL_BYTES');
@@ -91,6 +92,9 @@ self.addEventListener('install', (event) => {
             try {
               await store(url);
             } catch (e) {
+              // Some hosts rewrite the standalone connection test. Never cache a
+              // mismatched response or let this online tool block an offline update.
+              if (url === diagnostics) continue;
               failure = e || new Error('Download failed');
             }
           }

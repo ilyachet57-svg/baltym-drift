@@ -68,6 +68,23 @@ test('offline installation reuses immutable files, limits transfers and replaces
   assert.ok(s.ready);
 });
 
+test('a rewritten connection test cannot block the offline game or enter its cache', async () => {
+  const files = ['index.html', 'connect.html', 'assets/index-a.js'];
+  const page = '<html>assets/index-a.js</html>';
+  for (const changed of [false, true]) {
+    const state = install(files, (url) => {
+      if (url.pathname.endsWith('index.html')) return new Response(page);
+      if (url.pathname.endsWith('connect.html') && changed) return new Response('rewritten');
+      return new Response('okay');
+    }, [page.length, 4, 4]);
+    await state.result;
+    assert.equal(state.ready, true);
+    assert.equal(state.stored.has(scope + 'connect.html'), !changed);
+    assert.equal(state.stored.get(scope + 'index.html'), page);
+    assert.equal(state.stored.get(scope + 'assets/index-a.js'), 'okay');
+  }
+});
+
 test('a same-origin directory redirect is saved as a usable offline document', async () => {
   const html = '<html><main id="lake">Лёд</main></html>';
   const make = (url) => {
